@@ -6,13 +6,12 @@ The assignment is cited by physical page and exact section heading. See the [sou
 
 | Requirement ID | Description | Assignment Source | Planned Component | Verification Method | Status |
 |---|---|---|---|---|---|
-
 | FR-001 | Structured village identity (Must) | p. 1, Project scope §1, structured-record bullet; p. 3, Application requirements, API bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Ready for Design |
-| FR-002 | Current name and available English representation (Must) | p. 1, Project scope §1, names bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Ready for Design |
+| FR-002 | Current name and available English representation (Must) | p. 1, Project scope §1, names bullet | TBD | Independent available/unavailable English scenarios; absence representation depends on OQ-008/OQ-017 | Ready for Design |
 | FR-003 | Name variants (Must) | p. 1, Project scope §1, alternative-names bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Needs Clarification |
 | FR-004 | Documented name meaning or origin (Must) | p. 1, Project scope §1, naming-origin bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Ready for Design |
 | FR-005 | Administrative affiliation (Must) | p. 1, Project scope §1, administrative-affiliation bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Ready for Design |
-| FR-006 | Village discovery and relevant list controls (Must) | p. 1, Project scope §1, final bullet; p. 5, REST API design, list-endpoint bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Needs Clarification |
+| FR-006 | Village discovery and relevant list controls (Must) | p. 1, Project scope §1, final bullet; p. 5, REST API design, list-endpoint bullet | TBD | Independent search/filter/sort/page/relevant-list scenarios; OQ-002/OQ-009/OQ-017 define expected semantics | Needs Clarification |
 | FR-007 | Coordinates and structured location (Must) | p. 2, Project scope §2, first bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Needs Clarification |
 | FR-008 | Geographic relationships (Must) | p. 2, Project scope §2, second bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Needs Clarification |
 | FR-009 | Optional elevation or land area (Could) | p. 2, Project scope §2, final bullet ("may") | TBD | Given/When/Then acceptance scenario in functional catalog | Identified |
@@ -30,7 +29,7 @@ The assignment is cited by physical page and exact section heading. See the [sou
 | FR-021 | Authentication (Must) | p. 3, Application requirements, authentication/authorization bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Needs Clarification |
 | FR-022 | Authorization and information-operation permissions (Must) | p. 3, Data quality, provenance and change history, second bullet; Application requirements, authentication/authorization bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Needs Clarification |
 | FR-023 | Audit important modifications (Must) | p. 3, Data quality, provenance and change history, third bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Needs Clarification |
-| FR-024 | Conflicting and incomplete information (Must) | p. 3, Data quality, provenance and change history, final bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Needs Clarification |
+| FR-024 | Conflicting and incomplete information (Must) | p. 3, Data quality, provenance and change history, final bullet | TBD | Independent conflict/incomplete-input scenarios after related domain-policy closure | Needs Clarification |
 | FR-025 | Request validation (Must) | p. 5, REST API design, validation bullet; p. 2, Project scope §3, final bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Needs Clarification |
 | FR-026 | Structured API errors (Must) | p. 5, REST API design, structured-error bullet | TBD | Given/When/Then acceptance scenario in functional catalog | Needs Clarification |
 | NFR-001 | External-failure containment | p. 2, External API Integration, first bullet | TBD | Inject provider timeouts, connection failures, and error responses in integration tests. | Ready for Design |
@@ -38,9 +37,9 @@ The assignment is cited by physical page and exact section heading. See the [sou
 | NFR-003 | External rate-limit compliance | p. 2, External API Integration, third bullet | TBD | Review the selected provider contract and test rate-limit conditions. | Needs Clarification |
 | NFR-004 | Reasoned caching | p. 2, External API Integration, third bullet; pp. 3-4, Software Engineering responsibility and internal decisions, caching bullet | TBD | Review the cache/no-cache rationale and test relevant freshness/invalidation behavior if a cache is adopted. | Needs Clarification |
 | NFR-005 | Replaceable provider boundary | p. 2, External API Integration, final bullet | TBD | Review dependencies and demonstrate a controlled provider substitute or test double. | Ready for Design |
-| NFR-006 | Clear, cohesive component boundaries | p. 4, Architecture & code quality, bullets 1 and 4; p. 3, internal decisions, module/architecture bullets | TBD | Architecture and code review against the later documented component model. | Ready for Design |
-| NFR-007 | Testable domain rules and controlled dependencies | p. 4, Architecture & code quality, bullets 2-3 | TBD | Review dependencies and execute tests isolating domain rules from unnecessary infrastructure. | Ready for Design |
-| NFR-008 | Maintainable implementation practices | p. 4, Architecture & code quality, final bullet | TBD | Code review and configuration inspection during implementation. | Ready for Design |
+| NFR-006 | Clear boundaries (mandatory); module cohesion/coupling (recommendation) | p. 4, Architecture & code quality, bullets 1 and 4; p. 3, internal decisions, module/architecture bullets | TBD | Architecture and code review against the later documented component model. | Ready for Design |
+| NFR-007 | Testable domain rules and controlled dependencies (mandatory); avoid unnecessary coupling (recommendation) | p. 4, Architecture & code quality, bullets 2-3 | TBD | Review dependencies and execute tests isolating domain rules from unnecessary infrastructure. | Ready for Design |
+| NFR-008 | Maintainable implementation practices (assignment recommendation) | p. 4, Architecture & code quality, final bullet | TBD | Code review and configuration inspection during implementation. | Ready for Design |
 | NFR-009 | Transaction and multi-step consistency decisions | p. 3, Software Engineering responsibility and internal decisions, transactions bullet | TBD | Review the transaction policy and test partial-failure paths for relevant operations. | Needs Clarification |
 | NFR-010 | Indexing and query-optimization decisions | p. 3, Software Engineering responsibility and internal decisions, indexing bullet | TBD | Review query plans and workload evidence supporting later indexing/query choices. | Needs Clarification |
 | NFR-011 | Structured operational logging and tracing | p. 4, Software Engineering responsibility and internal decisions, logging bullet | TBD | Review logging policy and inspect logs for controlled requests and failure cases. | Needs Clarification |
@@ -127,7 +126,7 @@ The official weights total 100%. They guide review priority, not additional feat
 ## Baseline counts and review limits
 
 - 26 functional entries: 23 Must, 2 Should, 1 Could.
-- 17 non-functional entries: required quality outcomes or decision obligations, with values pending where unspecified.
+- 17 non-functional entries: mandatory quality outcomes/decision obligations, conditional implementation and explicit source recommendations; values remain pending where unspecified.
 - 14 business-rule entries: explicit rules/qualifiers plus clearly marked proposals; not fourteen new independent mandatory features.
 - 19 constraint/process/delivery entries: includes user-only current-phase constraints and one mixed assignment-recommendation/mandatory-owner-policy entry.
 - 21 open questions, kept in the decision log rather than counted as product requirements.

@@ -1,6 +1,16 @@
 # Open questions and pending engineering decisions
 
-All questions below are **Open / pending**. Options are candidates, not approved requirements. Domain questions are resolved in Phase 2, design questions in Phase 3, and instructor-dependent expectations through explicit clarification. None authorizes starting those phases in the current task.
+All questions remain **Open / pending**, except OQ-021, which is **Blocked - access/history verification**. Options are candidates, not approved requirements. Domain questions are resolved during Phase 2, design questions during Phase 3, and instructor-dependent expectations through explicit clarification. This remediation assigns governance fields only; it does not resolve a domain/design policy or authorize the next phase.
+
+## Decision governance and gates
+
+All owners are **Unassigned pending team confirmation**. Suggested responsibilities below identify who the team should nominate; they do not appoint a real person or imply approval. Proposed deadlines use Asia/Gaza calendar dates from the proposed roadmap and are team planning proposals, not instructor deadlines. Missed dates require a recorded re-plan, not an automatic status change.
+
+**Phase 2 Entry Gate:** requirements reviewed and accepted by the authorized human, with documented open questions, owner-assignment plans, proposed deadlines and closure evidence. Resolve publication/history verification and the human review prerequisites in the [roadmap](../planning/PROJECT_ROADMAP.md#phase-2-entry-gate). Domain decisions may still be open at entry.
+
+**Phase 2 Exit Gate:** the domain model, actors, use cases and foundational identity/name/population/provenance/permission/audit/conflict policies are reviewed, with decisions and their requirement links recorded. See [the exit gate](../planning/PROJECT_ROADMAP.md#phase-2-exit-gate). Architecture, database/ORM, provider and detailed API choices remain later-phase decisions; not all 21 questions must close before Phase 2 starts or ends.
+
+Closure requires an assigned owner, a dated decision with rationale, reviewed evidence matching the entry below, updated linked requirements, and a recorded reviewer/acceptance outcome. The agent must not infer that an option was approved merely because its proposed deadline arrived.
 
 ## OQ-001 - Village identity and duplicates
 
@@ -13,6 +23,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 **Suggested next step:** Agree domain identity and duplicate cases in Phase 2 before schema design.
 
 **Related IDs:** FR-001, BR-001
+
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: domain analysis).
+
+**Proposed resolution deadline:** October 31, 2026 - Phase 2 exit. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed village-identity and duplicate examples, the agreed identification policy, and updated FR-001/BR-001 references.
+
+**Decision gate:** Phase 2 exit.
 
 **Decision status:** Open / pending.
 
@@ -28,6 +46,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 
 **Related IDs:** FR-002, FR-003, BR-002
 
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: domain analysis).
+
+**Proposed resolution deadline:** October 31, 2026 - Phase 2 exit. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed current/English/alternative/transliterated/historical-name examples and agreed semantic distinctions; leave physical storage design for Phase 3.
+
+**Decision gate:** Phase 2 exit.
+
 **Decision status:** Open / pending.
 
 ## OQ-003 - Population fields, precision and validation
@@ -41,6 +67,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 **Suggested next step:** Agree the minimum accepted record and constraints from representative source material.
 
 **Related IDs:** FR-010, FR-011, FR-025, BR-003, BR-004
+
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: population domain analysis).
+
+**Proposed resolution deadline:** October 31, 2026 - Phase 2 exit. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** A reviewed minimum-record/unknown-value policy, reference-date precision and valid/invalid population examples; preserve the source should qualifier unless a stronger team rule is explicitly adopted.
+
+**Decision gate:** Phase 2 exit.
 
 **Decision status:** Open / pending.
 
@@ -56,6 +90,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 
 **Related IDs:** FR-024, BR-004, BR-008
 
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: population and provenance analysis).
+
+**Proposed resolution deadline:** October 31, 2026 - Phase 2 exit. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Two conflicting attributed observations with an approved expected handling/retrieval outcome and its rationale; FR-024 conflict scenario references the agreed policy.
+
+**Decision gate:** Phase 2 exit.
+
 **Decision status:** Open / pending.
 
 ## OQ-005 - Source representation and important-information scope
@@ -69,6 +111,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 **Suggested next step:** Inventory source types, agree what is important, and define minimum reference evidence; do not assume a source-management subsystem.
 
 **Related IDs:** FR-018, FR-019, BR-005
+
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: provenance analysis).
+
+**Proposed resolution deadline:** October 31, 2026 - Phase 2 exit for importance/reference semantics; November 4, 2026 for storage representation. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed definition of important information, source types and required attribution meaning; later design evidence justifies reference representation without prescribing a standalone CRUD subsystem.
+
+**Decision gate:** Phase 2 exit for semantics; Phase 3 exit for representation.
 
 **Decision status:** Open / pending.
 
@@ -84,6 +134,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 
 **Related IDs:** FR-021, FR-022, BR-006, BR-014
 
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: actors and permissions analysis).
+
+**Proposed resolution deadline:** October 31, 2026 - Phase 2 exit. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed actor/operation/information-type matrix including allowed and forbidden cases, public-read scope and verification meaning; no unapproved role set is inferred.
+
+**Decision gate:** Phase 2 exit.
+
 **Decision status:** Open / pending.
 
 ## OQ-007 - Audit scope and evidence
@@ -97,6 +155,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 **Suggested next step:** Define important modifications, audit read authority and retention rationale before design.
 
 **Related IDs:** FR-023, BR-007, NFR-011
+
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: audit and lifecycle analysis).
+
+**Proposed resolution deadline:** October 31, 2026 - Phase 2 exit. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed important-change inventory, actor/time evidence expectations and audit-access/retention policy, with unresolved storage mechanics assigned to Phase 3.
+
+**Decision gate:** Phase 2 exit for domain policy; Phase 3 for storage mechanics.
 
 **Decision status:** Open / pending.
 
@@ -112,6 +178,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 
 **Related IDs:** FR-024, BR-008
 
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: domain data-quality analysis).
+
+**Proposed resolution deadline:** October 31, 2026 - Phase 2 exit. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed incomplete-input examples and accepted/rejected/unknown outcomes, linked to the FR-024 incomplete-information scenario; response encoding stays with API design.
+
+**Decision gate:** Phase 2 exit for policy; Phase 3 for response encoding.
+
 **Decision status:** Open / pending.
 
 ## OQ-009 - Geographic conventions and reliability
@@ -125,6 +199,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 **Suggested next step:** Evaluate available data and provider conventions; document proposed geographic rules in Phase 2/3.
 
 **Related IDs:** FR-007, FR-008, FR-009, BR-009, BR-010
+
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: geographic domain analysis).
+
+**Proposed resolution deadline:** October 31, 2026 for geographic meaning/reliability; November 4, 2026 for coordinate/provider conventions. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed relationship and measurement examples with reliability/unknown-value policy; later coordinate units/reference-system decisions documented against provider/data needs.
+
+**Decision gate:** Phase 2 exit for semantics; Phase 3 exit for technical conventions.
 
 **Decision status:** Open / pending.
 
@@ -140,6 +222,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 
 **Related IDs:** BR-012, NFR-014, NFR-016
 
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: content and test-data planning).
+
+**Proposed resolution deadline:** October 31, 2026 - Phase 2 exit. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed representative content inventory, available attribution/usage evidence and a feasible selection plan, without inventing an official coverage quota.
+
+**Decision gate:** Phase 2 exit.
+
 **Decision status:** Open / pending.
 
 ## OQ-011 - Removal and retention
@@ -153,6 +243,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 **Suggested next step:** Agree lifecycle examples and retention trade-offs before defining operations.
 
 **Related IDs:** FR-022, FR-023, BR-013
+
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: information lifecycle analysis).
+
+**Proposed resolution deadline:** October 31, 2026 - Phase 2 exit. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed removal/use-case examples and preservation expectations consistent with history/provenance/audit; physical deletion/storage mechanism remains a design decision.
+
+**Decision gate:** Phase 2 exit for lifecycle semantics; Phase 3 for mechanism.
 
 **Decision status:** Open / pending.
 
@@ -168,6 +266,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 
 **Related IDs:** FR-020, CON-007, NFR-001, NFR-003, NFR-005
 
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: integration design).
+
+**Proposed resolution deadline:** November 4, 2026 - Phase 3 exit. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Dated candidate comparison, verified provider terms/limits/access requirements, selected integration benefit and boundary rationale, reviewed by the team.
+
+**Decision gate:** Phase 3 exit.
+
 **Decision status:** Open / pending.
 
 ## OQ-013 - Retries, caching and external failure outcomes
@@ -181,6 +287,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 **Suggested next step:** Define provider failure cases and compare policies after provider selection.
 
 **Related IDs:** NFR-001, NFR-002, NFR-003, NFR-004
+
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: integration reliability design).
+
+**Proposed resolution deadline:** November 4, 2026 - Phase 3 exit. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed failure-case matrix, justified retry/no-retry and cache/no-cache decisions, provider rate-limit treatment and expected failure outcomes.
+
+**Decision gate:** Phase 3 exit.
 
 **Decision status:** Open / pending.
 
@@ -196,6 +310,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 
 **Related IDs:** NFR-016, CON-009
 
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: performance planning).
+
+**Proposed resolution deadline:** November 4, 2026 for the evaluation plan; November 21, 2026 for pilot-based workload/targets before Phase 7. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed read/write workload, dataset/environment and measurement/comparison plan, plus pilot evidence and any separately adopted target approvals. No numeric instructor SLA is inferred.
+
+**Decision gate:** Phase 3 exit for plan; Phase 7 entry for pilot/workload readiness.
+
 **Decision status:** Open / pending.
 
 ## OQ-015 - Architecture, stack, ORM and consistency design
@@ -209,6 +331,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 **Suggested next step:** Phase 2 identifies domain boundaries; Phase 3 compares alternatives and records decisions in at least three ADRs.
 
 **Related IDs:** CON-001, CON-002, CON-003, CON-014, NFR-006, NFR-009, NFR-010
+
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: architecture and persistence design).
+
+**Proposed resolution deadline:** November 4, 2026 - Phase 3 exit. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed alternatives and decisions for allowed stack, architecture, persistence/ORM/raw-SQL use and consistency, supported by at least three substantive ADRs; domain boundaries come from Phase 2.
+
+**Decision gate:** Phase 3 exit; not a Phase 2 entry requirement.
 
 **Decision status:** Open / pending.
 
@@ -224,6 +354,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 
 **Related IDs:** FR-021, FR-022, NFR-012
 
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: security and actor analysis).
+
+**Proposed resolution deadline:** October 31, 2026 for actors/access expectations; November 4, 2026 for security design. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed actor/threat/access expectations, then a justified authentication and security-configuration decision covering applicable password/token/CORS/rate-limit/secret topics.
+
+**Decision gate:** Phase 2 exit for actors; Phase 3 exit for security design.
+
 **Decision status:** Open / pending.
 
 ## OQ-017 - API contract and tool agreements
@@ -237,6 +375,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 **Suggested next step:** Resolve contract details in Phase 3 and record any instructor agreement before adopting equivalents.
 
 **Related IDs:** FR-006, FR-025, FR-026, NFR-015, NFR-017, CON-008, CON-009
+
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: API and tool design).
+
+**Proposed resolution deadline:** November 4, 2026 - Phase 3 exit. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed API/query/error/absence conventions with concrete expected fixtures for FR-002/FR-006; recorded instructor agreement/approval if equivalent API/load tools are chosen.
+
+**Decision gate:** Phase 3 exit; acceptance fixtures needed before affected verification.
 
 **Decision status:** Open / pending.
 
@@ -252,6 +398,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 
 **Related IDs:** NFR-011, NFR-013, NFR-014
 
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: verification and environment design).
+
+**Proposed resolution deadline:** November 4, 2026 for strategies; November 6, 2026 for environment setup evidence. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Reviewed unit/integration/data/mocking, configuration and logging/correlation policies; later clean-start evidence and relevant verification commands.
+
+**Decision gate:** Phase 3 exit for strategy; Phase 4 exit for setup.
+
 **Decision status:** Open / pending.
 
 ## OQ-019 - Deployment expectations
@@ -265,6 +419,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 **Suggested next step:** Confirm expected deployment evidence with the instructor before Phase 8.
 
 **Related IDs:** CON-006, CON-016
+
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: deployment planning and instructor clarification).
+
+**Proposed resolution deadline:** November 4, 2026 for expected delivery evidence; November 29, 2026 for deployment verification. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Recorded clarification of hosting/deployment expectations, then reviewed reproducible startup/deployment instructions and agreed execution evidence.
+
+**Decision gate:** Phase 3 exit for expectations; Phase 8 exit for delivery.
 
 **Decision status:** Open / pending.
 
@@ -280,6 +442,14 @@ All questions below are **Open / pending**. Options are candidates, not approved
 
 **Related IDs:** CON-017
 
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: submission coordination).
+
+**Proposed resolution deadline:** October 31, 2026 for cutoff/channel clarification. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Recorded instructor-confirmed submission date/time/timezone/channel; preserve the December 1 official date. If confirmation is unavailable, keep the question open with explicit unresolved details and a follow-up owner.
+
+**Decision gate:** Early clarification checkpoint; remaining uncertainty has an owner and follow-up plan.
+
 **Decision status:** Open / pending.
 
 ## OQ-021 - Repository existence, visibility and access
@@ -294,4 +464,12 @@ All questions below are **Open / pending**. Options are candidates, not approved
 
 **Related IDs:** CON-010, CON-011, CON-019
 
-**Decision status:** Open / pending.
+**Decision owner:** Unassigned pending team confirmation (proposed responsibility: repository owner/access administration).
+
+**Proposed resolution deadline:** October 27, 2026, or before Phase 2 entry if still blocked. Planning proposal, not an instructor-mandated date.
+
+**Required closure evidence:** Successful authenticated repository/ref inspection; approved-main identification; safe feature-branch ancestry or owner-approved migration evidence; published branch and PR URL; human review/acceptance evidence. If approved main is absent, record the authorized human initialization decision.
+
+**Decision gate:** Phase 2 entry publication/review prerequisite; currently blocked.
+
+**Decision status:** Blocked - access/history verification; no publication claimed.

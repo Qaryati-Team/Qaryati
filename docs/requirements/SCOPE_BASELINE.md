@@ -49,7 +49,7 @@ No final framework, ORM, database product, architecture style, cache product or 
 
 ## Engineering quality expectations
 
-Document and implement cohesive responsibilities, controlled dependencies, testable domain rules, justified transaction/index/cache decisions, organized environments, appropriate logging/tracing, testing/data/mocking strategy and security configuration. Avoid repeated logic, hard-coded configuration, unnecessary global state and tight infrastructure coupling. Maintain traceable member contributions, feature branches, PRs, meaningful focused commits and a clean repository without sensitive data. [PDF pp. 3-4; NFR-004 through NFR-014, NFR-017; CON-010 through CON-013.]
+Document and implement cohesive responsibilities, controlled dependencies, testable domain rules, justified transaction/index/cache decisions, organized environments, appropriate logging/tracing, testing/data/mocking strategy and security configuration. The assignment recommends avoiding repeated logic, hard-coded configuration, unnecessary global state and tight infrastructure coupling; module cohesion/coupling wording also retains its recommendation qualifier. No stricter team quality standard is adopted by this remediation. Maintain traceable member contributions, feature branches, PRs, meaningful focused commits and a clean repository without sensitive data. [PDF pp. 3-4; NFR-004 through NFR-014, NFR-017; CON-010 through CON-013.]
 
 The assignment does not mandate a numeric SLA, latency target, load size, coverage percentage, or test count. Performance verification requires two scenarios, all listed metrics and an evidence-based optimization, with targets/workloads to be proposed separately. [PDF p. 5; NFR-016; OQ-014.]
 

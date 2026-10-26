@@ -40,11 +40,21 @@ All entries are awaiting design or clarification. Cross-cutting integration qual
 
 **Acceptance Criteria:**
 
-- Given a village name and an available English representation.
-- When the information is stored and retrieved.
-- Then both representations are preserved; the English representation is conditional on availability.
+**Scenario A - English representation is available**
 
-**Dependencies:** FR-001
+- Given a valid village record with its current/common name and an available English representation.
+- When an authorized client stores it and a permitted client retrieves it.
+- Then both supplied name representations are returned with the same village.
+
+**Scenario B - English representation is unavailable**
+
+- Given a village record that satisfies other agreed validation rules and has a current/common name but no available English representation.
+- When an authorized client stores it and a permitted client retrieves it.
+- Then it is not rejected solely for the unavailable English representation; the current/common name remains retrievable and no invented English name is returned.
+
+**Policy dependency:** OQ-008 and OQ-017 must define how absence is represented in the response. This scenario does not choose null, omission or an explicit unknown marker.
+
+**Dependencies:** FR-001; OQ-008 and OQ-017 for the absence representation
 
 **Status:** Ready for Design
 
@@ -128,11 +138,39 @@ All entries are awaiting design or clarification. Cross-cutting integration qual
 
 **Acceptance Criteria:**
 
-- Given a controlled collection of village records and a documented supported search/filter/sort/page request.
-- When a permitted client requests matching records.
-- Then results satisfy the documented query and ordering and are paginated; relevant other list endpoints follow their documented controls.
+**Scenario A - Search**
 
-**Dependencies:** FR-001
+- Given a fixed village dataset and a supported search term with an expected matching set derived from the agreed search semantics.
+- When a permitted client searches using that term while keeping other controls fixed.
+- Then the complete result, collected across pages if necessary, contains the expected matching records and excludes nonmatches under those semantics.
+
+**Scenario B - Filtering**
+
+- Given a fixed dataset with records that meet and do not meet one supported filter.
+- When a permitted client applies that filter while keeping other controls fixed.
+- Then the complete paginated result contains the expected matching set and no records that violate the filter.
+
+**Scenario C - Sorting**
+
+- Given a fixed dataset with distinct values for a supported sort field and an agreed ordering.
+- When a permitted client requests that ordering.
+- Then the returned sequence across pages follows the requested order. Ties are tested separately after their rule is agreed.
+
+**Scenario D - Pagination**
+
+- Given a fixed dataset that spans more than one page under the agreed pagination contract, with a fixed deterministic order and no intervening writes.
+- When a permitted client retrieves consecutive pages through the end of the result.
+- Then each response respects the agreed page limit and the combined pages contain the expected records without omission or repetition.
+
+**Scenario E - Other relevant list endpoints**
+
+- Given an endpoint identified as a relevant list in the approved API contract and a fixed dataset for it.
+- When the permitted client exercises its documented pagination, filtering and sorting independently.
+- Then each applicable control satisfies the corresponding expected result and ordering in scenarios B-D.
+
+**Policy dependency:** OQ-002, OQ-009 and OQ-017 govern available fields, name/geographic semantics, ordering/ties, list relevance and pagination conventions. Agree concrete fixtures and expected results before executing these scenarios. No search algorithm, field list, page size or pagination mechanism is selected here.
+
+**Dependencies:** FR-001; OQ-002, OQ-009 and OQ-017 for query semantics and expected results
 
 **Status:** Needs Clarification
 
@@ -524,11 +562,21 @@ All entries are awaiting design or clarification. Cross-cutting integration qual
 
 **Acceptance Criteria:**
 
-- Given a conflicting or incomplete input covered by the agreed policy.
-- When an authorized operation processes the input.
-- Then the documented conflict/incompleteness outcome occurs without silent information overwrite.
+**Scenario A - Conflicting information**
 
-**Dependencies:** FR-001, FR-022
+- Given an existing observation and a new attributed observation classified as conflicting by the agreed policy, with the expected policy outcome recorded in the test fixture.
+- When an authorized client submits the conflicting observation.
+- Then the response and resulting retrievable data match that recorded outcome; prior information is not silently overwritten.
+
+**Scenario B - Incomplete information**
+
+- Given an incomplete input classified by the agreed policy as accepted with explicitly represented missing information or rejected, with that expected outcome recorded in the fixture.
+- When an authorized client submits it.
+- Then the response and stored/retrievable state match that outcome; accepted data uses the agreed missing-information representation, and a rejected input does not alter the existing record. Existing information is not silently overwritten.
+
+**Policy dependency:** OQ-003 through OQ-008, OQ-011 and BR-004 through BR-008 govern record identity, importance, permissions and conflict/incompleteness outcomes. Closure of these domain questions is a Phase 2 exit concern, not an entry prerequisite. These scenarios do not choose reconciliation, verification, deletion or missing-value mechanisms.
+
+**Dependencies:** FR-001, FR-022; BR-004 through BR-008; OQ-003 through OQ-008 and OQ-011 for concrete policy outcomes
 
 **Status:** Needs Clarification
 
