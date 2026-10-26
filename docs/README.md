@@ -1,10 +1,10 @@
 # Documentation index
 
-This branch contains Qaryati's approved Phase 1 requirements baseline and proposed Phase 2 Step 2.1 actors/use-case analysis. No application code, architecture selection, domain model, database model or infrastructure has been created.
+This branch contains Qaryati's approved Phase 1 and Step 2.1 documentation and proposed Phase 2 Step 2.2 conceptual domain analysis. No application code, architecture selection, database model or infrastructure has been created.
 
-**Current authorization and evidence (October 26, 2026):** [PR #1](https://github.com/Qaryati-Team/Qaryati/pull/1) was human-merged by `alaa452` at `2026-10-26T11:38:15Z`, producing approved main `cc5ac6e9a5d4587378bae99d95ef93f6854bb972`. The owner's subsequent task authorizes only Step 2.1. Its [review](analysis/STEP_2_1_REVIEW.md) records verification, analysis limits and the human-review requirement before Step 2.2. Proposed roles/permissions and all unresolved domain policies remain unaccepted.
+**Current authorization and evidence (October 26, 2026):** [PR #2](https://github.com/Qaryati-Team/Qaryati/pull/2) was human-merged by `alaa452` at `2026-10-26T13:12:18Z`, producing approved main `b30f7200264b763e9cb043dbc880bed69a0a4b59`. The owner's subsequent task authorizes only Step 2.2. The [domain review](analysis/domain/STEP_2_2_REVIEW.md) records entry evidence, conceptual limits, validation and pending human decisions. All model choices and recommendations are **PROPOSED — PENDING HUMAN APPROVAL**. Candidate roles/permissions and unresolved domain policies remain unaccepted; a documentation merge alone does not accept them.
 
-The requirements catalogs, original 76-row traceability matrix, open-question register and roadmap are preserved unchanged as the Phase 1 snapshot. Their original Phase 1 publication/entry status, and the historical delivery/audit narrative below, describe the earlier task; current status is the evidence above and the Step 2.1 review. Owner assignments, policy decisions and later exit gates are not inferred from a merged documentation PR.
+The requirements catalogs, original 76-row traceability matrix, open-question register, roadmap and complete Step 2.1 artifacts are preserved unchanged. Their original publication/entry status and the historical delivery/audit narrative below describe earlier tasks; current status is the evidence above and Step 2.2 review. Owner assignments, policy decisions and later exit gates are not inferred from a merged documentation PR. Step 2.3 and Phase 3 are not started.
 
 ## Navigation
 
@@ -24,6 +24,13 @@ The requirements catalogs, original 76-row traceability matrix, open-question re
 | [Administrative/verification diagram](analysis/diagrams/ADMIN_VERIFICATION_USE_CASE_DIAGRAM.puml) | Conditional verification/lifecycle/access interactions and auditability. |
 | [Analysis traceability](analysis/ANALYSIS_TRACEABILITY.md) | All 26 FRs, goal/rule connections and review of all 21 open questions. |
 | [Step 2.1 review](analysis/STEP_2_1_REVIEW.md) | Entry evidence, local checks, limitations and Step 2.2 readiness conditions. |
+| [Domain model](analysis/domain/DOMAIN_MODEL.md) | Fourteen domain concepts and three supporting descriptions/reference roles; no mandatory table decomposition. |
+| [Domain relationships](analysis/domain/DOMAIN_RELATIONSHIPS.md) | Sixteen relationships, thirteen obligations/invariants and pending lifecycle/cardinality decisions. |
+| [Domain glossary](analysis/domain/DOMAIN_GLOSSARY.md) | Identity, names, historical observations, attribution, verification and audit distinctions. |
+| [Conceptual UML](analysis/domain/diagrams/DOMAIN_MODEL.puml) | Three readable views of one conceptual model, with proposed bounds and explicit pending dependencies. |
+| [Domain policy proposals](analysis/domain/DOMAIN_POLICY_PROPOSALS.md) | Twelve unaccepted proposals covering OQ-001–OQ-011 and the domain/access portion of OQ-016. |
+| [Domain traceability](analysis/domain/DOMAIN_TRACEABILITY.md) | All 26 FRs, concepts/relationships/invariants and all 15 UC dispositions. |
+| [Step 2.2 review](analysis/domain/STEP_2_2_REVIEW.md) | Entry verification, local validation, quality assessment and remaining design gates. |
 | [Agent policy](../AGENTS.md) | Mandatory owner instructions for future Codex sessions. |
 | [Contributing](../CONTRIBUTING.md) | Branches, commits, PR review, documentation and future verification practices. |
 
