@@ -1,0 +1,142 @@
+@startuml DOMAIN_MODEL_KNOWLEDGE
+!pragma layout smetana
+left to right direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName SansSerif
+hide methods
+title Qaryati - conceptual identity, geography and population (view 1 of 3)
+
+class "Village\nDC-001" as Village {
+  identity meaning
+  naming origin when documented
+  structured location / coordinates
+  historical overview
+  optional reliable area / elevation
+}
+class "VillageName\nDC-002" as VillageName {
+  name text
+  documented use / language context
+}
+class "PlaceReference\nDC-003" as PlaceReference {
+  place designation / context
+}
+class "GeographicRelationship\nDC-004" as GeographicRelationship {
+  relationship meaning
+  referenced place context
+}
+class "PopulationObservation\nDC-005" as PopulationObservation {
+  reported value when known
+  reference period / precision when known
+  no permanent village total
+}
+
+Village "1" -- "1..*" VillageName : DR-001 name uses
+Village "1" -- "0..*" PopulationObservation : DR-002 history
+Village "0..*" -- "0..*" PlaceReference : DR-003 affiliation
+Village "1" -- "0..*" GeographicRelationship : DR-004 origin
+GeographicRelationship "0..*" -- "1" PlaceReference : DR-005 target
+
+legend bottom
+  PROPOSED — PENDING HUMAN APPROVAL: decomposition and all displayed cardinalities.
+  0..* permits absent content; it does not waive required representation capabilities.
+  1..* village contexts permit regional relevance without requiring shared storage.
+  Attributes denote meaning, not required fields or implementation types.
+  No containment, inheritance, destructive lifecycle or architecture is selected.
+  Thematic content continues in view 2; evidence uses InformationTarget in view 3.
+endlegend
+@enduml
+
+@startuml DOMAIN_MODEL_CONTENT
+!pragma layout smetana
+left to right direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName SansSerif
+hide methods
+title Qaryati - conceptual thematic knowledge (view 2 of 3)
+
+class "Village\nDC-001 (same context)" as Village
+class "HistoricalEvent\nDC-006" as HistoricalEvent {
+  selected event account
+  known temporal context
+}
+class "Landmark\nDC-007" as Landmark {
+  identifying description
+  applicable village relevance
+}
+class "HeritageItem\nDC-008" as HeritageItem {
+  documented cultural description
+}
+class "EconomicCharacteristic\nDC-009" as EconomicCharacteristic {
+  agriculture / economy description
+}
+class "PublicFacility\nDC-010" as PublicFacility {
+  designation / contextual description
+}
+
+Village "1..*" -- "0..*" HistoricalEvent : DR-006 selected events
+Village "1..*" -- "0..*" Landmark : DR-007 applicable sites
+Village "1..*" -- "0..*" HeritageItem : DR-008 culture
+Village "1..*" -- "0..*" EconomicCharacteristic : DR-009 economy
+Village "1..*" -- "0..*" PublicFacility : DR-010 supporting context
+
+
+legend bottom
+  PROPOSED — PENDING HUMAN APPROVAL: decomposition and all displayed cardinalities.
+  0..* permits absent content; required capabilities retain their source qualifiers.
+  1..* village contexts permit regional relevance without requiring shared storage.
+  Overview remains a Village description, distinct from selected historical events.
+  No composition, shared catalog or destructive lifecycle is selected.
+  Evidence for particular information is addressed in view 3.
+endlegend
+@enduml
+
+@startuml DOMAIN_MODEL_EVIDENCE
+!pragma layout smetana
+left to right direction
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontName SansSerif
+hide methods
+title Qaryati - conceptual evidence and authority (view 3 of 3)
+
+class "Village\nDC-001 (same context)" as VillageContext
+class "InformationTarget\nVR-001" as InformationTarget <<reference role>> {
+  particular information / assertion scope
+  village context
+}
+class "InformationSource\nDC-011" as InformationSource {
+  identifiable source / origin
+  available reference context
+}
+class "InformationVerification\nDC-012" as InformationVerification <<conditional>> {
+  assessment meaning / scope pending
+}
+class "ChangeAuditEvidence\nDC-013" as ChangeAuditEvidence {
+  important modification context
+  actor context
+  time of change
+}
+class "ActorIdentity\nDC-014" as ActorIdentity <<principal reference>> {
+  recognized actor context
+}
+
+VillageContext "1..*" -- "0..*" InformationTarget : DR-016 information context
+InformationTarget "0..*" -- "0..*" InformationSource : DR-011 attribution
+InformationVerification ..> InformationTarget : DR-012 assessment scope pending
+ChangeAuditEvidence ..> InformationTarget : DR-013 changed scope pending
+ChangeAuditEvidence ..> ActorIdentity : DR-014 who / delegation pending
+InformationVerification ..> ActorIdentity : DR-015 authority meaning pending
+
+legend bottom
+  PROPOSED — PENDING HUMAN APPROVAL: concepts, decomposition and displayed bounds.
+  InformationTarget addresses information from views 1 and 2, including overview fragments.
+  It is a reference role, not a universal base class or required independent record.
+  DR-011 permits multiple sources; a citation does not establish truth.
+  Dotted dependencies indicate required conceptual context, with structural
+  association multiplicities intentionally undecided (DR-012 through DR-015).
+  Actor/time auditability is mandatory for important changes; mechanics are open.
+  Verification is conditional; no workflow, truth score or permission grant is adopted.
+endlegend
+@enduml
