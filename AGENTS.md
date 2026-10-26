@@ -26,8 +26,10 @@ A change is ready for review only when work is complete, relevant checks have ru
 
 The final report includes branch, commit hashes/messages, changed files, checks/results, push status, PR number/URL, merge status (`NOT MERGED`) and unresolved issues. Distinguish unverified remote state from confirmed absence of publication or a PR.
 
-## Current Phase 1 boundary
+## Current Phase 2 Step 2.1 boundary
 
-Complete documentation remediation only. Do not begin Phase 2, implement backend APIs, select final architecture/framework/ORM/cache/provider, design a schema/ERD, or create migrations or Docker infrastructure. Preserve requirement IDs and official sources. Distinguish mandatory, conditional, recommended and team-adopted requirements; do not invent instructor approval or domain-policy decisions.
+PR #1 was human-merged into approved main at `cc5ac6e9a5d4587378bae99d95ef93f6854bb972`. The owner's subsequent request authorizes only Step 2.1: actors, proposed roles/permissions, use cases, diagrams and analysis traceability/review. Preserve the approved Phase 1 catalogs and historical roadmap; their original phase/status statements describe the baseline at publication. See [current analysis evidence](docs/analysis/STEP_2_1_REVIEW.md).
+
+Do not begin Step 2.2 automatically, implement backend APIs, select final architecture/framework/ORM/cache/provider, design a schema/ERD, or create migrations or Docker infrastructure. Do not introduce UI or municipal service workflows. Preserve requirement IDs and official sources. Distinguish mandatory, conditional, recommended and proposed requirements; do not invent instructor approval or domain-policy decisions. After opening the Step 2.1 PR, stop for human review; all mandatory Git rules above remain in force.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [the documentation index](docs/README.md). Repository instructions are owner policy, not additional product requirements attributed to the assignment.
