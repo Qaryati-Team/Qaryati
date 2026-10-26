@@ -119,7 +119,7 @@ Columns describe candidate responsibilities, not a claim that all require authen
 | Operation / information scope | Consumer profile (not a role) | ROL-001 | ROL-002 | ROL-003 | Requirement/rule basis and decisions |
 |---|---|---|---|---|---|
 | View village identity, geography and contextual knowledge | P(?) | P(A) | P(A) | P(D) | FR-001–FR-005, FR-007–FR-009, FR-013–FR-019; OQ-006/OQ-016 public-read and sensitive-field scope. |
-| Search/filter/sort/page village and relevant lists | P(?) | P(A) | P(A) | P(D) | FR-006; OQ-006/OQ-017. |
+| Search villages; filter/sort/page villages and other relevant lists | P(?) | P(A) | P(A) | P(D) | FR-006; OQ-006/OQ-017. |
 | Retrieve population history and associated permitted sources | P(?) | P(A) | P(A) | P(D) | FR-010–FR-012, FR-019; BR-003/BR-005; OQ-003–OQ-006. |
 | Create structured village identity/name/location record | P(D) | P(A) | P(D) | P(D) | FR-001–FR-005, FR-007/FR-008, FR-022; BR-001/BR-002/BR-006/BR-009; OQ-001/OQ-002/OQ-006/OQ-009. |
 | Edit identity/names, geography, economy and selected facilities | P(D) | P(A) | P(D) | P(D) | FR-001–FR-005, FR-007–FR-009, FR-016/FR-017/FR-022; BR-006/BR-010/BR-011; OQ-006/OQ-009/OQ-010. FR-009 stays optional. |

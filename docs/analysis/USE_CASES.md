@@ -6,13 +6,25 @@ This analysis derives interactions from the approved [FR catalog](../requirement
 
 **Required outcome** means the underlying capability is mandatory, not that a dedicated endpoint or this decomposition is mandatory. **Candidate interaction** means a possible way to satisfy or operate a required policy; it is not an additional mandatory feature. FR-009 remains optional; FR-011 and FR-018 remain recommendations even when a flow can carry their data. Conditional available/applicable/selected information must not become a universal data checklist.
 
-For every API-based case, validate request inputs (FR-025) and use consistent structured errors (FR-026), with REST/versioning conventions governed by NFR-015/NFR-017 and CON-004. Exact schemas, statuses, routes, list defaults and error fields remain OQ-017; this is not an API contract. Apply search/filter/sort/pagination to other lists where relevant (FR-006), once relevance and query semantics are decided.
+For every API-based case, validate request inputs (FR-025) and use consistent structured errors (FR-026), with REST/versioning conventions governed by NFR-015/NFR-017 and CON-004. Exact schemas, statuses, routes, list defaults and error fields remain OQ-017; this is not an API contract. Village resources support searching, filtering, sorting and pagination (FR-006). Other relevant list endpoints support pagination, filtering and sorting where applicable; searching additional resources is not mandatory unless separately supported and adopted. List relevance and query semantics remain pending.
 
-For every protected action, recognize the authenticated principal (FR-021) and enforce the agreed operation/information-type/scope permission (FR-022). Authentication is a precondition where required, not a compulsory `include` relationship or repeated login. Establishing access (UC-010) grants no content permission by itself. Public read access is undecided.
+For every protected action, recognize the authenticated principal (FR-021) and enforce the agreed operation/information-type/scope permission (FR-022). Authenticated identity is a success condition checked by runtime guards where required, not a compulsory `include` relationship or repeated login. Establishing access (UC-010) grants no content permission by itself. Public read access is undecided.
 
 For every important village-information modification, success must leave evidence of who changed it and when (FR-023/BR-007). Exact important-change scope, evidence access and retention remain OQ-007. In the write cases, reject unauthorized/invalid input without accepting the requested change; never silently overwrite a conflict or fabricate missing data (FR-024). Failure must not be reported as success. Multi-step consistency and evidence-failure mechanics are later decisions (NFR-009), not a transaction/storage selection here.
 
 “Agreed policy” in a flow is an explicit **future dependency**, not a claim of acceptance today. Cases can be reviewed now; affected acceptance examples cannot be executed until their policies and contracts are agreed. The actor playing a primary role is authorized only if the team later grants that operation. No UI, scheduler, internal database or application component is an actor.
+
+### Entry, guards and outcome convention
+
+**Preconditions** identify the domain-policy/configuration context needed to interpret a case. They are prerequisites for a defined success path, not assertions that a submitted request is valid, its target exists or its caller is authorized. Conditional interactions require actual adoption before use; the analysis does not adopt them.
+
+**Runtime guards** identify conditions that must hold for successful execution. Evaluate the applicable input, target and access checks after the trigger and before protected disclosure or the requested mutation, including the checks shown in the main flow. Authentication is checked only where the agreed access policy requires it; no authentication requirement is added to public reads. The lookup/check order, HTTP statuses and error-disclosure details remain API/security-design decisions.
+
+**Rejected entry** describes an attempted invocation that fails those guards: for example, malformed input, a required target that cannot be identified, or missing authority. Do not execute the requested mutation or disclose forbidden information. API invocations use the common structured-error contract; optional operational interactions use their adopted process's outcome conventions. A guard that cannot be evaluated because of an operational failure does not grant protected access or establish success.
+
+**Alternative flows** describe legitimate variants or explicit domain-policy outcomes of an admitted interaction. Empty search results, an existing village with no population observations and unavailable conditional name information are not automatically entry errors. A policy-defined rejection of a valid conflicting/incomplete submission can successfully complete UC-012 without completing its attempted write. It is distinct from malformed or unauthorized entry.
+
+**Failure and exception flows** cover operational failures during guard evaluation or admitted processing; they must not claim success. The successful postconditions apply only when the goal succeeds. Rejected entry leaves the requested mutation unapplied; multi-step failure consistency remains governed by NFR-009 without selecting a transaction mechanism here. These categories clarify the existing behavior without selecting policies or adding endpoints.
 
 ## UC-001 — Discover villages
 
@@ -28,9 +40,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-006; cross-cutting FR-021, FR-022, FR-025, FR-026 where applicable.
 
-**Preconditions:** A permitted read scope and supported query semantics exist. Representative village information is available; an empty result is valid.
+**Preconditions:** The read-scope policy and supported discovery/query semantics are defined. A dataset may be empty; no matching record is required for valid discovery.
 
 **Trigger:** The consumer submits a village-list/search request.
+
+**Runtime guards:** Validate supported query controls and permitted result scope. Establish identity and check read authority only if discovery is protected by the agreed policy; query parameters cannot widen that scope.
+
+**Rejected entry:** Malformed/unsupported controls or disallowed scope are rejected using the agreed structured outcome. No matches is the existing empty-result alternative, not rejected entry.
 
 **Main success scenario:**
 
@@ -39,9 +55,9 @@ For every important village-information modification, success must leave evidenc
 3. Qaryati returns matching structured village summaries with the agreed ordering and page contract.
 4. The consumer can retrieve subsequent pages within that contract.
 
-**Alternative flows:** No matches returns the agreed empty-result representation. Defaults apply only where documented. Search, filter, sorting and pagination are independently usable/testable; other relevant lists follow the same agreed control obligations.
+**Alternative flows:** No matches returns the agreed empty-result representation. Defaults apply only where documented. Village searching, filtering, sorting and pagination are independently usable/testable; other relevant lists follow the common pagination/filtering/sorting obligations where applicable.
 
-**Failure and exception flows:** Unsupported/malformed controls return useful structured validation errors. Forbidden scope or operational retrieval failure uses the agreed error behavior without exposing restricted information.
+**Failure and exception flows:** A query/authorization-check or retrieval outage returns the agreed operational error without exposing restricted information or claiming a successful result.
 
 **Postconditions:** No domain information is changed; the result reflects the permitted query. Across fixed data, stable order and no intervening writes, paging preserves the expected set without omissions/repetition.
 
@@ -65,9 +81,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-001, FR-002, FR-003, FR-004, FR-005, FR-007, FR-008, FR-009 (optional), FR-013, FR-014, FR-015, FR-016, FR-017, FR-018 (recommended), FR-019; common access/validation/error conditions apply.
 
-**Preconditions:** A target village can be identified and its information is readable within the actor's permitted scope.
+**Preconditions:** Village identity, read-scope and missing-information conventions are defined. Target existence and the caller's permission are established by runtime guards, not assumed before invocation.
 
 **Trigger:** The consumer requests village information.
+
+**Runtime guards:** Validate the target identifier, resolve an unambiguous village and enforce the permitted information scope. Authenticate only if the agreed read policy requires it, before protected disclosure.
+
+**Rejected entry:** Malformed identifiers, unknown/ambiguous villages or forbidden access produce the agreed structured outcome without disclosing restricted information. Absence of conditional English/name-origin data follows the existing alternative.
 
 **Main success scenario:**
 
@@ -78,7 +98,7 @@ For every important village-information modification, success must leave evidenc
 
 **Alternative flows:** Unavailable English/name-origin information is not invented. Optional reliable elevation/area appears only if adopted and available. Unknown or incomplete information follows the agreed representation. Population history is retrievable through UC-003; no combined endpoint is implied.
 
-**Failure and exception flows:** Unknown/ambiguous target or forbidden access returns the agreed structured outcome. Retrieval failure is reported without claiming missing information is verified or absent.
+**Failure and exception flows:** Target-resolution, access-check or retrieval failure is reported without claiming missing information is verified or absent.
 
 **Postconditions:** The consumer receives permitted structured information retaining village and source associations. No information is modified.
 
@@ -102,9 +122,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-010, FR-011 (recommended), FR-012, FR-019, FR-024; FR-006 for relevant list controls, plus common access/validation/error conditions.
 
-**Preconditions:** The village is identifiable; the actor has any required history-read permission. Retrieval/conflict/absence policies are defined for the returned data.
+**Preconditions:** History retrieval, relevant list controls, read scope and conflict/absence policies are defined. No observation is required for a valid empty-history result.
 
 **Trigger:** The consumer requests population history for a village.
+
+**Runtime guards:** Validate the village identifier and any supported list controls, establish that the target village exists and enforce history/source read scope. Authenticate only if that scope is protected.
+
+**Rejected entry:** An unknown/unidentifiable village, invalid query or forbidden access uses the documented structured outcome. A known village with no observations follows the empty-history alternative.
 
 **Main success scenario:**
 
@@ -115,7 +139,7 @@ For every important village-information modification, success must leave evidenc
 
 **Alternative flows:** No observations yields the agreed empty-history outcome. If parallel conflicting observations are retained, represent them as agreed rather than silently selecting a winner. Metadata absence follows the incomplete-data policy, preserving the FR-011 recommendation.
 
-**Failure and exception flows:** Unknown village, invalid query, forbidden access or retrieval failure returns the documented structured outcome. Do not replace an unavailable history with a fabricated population total.
+**Failure and exception flows:** An access-check or history-retrieval failure is reported as an operational error. Do not replace an unavailable history with a fabricated population total.
 
 **Postconditions:** Historical observations remain unchanged and retrievable; the result preserves agreed historical/provenance meaning.
 
@@ -139,9 +163,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-001, FR-002, FR-003, FR-004, FR-005, FR-007, FR-008, FR-009 (optional), FR-021, FR-022, FR-023, FR-024, FR-025, FR-026.
 
-**Preconditions:** Authenticated identity and scoped create authority; agreed identity/duplicate, required-input and geography policies. The creation completeness policy determines whether other mandatory village content must accompany creation or can be completed through UC-005/UC-007; no incomplete-record lifecycle is chosen.
+**Preconditions:** Identity/duplicate, creation authority, required-input and geography policies are defined. The creation completeness policy determines whether other mandatory village content accompanies creation or is completed through UC-005/UC-007; no incomplete-record lifecycle is selected.
 
 **Trigger:** The contributor submits a proposed new village record.
+
+**Runtime guards:** Authenticate the protected create attempt, check create authority for the supplied types/scope, validate input and evaluate village distinction under the agreed duplicate/completeness policy. Do not require an existing target village for creation.
+
+**Rejected entry:** Missing/invalid authentication, forbidden creation scope or input rejected by a defined entry rule does not create a village. An unavailable English representation alone is not a rejection reason. Explicit duplicate/conflict handling follows the agreed alternative/UC-012.
 
 **Main success scenario:**
 
@@ -153,7 +181,7 @@ For every important village-information modification, success must leave evidenc
 
 **Alternative flows:** Missing English representation alone is not grounds for rejection. Name variants are conditional. Reliable elevation/area is optional. An apparent duplicate follows the selected duplicate policy rather than an assumed name-unique rule; conflict/incomplete handling is described in UC-012.
 
-**Failure and exception flows:** Unauthorized, invalid or policy-rejected submissions do not create a village. Creation or required audit-evidence failure must not be reported as successful creation; consistency behavior remains a later design decision.
+**Failure and exception flows:** Creation, access-check or required audit-evidence failure must not be reported as successful creation; multi-step consistency behavior remains a later design decision.
 
 **Postconditions:** On success, a structured village is retrievable with its accepted associations and required audit evidence. Existing villages are not silently overwritten.
 
@@ -177,9 +205,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-001, FR-002, FR-003, FR-004, FR-005, FR-007, FR-008, FR-009 (optional), FR-016, FR-017, FR-021, FR-022, FR-023, FR-024, FR-025, FR-026.
 
-**Preconditions:** The village exists; the contributor is authenticated and authorized for each targeted information type. Identity/name/geographic/content policies exist for the update.
+**Preconditions:** Identity/name/geographic/content policies and the per-type update authority are defined. Target existence and the contributor's current authority are checked at runtime.
 
 **Trigger:** The contributor submits additions or revisions to village profile/context information.
+
+**Runtime guards:** Authenticate the protected update, identify the existing village, check authority for each targeted information type/scope and validate the proposed additions/revisions. Apply the agreed conflict/incomplete policy to admitted submissions.
+
+**Rejected entry:** Unknown/unidentifiable village, forbidden type/scope, missing/invalid authentication or input that fails an entry rule leaves the requested change unapplied. Domain-policy conflict outcomes follow the existing alternative/UC-012.
 
 **Main success scenario:**
 
@@ -190,7 +222,7 @@ For every important village-information modification, success must leave evidenc
 
 **Alternative flows:** Unchanged or unavailable optional/applicable fields follow the agreed contract, without fabricated values. Population observations use UC-006 and history/heritage uses UC-007. Maintaining an attachment may use UC-008 without a separate endpoint.
 
-**Failure and exception flows:** Unknown village, forbidden type/scope, invalid inputs or a rejected conflict leaves the requested change unapplied. Operational/evidence failure returns an error; exact multi-part consistency remains undecided.
+**Failure and exception flows:** Access-check, update or required evidence failure returns an operational error without claiming success; exact multi-part consistency remains undecided.
 
 **Postconditions:** Accepted information remains associated with the intended village; important changes identify actor/time. Prior information is handled under the explicit policy.
 
@@ -214,9 +246,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-010, FR-011 (recommended), FR-019, FR-021, FR-022, FR-023, FR-024, FR-025, FR-026.
 
-**Preconditions:** The village exists; the contributor has scoped population-write authority. Reference precision, accepted minimum input, revision meaning, importance and consistency/conflict policies have been agreed.
+**Preconditions:** Population authority, reference precision, accepted minimum input, revision meaning, importance and consistency/conflict policies are defined. The target village and any observation being revised are identified at runtime.
 
 **Trigger:** The contributor submits a population observation or an identified revision.
+
+**Runtime guards:** Authenticate the protected population write, check its type/scope, resolve the village and any revision target, and validate the request against agreed population rules. Incomplete input allowed by those rules is not automatically invalid.
+
+**Rejected entry:** Missing/invalid authentication, forbidden scope, unknown required target, malformed input or a violation of an agreed entry/validation rule is not accepted. A valid attributed conflict follows UC-012; rejection there is an explicit policy outcome.
 
 **Main success scenario:**
 
@@ -228,7 +264,7 @@ For every important village-information modification, success must leave evidenc
 
 **Alternative flows:** Two sources reporting different values for the same year follow UC-012; this analysis chooses neither a winner nor a one-record-per-year rule. Year-only/full-date/unknown references follow the eventual precision policy. Rejection is a valid conflict outcome, not a successful write.
 
-**Failure and exception flows:** Unauthorized, malformed or population-policy-invalid input is not accepted. Operational/evidence failure must not claim an observation was recorded successfully; prior data is not silently replaced.
+**Failure and exception flows:** Access-check, population-write or required evidence failure must not claim an observation was recorded successfully; prior information is not silently replaced.
 
 **Postconditions:** Successful accepted observations/revisions are retrievable through UC-003 with historical context and required attribution/audit capability. Rejected inputs do not change the existing observation.
 
@@ -252,9 +288,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-013, FR-014, FR-015, FR-018 (recommended), FR-019, FR-021, FR-022, FR-023, FR-024, FR-025, FR-026.
 
-**Preconditions:** The village exists; scoped history/heritage authority and content/importance/reference policies are defined.
+**Preconditions:** History/heritage authority, content selection, importance and reference policies are defined. Village/content target existence is determined at runtime.
 
 **Trigger:** The contributor submits an overview, selected event, applicable landmark or documented cultural characteristic addition/revision.
+
+**Runtime guards:** Authenticate the protected change, identify the existing village and any revision target, check the relevant overview/event/landmark/heritage scope and validate the supplied information.
+
+**Rejected entry:** Unknown required target, missing/invalid authentication, forbidden content scope or entry-invalid input is not accepted. Applicable content absence and valid conflicting/incomplete submissions follow the existing alternatives and agreed policy.
 
 **Main success scenario:**
 
@@ -265,7 +305,7 @@ For every important village-information modification, success must leave evidenc
 
 **Alternative flows:** A village need not have every example landmark/facility/culture type. Adding source evidence can be part of this goal or UC-008. Conflicting accounts follow UC-012 rather than unrecorded replacement.
 
-**Failure and exception flows:** Invalid/forbidden content or rejected incomplete/conflicting input is not accepted. Unknown village and operational/evidence failures return the agreed structured outcome.
+**Failure and exception flows:** Access-check, content-write or required evidence failure returns the agreed operational error without claiming the content was maintained successfully.
 
 **Postconditions:** Accepted overview/content remains associated with the village, source context and required change evidence; prior information follows the explicit policy.
 
@@ -289,9 +329,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-019; FR-011 and FR-018 for recommended metadata; FR-021, FR-022, FR-023, FR-024, FR-025, FR-026 for the protected modification.
 
-**Preconditions:** The contributor may maintain the target population/historical information, either existing or being submitted. Required attribution semantics are agreed.
+**Preconditions:** Attribution semantics and target-content authority are defined. The target can be existing population/history information or information accepted within the same host submission; no standalone reference subsystem is assumed.
 
 **Trigger:** The contributor supplies or revises an origin/reference association with information, including during UC-006/UC-007.
+
+**Runtime guards:** Authenticate the protected reference change, resolve the existing or same-submission target, check authority to maintain that content and validate the proposed association/evidence under the agreed reference policy.
+
+**Rejected entry:** Missing/invalid authentication, a missing or forbidden target, or an invalid association request does not alter a reference. For an embedded attachment, the host operation's accepted target satisfies the target guard. Conflicting attribution follows the explicit policy.
 
 **Main success scenario:**
 
@@ -302,7 +346,7 @@ For every important village-information modification, success must leave evidenc
 
 **Alternative flows:** Embedded references, a shared catalog or a combination are future representation options. Recommended metadata on other content stays optional unless separately adopted. Conflicting attribution follows the explicit conflict policy.
 
-**Failure and exception flows:** Invalid association, missing/forbidden target or rejected conflict does not alter the reference. Operational/evidence failure returns a structured error.
+**Failure and exception flows:** Access-check, reference-association or required evidence failure returns an operational error without claiming the association succeeded.
 
 **Postconditions:** On success, the relevant source/origin is identifiable from the associated permitted content. No standalone source creation/update/delete subsystem is implied.
 
@@ -326,9 +370,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-020; FR-025 and FR-026 for API-facing outcomes; FR-021/FR-022 when protected, FR-023/FR-024 if information is persisted. FR-007/FR-008 are conditional contextual links only if geographic enrichment is chosen.
 
-**Preconditions:** At least one useful integration contract, provider-access arrangement and permitted initiating operation are agreed; failure/rate-limit policy is defined. A writable village is required only if the interaction persists information.
+**Preconditions:** A useful integration contract, provider-access arrangement and initiating-operation/failure/rate-limit policies are defined. This does not assume provider availability, a permitted caller or a writable local village.
 
-**Trigger:** The permitted actor requests an operation for which the selected contract uses external information.
+**Trigger:** The actor requests an operation for which the selected contract uses external information.
+
+**Runtime guards:** Validate the initiating request and required village context. Enforce initiating-operation access, authenticating only when protected; if persistence is adopted, also check the local content-write authority and target rules before applying returned data.
+
+**Rejected entry:** Invalid initiating input, an unknown required target or forbidden initiating/write scope rejects that requested operation. Do not treat provider credentials as local authority or require write authority for an adopted read-only enrichment.
 
 **Main success scenario:**
 
@@ -339,7 +387,7 @@ For every important village-information modification, success must leave evidenc
 
 **Alternative flows:** Caching is used only when justified as useful; no caching mechanism or freshness limit is chosen. A read-only result is possible. Persistence is an alternative requiring local authority, not a provider privilege. No bulk import, scheduled refresh or dedicated endpoint is mandated.
 
-**Failure and exception flows:** Provider timeout, unavailability, malformed response and rate limiting are contained without crashing Qaryati. Return the agreed failure/degraded outcome; do not report missing enrichment as a successful external result. Retries or their absence must be justified. Any pre-existing local knowledge follows the agreed fallback policy rather than being fabricated or erased.
+**Failure and exception flows:** Provider timeout, unavailability, malformed response and rate limiting are contained without crashing Qaryati. Return the agreed failure/degraded outcome without claiming successful enrichment. Retries or their absence must be justified; pre-existing local knowledge follows the agreed fallback policy rather than being fabricated or erased. Access-check or local persistence/evidence failures also do not establish success.
 
 **Postconditions:** Success supplies the approved enrichment benefit; any important persisted change remains attributable/auditable. Failure is contained and accurately reported, with local-data effects governed by the agreed contract.
 
@@ -363,9 +411,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-021, FR-022, FR-025, FR-026.
 
-**Preconditions:** The selected authentication policy defines recognized identities and acceptable proof. Provisioning is outside this case and may use a reviewed operational process; public registration is not presumed.
+**Preconditions:** The authentication policy defines recognized identities and acceptable proof. It does not assume that the attempting caller already has valid proof. Provisioning remains outside this case; public registration is not presumed.
 
 **Trigger:** A principal seeks authenticated access under the selected flow.
+
+**Runtime guards:** Validate the submitted identity proof under the selected authentication policy before establishing authenticated identity. Subsequent protected operations separately enforce their own authority.
+
+**Rejected entry:** Missing, malformed, invalid or unusable proof does not establish the requested authenticated access and uses the agreed structured outcome without leaking credentials.
 
 **Main success scenario:**
 
@@ -374,9 +426,9 @@ For every important village-information modification, success must leave evidenc
 3. It establishes the documented authenticated identity for subsequent protected operations.
 4. Each operation separately checks the relevant authority; identity alone grants no additional permission.
 
-**Alternative flows:** Already-established valid identity can satisfy a protected operation's authentication precondition. If public reading is accepted, that read need not invoke this case. Sessions, tokens or other approaches remain alternatives, not selected designs.
+**Alternative flows:** Already-established valid identity can satisfy a protected operation's authentication guard. If public reading is accepted, that read need not invoke this case. Sessions, tokens or other approaches remain alternatives, not selected designs.
 
-**Failure and exception flows:** Invalid, missing or unusable proof does not grant protected access. Authentication/system failure returns the appropriate structured outcome without leaking credentials or implying a successful login.
+**Failure and exception flows:** Authentication-system or policy-evaluation failure returns the agreed operational error and does not establish authenticated access or imply a successful login.
 
 **Postconditions:** Success establishes recognized identity under the documented policy. Failure leaves the attempted protected access ungranted.
 
@@ -400,9 +452,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-022; FR-019 as evidence context; FR-021, FR-023, FR-024, FR-025, FR-026 if this interaction is adopted and applicable.
 
-**Preconditions:** The team has defined verification meaning/type/scope and adopted an interaction; the target exists and the actor has explicit verification authority. Any self-verification restriction must be an actual decision.
+**Preconditions:** The team has adopted a verification interaction and defined its meaning/type/scope. Any self-verification restriction must be an actual decision; target existence and actor authority are runtime checks.
 
-**Trigger:** The authorized actor seeks to verify specified information against available evidence.
+**Trigger:** The actor seeks to verify specified information against available evidence.
+
+**Runtime guards:** Authenticate the protected attempt; check permitted evidence-read scope before disclosure, target existence, explicit verification authority and adopted outcome conditions before changing verification information.
+
+**Rejected entry:** Missing/invalid authentication, missing/forbidden target, missing verification authority or entry-invalid outcome/evidence does not change verification information. An admitted insufficient/conflicting-evidence case follows the adopted policy alternative.
 
 **Main success scenario:**
 
@@ -413,7 +469,7 @@ For every important village-information modification, success must leave evidenc
 
 **Alternative flows:** Verification can be an annotation, an adopted state or a documented authority exercised within maintenance rather than a separate workflow. Insufficient/conflicting evidence follows the agreed outcome; no approval queue or automatic truth score is implied.
 
-**Failure and exception flows:** Missing authority/target, invalid outcome or rejected conflict does not change verification information. Operational/evidence failure is reported accurately.
+**Failure and exception flows:** Access-check, verification-processing or required evidence failure is reported accurately without claiming a verification outcome was recorded.
 
 **Postconditions:** If adopted and successful, the policy-defined outcome is available as agreed; no unapproved state transition or publication gate is inferred.
 
@@ -437,9 +493,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-024, FR-025, FR-026; FR-010/FR-011/FR-019 for population/source context; FR-021, FR-022, FR-023 for protected important changes.
 
-**Preconditions:** Agreed rules distinguish conflicts, incomplete-but-acceptable input and rejected omissions; the submitting actor has authority for the underlying operation. Manual intervention is allowed only if adopted.
+**Preconditions:** Agreed policies distinguish conflicts, incomplete-but-acceptable input and rejected omissions. A manual-resolution interaction is available only if adopted; no review state or reconciliation mechanism is chosen.
 
-**Trigger:** A content operation encounters a policy-defined conflict or incomplete input; alternatively an authorized actor requests an adopted manual resolution.
+**Trigger:** A content operation encounters a policy-defined conflict or incomplete input; alternatively an actor requests an adopted manual resolution.
+
+**Runtime guards:** Check the underlying write's authenticated authority, required village/content context and request validity. For adopted manual resolution, also check its specific authority. Do not reject incompleteness solely because information is missing when the agreed policy permits it.
+
+**Rejected entry:** Forbidden resolution/write scope, missing/invalid authentication, an unidentifiable required target or request input that fails the agreed entry rules leaves the requested mutation unapplied. The explicit conflict/incomplete-policy rejection described in the alternative flow remains a valid handling outcome.
 
 **Main success scenario:**
 
@@ -450,7 +510,7 @@ For every important village-information modification, success must leave evidenc
 
 **Alternative flows:** Rejection completes conflict handling successfully without completing the attempted write. The policy may need no manual resolver, review state or dedicated endpoint. Two conflicting population values for the same year and an unavailable English name are separate examples requiring distinct expected outcomes.
 
-**Failure and exception flows:** Forbidden resolution, invalid input or operational/evidence failure is reported without silent overwrite. Rejected input does not alter existing information or fabricate missing values.
+**Failure and exception flows:** Policy-evaluation, access-check, processing or required evidence failure is reported without silent overwrite or a success claim. Failed entry does not fabricate missing values or alter existing information.
 
 **Postconditions:** The response and retained/retrievable information match the recorded policy outcome. Successful handling does not necessarily mean information was modified.
 
@@ -474,9 +534,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-022; FR-023/FR-024 for retained important-change/conflict obligations if removal is adopted; FR-021, FR-025, FR-026 for a protected API interaction.
 
-**Preconditions:** The team has adopted a removal operation for the target type and a consistent history/reference/retention policy. The target exists; the actor has explicit removal authority.
+**Preconditions:** The team has adopted removal for the target type and a history/reference/retention policy. It has not thereby granted a caller permission or established that a submitted target exists.
 
 **Trigger:** The actor requests the adopted removal of identified information.
+
+**Runtime guards:** Authenticate the protected request, identify the existing target and validate the request and explicit removal scope. Evaluate the adopted lifecycle constraints before applying any removal effect.
+
+**Rejected entry:** Missing/invalid authentication, unknown/unidentifiable target, forbidden removal scope or entry-invalid input does not perform the requested removal. An explicit lifecycle-policy rejection also leaves removal unapplied, as described in the alternative flow.
 
 **Main success scenario:**
 
@@ -485,9 +549,9 @@ For every important village-information modification, success must leave evidenc
 3. It applies the approved effect on the target and its historical/source context.
 4. It preserves required auditability for important modifications and reports the exact policy-defined outcome.
 
-**Alternative flows:** The team can decline to expose removal for a type. Physical deletion, soft deletion and retirement are alternatives for later evaluation; this analysis selects none. Conflicting lifecycle constraints can lead to explicit rejection.
+**Alternative flows:** The team can decline to expose removal for a type. Physical deletion, soft deletion and retirement are alternatives for later evaluation; this analysis selects none. Conflicting lifecycle constraints can explicitly reject an otherwise admitted request without performing removal; this is a policy outcome, not a successful removal.
 
-**Failure and exception flows:** Unknown/forbidden target, invalid request or lifecycle rejection does not perform the requested removal. Operational/evidence failures do not claim success.
+**Failure and exception flows:** Access-check, removal-processing or required evidence failure does not claim success; retained history/source/audit effects remain governed by the accepted lifecycle policy.
 
 **Postconditions:** On success, target visibility/history/reference effects match the accepted lifecycle policy and required evidence remains available. Denial/rejection leaves the requested removal unapplied.
 
@@ -511,9 +575,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-023; FR-021/FR-022 for protected access, FR-025/FR-026 and FR-006 relevant list controls if API access is adopted.
 
-**Preconditions:** The important-change/evidence policy is defined; a recorded important modification exists and an authorized inspection process is available.
+**Preconditions:** The important-change/evidence policy and an inspection process are defined. The query does not assume matching evidence exists or is currently available.
 
-**Trigger:** An authorized reviewer seeks evidence of an identified important modification.
+**Trigger:** A reviewer seeks evidence of an identified important modification.
+
+**Runtime guards:** Validate the inspection request and enforce the adopted channel's principal/inspection authority, permitted audit scope and protected-field restrictions before exposing evidence. Authentication applies where that channel requires it.
+
+**Rejected entry:** Invalid inspection input or forbidden scope does not expose evidence. No matching evidence follows the agreed absence alternative; unavailable evidence is an operational exception, not proof that no change occurred.
 
 **Main success scenario:**
 
@@ -523,7 +591,7 @@ For every important village-information modification, success must leave evidenc
 
 **Alternative flows:** Operational evidence review can satisfy the inspection need without a public audit-history endpoint. Snapshots, full diffs, tamper-evident storage and export are not mandatory capabilities. No matching evidence follows the agreed absence policy rather than invented records.
 
-**Failure and exception flows:** Unauthorized scope does not expose evidence. Missing/unavailable evidence is reported as such; it is not proof no change occurred. Operational errors use the adopted channel's error conventions.
+**Failure and exception flows:** Evidence retrieval or access-check failure is reported as unavailability, not as proof that no change occurred. Operational errors use the adopted channel's conventions.
 
 **Postconditions:** Permitted actor/time evidence is available for review without changing content or audit history.
 
@@ -547,9 +615,13 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-021 and FR-022 motivate the access-control need but do not directly mandate this interaction; FR-025/FR-026 only if an API is adopted.
 
-**Preconditions:** The team has selected a provisioning/assignment process, defined who authorizes changes and assigned the operator appropriate authority. The permission policy exists; self-escalation is not implied.
+**Preconditions:** The team has adopted a provisioning/assignment process and defined assignment policy and who may authorize changes. The attempting operator's authority is verified at runtime rather than assumed.
 
-**Trigger:** The adopted process receives an authorized assignment change.
+**Trigger:** The adopted process receives a request for an assignment change.
+
+**Runtime guards:** Under the adopted process, establish any required operator identity, check assignment authority, recognize the target principal and validate the requested assignment/scope without permitting unauthorized escalation.
+
+**Rejected entry:** Unrecognized principal, forbidden assignment/escalation or invalid request is rejected without granting the requested authority. Missing/invalid identity proof is rejected where the adopted channel requires authentication; no public account-management API is inferred.
 
 **Main success scenario:**
 
@@ -560,7 +632,7 @@ For every important village-information modification, success must leave evidenc
 
 **Alternative flows:** Managed configuration/manual provisioning or another reviewed mechanism can replace an administration API. Granting content permissions does not require a new public account lifecycle. Revocation timing and effect on existing authenticated access remain security-design decisions.
 
-**Failure and exception flows:** Unrecognized principal, unauthorized escalation or invalid assignment is rejected by the adopted process; operational failure does not claim a grant/revocation succeeded. If an API exists it uses the common structured errors.
+**Failure and exception flows:** Assignment-processing or authority-evaluation failure does not claim a grant/revocation succeeded. If an API is adopted it uses the common structured-error conventions; otherwise the operational process reports its own outcome.
 
 **Postconditions:** Successful assignments match the reviewed request and scope; rejected changes do not grant the requested authority. No content record is changed by this goal.
 

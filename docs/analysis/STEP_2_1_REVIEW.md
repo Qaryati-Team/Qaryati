@@ -2,7 +2,7 @@
 
 **Assessment:** Ready for human review, with explicit domain-policy conditions before affected later work. Step 2.1 supplies an analysis foundation; it does not approve roles/permissions, complete Phase 2 or authorize Step 2.2.
 
-**Self-assessed engineering quality:** **9/10**. Source qualifiers, goal-level coverage, permission boundaries and decision dependencies are explicit. The remaining limitation is that representative domain policies and permission grants require actual team decisions; this local review is not independent human approval or application verification.
+**Review history:** The initial local self-assessment was 9/10. The subsequent artifact audit of `4c07bf3b91aeb187271ecf2c554a9b1d11477474` returned **PASS WITH CONDITIONS — 8.8/10**, identifying F-01 through F-04. The owner then authorized remediation on the existing PR #2 branch. The corrections below do not constitute a new independent score, human approval, application verification or acceptance of pending domain policies.
 
 ## Authorization and baseline evidence
 
@@ -56,18 +56,18 @@ All seven files under `docs/requirements/` and the roadmap were consulted. The a
 
 ## Reproducible documentation validation
 
-Validation results are recorded after local execution below; checks concern documentation, not application behavior. Temporary scripts, downloaded validation tooling and render outputs are kept outside the repository in `/tmp/qaryati-step2-validation/`.
+Validation results are recorded after local execution below; checks concern documentation, not application behavior. Initial tooling remains in `/tmp/qaryati-step2-validation/`; remediation scripts, layout trials and render outputs are in `/tmp/qaryati-step2-remediation/`. These are temporary paths outside the repository, not project deliverables.
 
 <!-- VALIDATION_RESULTS -->
 | Executed check | Result |
 |---|---|
 | Approved baseline preservation | PASS: all 7 requirement files and the roadmap are byte-identical to approved main; CONTRIBUTING and .gitignore are also unchanged. All 97 catalog IDs remain: 26 FR, 17 NFR, 14 BR, 19 CON, 21 OQ. Original matrix renders 76 unique six-cell body rows. |
-| Analysis structure and coverage | PASS: 5 unique actors, 3 candidate roles, 15 unique use cases with required fields/main flows, 26 correctly prioritized FR mappings, 15 reverse mappings and all 21 OQ review rows. All referenced IDs are defined. |
+| Analysis structure and coverage | PASS: 5 unique actors, 3 candidate roles, all 15 original use-case IDs/names/goals/actors/classifications/main flows/FRs/BRs/open decisions preserved, plus explicit runtime guards and rejected-entry fields for every case. All 26 correctly prioritized FR rows and 15 reverse goal mappings are checked, with direct goal versus supporting/context obligations distinguished; all 21 OQ review rows remain. |
 | Permission status | PASS: all 56 cells across 14 operations use pending notation; no suggested grant is presented as accepted policy. |
-| Markdown parsing and links | PASS: table-enabled Markdown parsing/rendering across all Markdown documents; 19 rectangular tables and 88 local links/anchors checked. |
+| Markdown parsing and links | PASS: updated Markdown parses/renders with 20 rectangular tables and 94 valid local links/anchors. |
 | PlantUML syntax | PASS: both `.puml` files pass `-checkonly`, exit 0. |
 | PlantUML rendering and inspection | PASS: both diagrams render to PNG with headless Java/Smetana, exit 0; visually inspected. All 15 unique UC IDs, external actors and expected actor associations match the text. UC-010 appears in both views intentionally. |
-| History, scope and workflow | PASS: original baseline/publication refs and original three commits preserved; approved-main ancestry verified. Exactly 9 intended Markdown/PlantUML files differ from base; mandatory Git-policy text before the current-step boundary is unchanged. No application or premature design artifact is introduced. |
+| History, scope and workflow | PASS: original baseline/publication refs, the original three commits and reviewed Step 2.1 commit preserved; approved-main ancestry verified. The PR remains limited to its original 9 documentation files. Remediation changes only 4 analysis Markdown files; both original diagram sources and mandatory Git rules are unchanged. No application or premature design artifact is introduced. |
 | Source and whitespace | PASS: PDF fingerprint matches; unstaged/staged whitespace checks report no errors. Complete content diff locally reviewed before publication. |
 
 **Tooling issues disclosed:** An initial version probe without headless Java failed because no X11 display was reachable. The headless version probe identified PlantUML 1.2026.9 but exited 16 because its default Graphviz executable was absent. Diagram validation/rendering explicitly uses Smetana and passed; no Graphviz rendering is claimed. The first temporary validator also falsely matched `skinparam packageStyle rectangle` as the system boundary; the check was corrected to match the boundary declaration, then the full validator passed. No unresolved documentation-validation failure remains.
@@ -79,13 +79,26 @@ Representative commands (run from the repository; temporary paths are local tool
 
 ```bash
 java -Djava.awt.headless=true -jar /tmp/qaryati-step2-validation/plantuml.jar -checkonly docs/analysis/diagrams/CORE_USE_CASE_DIAGRAM.puml docs/analysis/diagrams/ADMIN_VERIFICATION_USE_CASE_DIAGRAM.puml
-java -Djava.awt.headless=true -jar /tmp/qaryati-step2-validation/plantuml.jar -tpng -o /tmp/qaryati-step2-validation/rendered docs/analysis/diagrams/CORE_USE_CASE_DIAGRAM.puml docs/analysis/diagrams/ADMIN_VERIFICATION_USE_CASE_DIAGRAM.puml
-python /tmp/qaryati-step2-validation/validate_docs.py
+java -Djava.awt.headless=true -jar /tmp/qaryati-step2-validation/plantuml.jar -tpng -o /tmp/qaryati-step2-remediation/rendered docs/analysis/diagrams/CORE_USE_CASE_DIAGRAM.puml docs/analysis/diagrams/ADMIN_VERIFICATION_USE_CASE_DIAGRAM.puml
+python /tmp/qaryati-step2-remediation/validate_docs.py
 git diff --check
 git diff --cached --check
 ```
 
 Rendered Markdown tables were structurally checked with a table-enabled Markdown parser. PNG diagram renderings were visually inspected for legibility, visible system boundaries, actor separation and readable goal labels. No application, load, integration or security tests are claimed; there is no application code. Remote push/PR outcomes belong to the publication report and GitHub metadata, not an invented URL in this pre-publication review.
+
+## Audit remediation: F-01 through F-04
+
+The owner authorized correction on the existing `docs/phase2-actors-usecases` branch, not a new PR or main. Before edits, authenticated GitHub inspection confirmed PR #2 was open/unmerged at the reviewed `4c07bf3` commit, remote main remained `cc5ac6e`, and the local working tree was clean. The original review commit and all Phase 1 history are preserved through additional focused commits.
+
+| Finding | Correction / disposition | Validation and remaining limits |
+|---|---|---|
+| F-01 — Incorrect FR-006 relationships | Corrected [reverse goal mappings](ANALYSIS_TRACEABILITY.md) for UC-002/UC-004/UC-005 and [view/create/edit permission references](ACTORS_AND_ROLES.md) to exclude discovery. Contributor responsibility references distinguish discovery as ACT-001. | Direct goal references are checked against textual FR lists, and supporting list/access/validation/evidence obligations are explicitly distinguished. No requirement or permission grant changes. |
+| F-02 — Overextended search scope | Corrected [common list scope](USE_CASES.md#reading-and-common-conditions) and the permission-row label: village resources retain search/filter/sort/pagination; other relevant lists require pagination/filtering/sorting where applicable. | Additional-resource search is not made mandatory. FR-006 and all other requirement definitions remain unchanged. |
+| F-03 — Preconditions/rejection ambiguity | Applied the [entry convention](USE_CASES.md#entry-guards-and-outcome-convention) to all 15 cases: policy/context prerequisites, runtime input/target/access guards, rejected entry, admitted alternatives and operational exceptions. | Missing targets, invalid requests and forbidden attempts no longer contradict assumed preconditions. Public-read authentication remains pending. IDs, goals, primary/supporting actors, main flows, classifications, FRs/BRs, open decisions and authorization considerations remain unchanged. |
+| F-04 — Association readability | Exercised alternative placement/order/grouping layouts for the [core](diagrams/CORE_USE_CASE_DIAGRAM.puml) and [administrative](diagrams/ADMIN_VERIFICATION_USE_CASE_DIAGRAM.puml) views, then used the owner's permitted fallback: retain both original valid sources. | Explicit actor placement/ordering produced substantially wider or taller renderings; grouping/spacing trials did not reliably reduce crossings or keep related goals together. Both original diagrams are syntax-checked, re-rendered and visually inspected. Shared authentication/audit and alternative-enrichment links still cross; this is a disclosed nonblocking presentation limitation, not a claim of eliminated crossings. |
+
+F-01 through F-03 are corrected locally; F-04 uses the explicitly authorized preservation/limitation path. No domain policy is accepted. A human reviews the remediated PR and this limitation before any later authorization; the agent does not approve or merge the PR.
 
 ## Step 2.2 readiness and remaining conditions
 
