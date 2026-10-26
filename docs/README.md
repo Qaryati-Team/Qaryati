@@ -1,0 +1,109 @@
+# Documentation index
+
+This documentation captures Phase 1 of Qaryati: the course specification is translated into traceable requirements while unresolved choices remain explicit. No application code, architecture selection, database model or infrastructure has been created.
+
+## Navigation
+
+| Document | Purpose |
+|---|---|
+| [Scope baseline](requirements/SCOPE_BASELINE.md) | Objectives, boundaries, mandatory outcomes, deliverables and assumptions. |
+| [Functional requirements](requirements/FUNCTIONAL_REQUIREMENTS.md) | FR-001 through FR-026, priorities, acceptance scenarios and dependencies. |
+| [Non-functional requirements](requirements/NON_FUNCTIONAL_REQUIREMENTS.md) | NFR-001 through NFR-017, quality attributes and verification approaches. |
+| [Business rules](requirements/BUSINESS_RULES.md) | BR-001 through BR-014, explicit domain rules and pending policy alternatives. |
+| [Constraints](requirements/CONSTRAINTS.md) | CON-001 through CON-019, technical/process restrictions and final engineering deliverables. |
+| [Traceability](requirements/REQUIREMENTS_TRACEABILITY.md) | Complete catalog matrix, page/section coverage ledger and official evaluation weights. |
+| [Open questions](requirements/OPEN_QUESTIONS.md) | OQ-001 through OQ-021 and next steps; all decisions pending. |
+| [Proposed roadmap](planning/PROJECT_ROADMAP.md) | Eight proposed phases through November 29, 2026 and delivery checkpoints. |
+| [Agent policy](../AGENTS.md) | Mandatory owner instructions for future Codex sessions. |
+| [Contributing](../CONTRIBUTING.md) | Branches, commits, PR review, documentation and future verification practices. |
+
+## Source register
+
+**Authoritative assignment:** `Qaryati  - 2026 Fall.pdf`, supplied by the user, six physical pages, title “Advanced Software Engineering - Course Project - Fall 2026”, Dr. Amjad AbuHassan. The provided copy is at `/home/alaa/Downloads/Qaryati  - 2026 Fall.pdf` on the originating workstation. This path is provenance information, not a portable repository dependency. The PDF is not redistributed in this baseline; future contributors need the supplied assignment copy.
+
+**SHA-256:** `4cce9d12932412793a5c1905a915f9a01f2090e32083906dd17f0a5fa1a4b245`.
+
+References such as `p. 2, Project scope §3` identify physical PDF page order, as the source has no printed page numbers. Headings and scope section numbers refer to the source. All six pages were text-extracted and visually inspected, including the evaluation table and deadline.
+
+| Page | Source sections |
+|---|---|
+| 1 | Course/project identification; objectives and engineering discretion; Project scope §1: Village Identity, Names & Administrative Information. |
+| 2 | Project scope §2: Geography & Location; §3: Population Records; §4: History, Heritage & Landmarks; §5: Agriculture, Local Economy & Community Information; External API Integration. |
+| 3 | Data quality, provenance and change history; Application requirements; Software Engineering responsibility and internal decisions (first five bullets). |
+| 4 | Internal decisions (remaining five bullets); Project planning and version control; Architecture & code quality. |
+| 5 | REST API design; API Documentation; Performance & Load Testing (Mandatory); Documentation Requirements (first eight bullets). |
+| 6 | Documentation Requirements continuation (minimum three ADRs and rationale); Evaluation Criteria; Final Notes; Deadline: 01/12/2026. |
+
+**User request:** the supplied “Role: Senior Software Architect & Requirements Engineer” task. It establishes An-Najah National University context, intended GitHub repository, confirms December 1, 2026, specifies the documentation structure, English language, Conventional Commits, review workflow, roadmap phases and initial commit message. The later Mandatory Git & GitHub Workflow Policy and Phase 1 Audit Remediation request supersede the original bootstrap exception: agents must never commit/push directly to main or initialize it. These owner requirements are recorded in [AGENTS.md](../AGENTS.md), separately from PDF product requirements. The conversation-level AGENTS.md instructions also govern working/communication style.
+
+## Interpretation and status policy
+
+- Preserve `must`, `should`, `may`, `selected`, `where applicable`, and `when available` distinctions. Conditional mandatory capabilities do not require fabricated data for every village.
+- `Must` is a required outcome; `Should` preserves a recommendation; `Could` marks an optional capability.
+- Requiring the team to choose a policy does not mandate any candidate policy. All proposed numeric targets and domain validations require a recorded decision before adoption.
+- `Ready for Design` means a clear extracted outcome; `Needs Clarification` means unresolved details; `Identified` records an optional capability. None means implemented, tested or stakeholder-approved.
+- One source obligation may appear as a behavior, quality attribute, business invariant and technical constraint. Those complementary references are not four independent feature commitments.
+
+## Repository verification and delivery
+
+The original local baseline is commit `5a46eff` on `docs/requirements-baseline`, with origin `https://github.com/Qaryati-Team/Qaryati.git`. That original branch remains at `1b327ba`, preserving `5a46eff`, `f3bf1bd` and `1b327ba` on their independent history. After access was restored, the owner explicitly approved safe publication from the latest remote main. The new branch `docs/phase-one-baseline` starts from `origin/main` at `1d22ecf83be11e1f8cfbc7d04767a00121b450d2`; the agent does not create or modify a local main branch or push to remote main.
+
+The following initial remediation failures on October 26, 2026 are historical observations, not the current CLI/Git access state:
+
+- GitHub connector repository metadata: HTTP 404 `Not Found`. This does not distinguish an absent repository from private/inaccessible content or insufficient connection permissions.
+- Sandboxed `git ls-remote origin`: `Could not resolve host: github.com`.
+- Network-enabled `GIT_TERMINAL_PROMPT=0 git ls-remote origin`: `could not read Username for 'https://github.com': terminal prompts disabled`.
+- `gh auth status`: `You are not logged into any GitHub hosts.`
+
+**Current access and migration evidence:** network-enabled GitHub CLI authentication succeeds as `alaa452`, and repository push permission is verified. Remote main is a separate root commit (`1d22ecf`) containing only `README.md` with the project title. The owner approved migration onto that base. The title-only README is expanded into the reviewed project overview; no substantive remote documentation is discarded.
+
+The original three documentation commits were reapplied as focused commits on the new branch, without joining unrelated histories. Before updating these publication-status notes, the migrated tree was verified byte-for-byte identical to the reviewed 13-file tree at `1b327ba`. The original branch/ref remains unchanged. The sole uncommitted roadmap difference was an accidental trailing `q`; removing only that character restored the committed roadmap exactly.
+
+**A-02 access/ancestry portion is resolved.** Feature-branch push and PR evidence belong to the publication task's final report and GitHub PR metadata when created; this document does not fabricate a URL or claim human acceptance. OQ-021 remains open for that evidence and human review/acceptance. Any future access/history failure still blocks publication. No branch-protection configuration is claimed.
+
+### Publication decision procedure
+
+An authorized person first restores repository access and confirms the correct repository. The following are read-only inspection commands; they do not initialize or modify main:
+
+```bash
+git remote get-url origin
+gh auth status
+git ls-remote origin
+git ls-remote origin refs/heads/main
+```
+
+Then follow the applicable case:
+
+1. **Access still fails:** preserve local commits and report the exact error. Stop publication work.
+2. **Access works but approved remote main is absent or approval is unconfirmed:** report that repository initialization/approval requires an authorized human decision. Do not create or populate main automatically, including for an empty remote.
+3. **Approved main exists with related history:** verify the task branch's relationship to the latest approved main and any existing remote task branch without rewriting shared history. Run checks and review the diff. Publish completed commits only to the corresponding feature branch when the history checks pass.
+4. **Approved main has unrelated history:** preserve the entire local Phase 1 branch. Safe migration options for a later authorized task are (a) a fresh clone, a dedicated branch explicitly based on the latest approved main, and application of reviewed documentation patches; or (b) that same verified base with carefully reviewed cherry-picks of the local documentation commits. Both retain the original local branch/commits. Review conflicts and any existing remote task branch; never overwrite files blindly, join unrelated roots, force-push, or rewrite shared history. Confirm the exact migration with the owner before performing it.
+
+After a verified feature-branch push, create a PR targeting main with summary, related requirements/audit findings, engineering decisions, checks/results and limitations. The Phase 1 PR title is `docs: establish Qaryati Phase 1 requirements baseline`. **After PR creation, STOP.** The agent must not merge, squash-merge, rebase-merge, enable auto-merge or bypass branch protection/rulesets. Only an authorized human may merge after explicit approval.
+
+This procedure governs publication; the observations above establish restored access and safe migration. Publication status comes from the task report/PR metadata, while human acceptance remains pending. See [AGENTS.md](../AGENTS.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) for the mandatory workflow and reporting requirements.
+
+## Quality review and limitations
+
+Review checks cover all six PDF pages and section-level coverage, ID uniqueness, matrix completeness, defined cross-references, local Markdown links/anchors, mandatory versus conditional/recommended/proposed language, deadline/evaluation consistency, requested structure, absence of application artifacts and whitespace/staged-diff hygiene. Verification scripts and PDF renderings are temporary tooling outside the repository, not application code or extra deliverables. Actual command results are reported in the delivery message; verification guidance here is not a claim that future software was tested.
+
+The baseline contains 26 functional requirements (23 Must, 2 Should, 1 Could), 17 quality entries, 14 business-rule entries, 19 constraint/process entries and 21 pending questions. The 76-row matrix includes all cataloged requirement/rule/constraint IDs. All assignment sections have an extraction mapping, including process and final deliverables.
+
+Not verified: human review/acceptance; instructor agreement on unresolved policies, equivalent tools or schedule; actual source dataset content/rights; team capacity; implementation behavior; application tests; load results; deployment and final submission mechanics. Repository access, approved-main identity and the new branch ancestry have been verified. No architecture, schema, code, infrastructure or later-phase completion is implied. Phase 2 may begin only after its documented entry gate is accepted by the authorized human; see the [roadmap](planning/PROJECT_ROADMAP.md). This publication does not begin domain analysis.
+
+## Phase 1 audit remediation
+
+The original `5a46eff` baseline is preserved. Remediation was confined to the authorized original Phase 1 branch; the subsequent owner-approved publication migrates that documentation onto a new branch from approved main. The original twelve files plus root AGENTS.md form a thirteen-file documentation/ignore set. No domain question is closed and no architecture, ORM, schema, provider or backend implementation is selected.
+
+| Finding | Remediation and evidence | Current status |
+|---|---|---|
+| A-01: obsolete main workflow | Root [AGENTS.md](../AGENTS.md), [CONTRIBUTING.md](../CONTRIBUTING.md), constraints and publication guidance enforce protected main, approved-base branching, complete PR evidence, stop after PR creation and human-only merging. Obsolete direct-main commands are removed. | Resolved locally; human review pending. |
+| A-02: publication and approved-main ancestry | CLI/Git access restored; owner approved migration; new branch descends from verified main; original commits/branch preserved; reviewed tree equality checked. Push/PR evidence is recorded by the publication task and PR metadata. | Access/ancestry resolved; publication evidence and human review tracked in OQ-021. |
+| A-03: combined acceptance criteria | [Functional requirements](requirements/FUNCTIONAL_REQUIREMENTS.md) now contain two English-availability scenarios, five independent query/list scenarios and two conflict/incompleteness scenarios, with explicit pending-policy dependencies. | Resolved locally; executing application acceptance tests remains future work. |
+| A-04: overstated NFR mandate | All 17 [NFR entries](requirements/NON_FUNCTIONAL_REQUIREMENTS.md) have classifications. Mandatory boundaries/domain/dependency obligations remain; cohesion/coupling and avoidable-practice recommendations retain should wording. No stronger quality standard is silently adopted. | Resolved locally. |
+| A-05: table rendering | Removed the blank line terminating the main [traceability table](requirements/REQUIREMENTS_TRACEABILITY.md). A table-enabled Markdown parser verifies 76 unique body rows, each with six cells. | Resolved locally. |
+| A-06: decision governance and phase gates | All 21 [questions](requirements/OPEN_QUESTIONS.md) include unassigned owners pending team confirmation, proposed dates, closure evidence and gates. The [roadmap](planning/PROJECT_ROADMAP.md) separates reviewed/accepted requirements at entry from reviewed domain model/actors/use cases/policies at exit. | Governance resolved locally; owner assignments, decisions and gate acceptance remain pending. |
+
+Automated local checks pass for stable catalog IDs and counts, unchanged FR descriptions/priorities, unchanged FR/NFR/business-rule source locators, unchanged business rules, defined references, local links/anchors, first-table rendering, acceptance-scenario structure, NFR classifications, decision-governance fields, workflow consistency, documentation-only files, preserved baseline ancestry and absence of a local main branch. PDF fingerprint comparison also passes. These checks do not prove application behavior, publication or stakeholder approval. Git whitespace and staged-diff review supplement them.
+
+**Readiness recommendation:** documentation remediation and safe migration are complete; publication evidence is supplied by the publication task/PR metadata. Phase 1 remains approved with conditions at the engineering-review level, not human-accepted. The Phase 2 Entry Gate awaits verified publication and human review/acceptance. Agents stop after PR creation and never merge; no Phase 2 work is performed.
