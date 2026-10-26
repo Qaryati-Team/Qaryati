@@ -1,6 +1,10 @@
 # Documentation index
 
-This documentation captures Phase 1 of Qaryati: the course specification is translated into traceable requirements while unresolved choices remain explicit. No application code, architecture selection, database model or infrastructure has been created.
+This branch contains Qaryati's approved Phase 1 requirements baseline and proposed Phase 2 Step 2.1 actors/use-case analysis. No application code, architecture selection, domain model, database model or infrastructure has been created.
+
+**Current authorization and evidence (October 26, 2026):** [PR #1](https://github.com/Qaryati-Team/Qaryati/pull/1) was human-merged by `alaa452` at `2026-10-26T11:38:15Z`, producing approved main `cc5ac6e9a5d4587378bae99d95ef93f6854bb972`. The owner's subsequent task authorizes only Step 2.1. Its [review](analysis/STEP_2_1_REVIEW.md) records verification, analysis limits and the human-review requirement before Step 2.2. Proposed roles/permissions and all unresolved domain policies remain unaccepted.
+
+The requirements catalogs, original 76-row traceability matrix, open-question register and roadmap are preserved unchanged as the Phase 1 snapshot. Their original Phase 1 publication/entry status, and the historical delivery/audit narrative below, describe the earlier task; current status is the evidence above and the Step 2.1 review. Owner assignments, policy decisions and later exit gates are not inferred from a merged documentation PR.
 
 ## Navigation
 
@@ -14,6 +18,12 @@ This documentation captures Phase 1 of Qaryati: the course specification is tran
 | [Traceability](requirements/REQUIREMENTS_TRACEABILITY.md) | Complete catalog matrix, page/section coverage ledger and official evaluation weights. |
 | [Open questions](requirements/OPEN_QUESTIONS.md) | OQ-001 through OQ-021 and next steps; all decisions pending. |
 | [Proposed roadmap](planning/PROJECT_ROADMAP.md) | Eight proposed phases through November 29, 2026 and delivery checkpoints. |
+| [Actors and roles](analysis/ACTORS_AND_ROLES.md) | Five actors, three candidate roles, proposed permissions and trust boundaries. |
+| [Use cases](analysis/USE_CASES.md) | UC-001 through UC-015; required outcomes distinguished from candidate workflows. |
+| [Core use-case diagram](analysis/diagrams/CORE_USE_CASE_DIAGRAM.puml) | Core village, history, attribution, authentication and integration goals. |
+| [Administrative/verification diagram](analysis/diagrams/ADMIN_VERIFICATION_USE_CASE_DIAGRAM.puml) | Conditional verification/lifecycle/access interactions and auditability. |
+| [Analysis traceability](analysis/ANALYSIS_TRACEABILITY.md) | All 26 FRs, goal/rule connections and review of all 21 open questions. |
+| [Step 2.1 review](analysis/STEP_2_1_REVIEW.md) | Entry evidence, local checks, limitations and Step 2.2 readiness conditions. |
 | [Agent policy](../AGENTS.md) | Mandatory owner instructions for future Codex sessions. |
 | [Contributing](../CONTRIBUTING.md) | Branches, commits, PR review, documentation and future verification practices. |
 

@@ -2,7 +2,7 @@
 
 Qaryati is an API-centric backend project for reliable, structured knowledge about Palestinian villages. It covers village identity and names, geography, population history, history and heritage, local economy, selected facilities, information provenance and change history.
 
-The project demonstrates the Software Engineering lifecycle: reasoned design, implementation, verification, deployment and measured improvement. This repository currently contains **only the Phase 1 Requirements Engineering baseline**. Backend functionality, tests, infrastructure and deployment do not yet exist.
+The project demonstrates the Software Engineering lifecycle: reasoned design, implementation, verification, deployment and measured improvement. This documentation branch contains the **approved Phase 1 baseline and proposed Phase 2 Step 2.1 actors/use-case analysis**. Backend functionality, tests, infrastructure and deployment do not yet exist.
 
 ## Course context
 
@@ -16,9 +16,9 @@ The project demonstrates the Software Engineering lifecycle: reasoned design, im
 
 The assignment requires a versioned REST backend, authentication/authorization, relational persistence with ORM and selected raw SQL, Docker execution, at least one resilient external integration, traceable Git work, API documentation and a measured performance improvement. Frontend development is outside mandatory scope; municipal complaint and service-management workflows are excluded.
 
-The permitted backend options are Spring Boot, Express.js/NestJS, Django REST Framework or FastAPI. **No framework, database product, ORM, architecture style, provider or caching technology has been selected.** Requirements are extracted and reviewed for documentary consistency, not implemented or stakeholder-approved. Ambiguous policies remain open.
+The permitted backend options are Spring Boot, Express.js/NestJS, Django REST Framework or FastAPI. **No framework, database product, ORM, architecture style, provider or caching technology has been selected.** Phase 1 is the approved requirements baseline; no functionality is implemented and unresolved domain policies remain open. Step 2.1's actor/role decomposition and permissions are proposals for human review.
 
-GitHub CLI/Git access is verified. The owner-approved publication branch `docs/phase-one-baseline` is based on remote main at `1d22ecf`; the original `docs/requirements-baseline` branch and commits remain preserved. Publication/PR evidence is reported in the publication task and GitHub PR metadata; human review remains pending. The [owner workflow](AGENTS.md) prohibits direct main commits/pushes, automatic merging and automatic initialization. See [migration evidence and delivery](docs/README.md#repository-verification-and-delivery).
+GitHub CLI/Git access is verified. [PR #1](https://github.com/Qaryati-Team/Qaryati/pull/1) was merged by `alaa452` on October 26, 2026 into main at `cc5ac6e9a5d4587378bae99d95ef93f6854bb972`. The owner subsequently authorized Step 2.1 only; `docs/phase2-actors-usecases` starts from that approved main. Existing branches and commits remain preserved. The [owner workflow](AGENTS.md) prohibits direct main commits/pushes, automatic merging and automatic initialization. See [Step 2.1 review and pending decisions](docs/analysis/STEP_2_1_REVIEW.md).
 
 ## Repository structure
 
@@ -38,6 +38,14 @@ Qaryati/
     │   ├── CONSTRAINTS.md
     │   ├── REQUIREMENTS_TRACEABILITY.md
     │   └── OPEN_QUESTIONS.md
+    ├── analysis/
+    │   ├── ACTORS_AND_ROLES.md
+    │   ├── USE_CASES.md
+    │   ├── ANALYSIS_TRACEABILITY.md
+    │   ├── STEP_2_1_REVIEW.md
+    │   └── diagrams/
+    │       ├── CORE_USE_CASE_DIAGRAM.puml
+    │       └── ADMIN_VERIFICATION_USE_CASE_DIAGRAM.puml
     └── planning/
         └── PROJECT_ROADMAP.md
 ```
@@ -51,7 +59,8 @@ Qaryati/
 5. [Traceability and specification coverage](docs/requirements/REQUIREMENTS_TRACEABILITY.md).
 6. [Open questions](docs/requirements/OPEN_QUESTIONS.md) and [proposed roadmap](docs/planning/PROJECT_ROADMAP.md).
 7. [Mandatory agent policy](AGENTS.md) and [contribution workflow](CONTRIBUTING.md).
+8. [Actors and proposed roles](docs/analysis/ACTORS_AND_ROLES.md), [use cases](docs/analysis/USE_CASES.md), [analysis traceability](docs/analysis/ANALYSIS_TRACEABILITY.md) and [Step 2.1 review](docs/analysis/STEP_2_1_REVIEW.md).
 
 ## Next phases
 
-After requirements review and clarification, the proposed sequence is system analysis/domain modeling; architecture/database design; development environment setup; backend implementation; testing/integration validation; performance optimization; and documentation/deployment/final review. The [roadmap](docs/planning/PROJECT_ROADMAP.md) schedules these as proposals ending November 29, with November 30 contingency before the official deadline.
+Step 2.1 is limited to actors, proposed permissions and use cases. Step 2.2 (domain modeling) requires a separate human-reviewed authorization; it is not started here. Later phases remain architecture/database design, environment setup, backend implementation, testing/integration validation, performance optimization and documentation/deployment/final review. The preserved Phase 1 [roadmap](docs/planning/PROJECT_ROADMAP.md) schedules these as proposals ending November 29, with November 30 contingency; its original publication/entry status is historical, superseded by the verified merge and current limited authorization above.
