@@ -43,15 +43,15 @@ FR-021/FR-022 apply to every protected interaction, not necessarily to every rea
 
 ### Reverse use-case check
 
-The primary goal basis below excludes ubiquitous access/validation/error conditions already described above. This prevents cross-cutting FRs from disguising unsupported feature scope.
+The primary goal basis below excludes ubiquitous access/validation/error conditions already described above. It also excludes supporting list controls where those controls do not define the business goal: for example, FR-006 applies to a relevant UC-003 or adopted UC-014 list, while history retrieval and auditability remain their respective primary goals. The forward matrix and common conditions retain these supporting obligations. This distinction prevents cross-cutting FRs from disguising unsupported feature scope; a broad range must not imply that viewing, creating or editing one village performs discovery.
 
 | Use case | Goal basis | Domain-rule basis | Scope status |
 |---|---|---|---|
 | UC-001 | FR-006 | No dedicated query BR; BR-002/BR-009 contextual | Required discovery. |
-| UC-002 | FR-001–FR-009, FR-013–FR-019 | BR-001/BR-002/BR-005/BR-008–BR-012 as applicable | Required reading; optional/recommended content retains qualifiers. |
+| UC-002 | FR-001–FR-005, FR-007–FR-009, FR-013–FR-019 | BR-001/BR-002/BR-005/BR-008–BR-012 as applicable | Required reading; optional/recommended content retains qualifiers. |
 | UC-003 | FR-010/FR-011/FR-012/FR-019/FR-024 | BR-003/BR-005/BR-008 | Required history retrieval; metadata recommendation preserved. |
-| UC-004 | FR-001–FR-009 | BR-001/BR-002/BR-006–BR-010 as applicable | Required storage outcome; proposed creation grouping. |
-| UC-005 | FR-001–FR-009, FR-016/FR-017 | BR-001/BR-002/BR-006–BR-012 as applicable | Required maintenance outcome; no municipal workflow. |
+| UC-004 | FR-001–FR-005, FR-007–FR-009 | BR-001/BR-002/BR-006–BR-010 as applicable | Required storage outcome; proposed creation grouping. |
+| UC-005 | FR-001–FR-005, FR-007–FR-009, FR-016/FR-017 | BR-001/BR-002/BR-006–BR-012 as applicable | Required maintenance outcome; no municipal workflow. |
 | UC-006 | FR-010/FR-011/FR-019/FR-024/FR-025 | BR-003–BR-008 | Required population maintenance/consistency. |
 | UC-007 | FR-013–FR-015, FR-018/FR-019 | BR-005–BR-008, BR-012 | Required selected/applicable history/heritage. |
 | UC-008 | FR-019; FR-011/FR-018 recommended | BR-003/BR-005–BR-008 | Required attribution capability; no standalone catalog workflow. |

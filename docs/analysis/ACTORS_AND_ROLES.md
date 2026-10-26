@@ -40,7 +40,7 @@ Step 2.1 identifies external participants and their goals. It does not approve a
 
 **Interactions:** UC-004 through UC-010; candidate UC-011 through UC-014 only if specifically permitted. A contributor can separately play ACT-001 for reading; this implies no role inheritance.
 
-**Related FRs:** FR-001 through FR-011, FR-013 through FR-026 as applicable to content operations; optional/recommended qualifiers are preserved. Population retrieval FR-012 is exercised as ACT-001.
+**Related FRs:** FR-001 through FR-005, FR-007 through FR-011, FR-013 through FR-026 as applicable to content operations; optional/recommended qualifiers are preserved. Discovery FR-006 and population retrieval FR-012 are exercised as ACT-001.
 
 **Permissions needed:** Proposed scoped create/edit/source-reference permissions. Verification, removal, manual conflict resolution and audit reading remain pending. No account/permission administration is implied.
 
@@ -118,11 +118,11 @@ Columns describe candidate responsibilities, not a claim that all require authen
 
 | Operation / information scope | Consumer profile (not a role) | ROL-001 | ROL-002 | ROL-003 | Requirement/rule basis and decisions |
 |---|---|---|---|---|---|
-| View village identity, geography and contextual knowledge | P(?) | P(A) | P(A) | P(D) | FR-001–FR-009, FR-013–FR-019; OQ-006/OQ-016 public-read and sensitive-field scope. |
+| View village identity, geography and contextual knowledge | P(?) | P(A) | P(A) | P(D) | FR-001–FR-005, FR-007–FR-009, FR-013–FR-019; OQ-006/OQ-016 public-read and sensitive-field scope. |
 | Search/filter/sort/page village and relevant lists | P(?) | P(A) | P(A) | P(D) | FR-006; OQ-006/OQ-017. |
 | Retrieve population history and associated permitted sources | P(?) | P(A) | P(A) | P(D) | FR-010–FR-012, FR-019; BR-003/BR-005; OQ-003–OQ-006. |
-| Create structured village identity/name/location record | P(D) | P(A) | P(D) | P(D) | FR-001–FR-008, FR-022; BR-001/BR-002/BR-006/BR-009; OQ-001/OQ-002/OQ-006/OQ-009. |
-| Edit identity/names, geography, economy and selected facilities | P(D) | P(A) | P(D) | P(D) | FR-001–FR-009, FR-016/FR-017/FR-022; BR-006/BR-010/BR-011; OQ-006/OQ-009/OQ-010. FR-009 stays optional. |
+| Create structured village identity/name/location record | P(D) | P(A) | P(D) | P(D) | FR-001–FR-005, FR-007/FR-008, FR-022; BR-001/BR-002/BR-006/BR-009; OQ-001/OQ-002/OQ-006/OQ-009. |
+| Edit identity/names, geography, economy and selected facilities | P(D) | P(A) | P(D) | P(D) | FR-001–FR-005, FR-007–FR-009, FR-016/FR-017/FR-022; BR-006/BR-010/BR-011; OQ-006/OQ-009/OQ-010. FR-009 stays optional. |
 | Add/revise population observations | P(D) | P(A) | P(D) | P(D) | FR-010/FR-011/FR-022/FR-024/FR-025; BR-003/BR-004/BR-008; OQ-003/OQ-004/OQ-006/OQ-008. |
 | Maintain historical overview/events, landmarks and heritage | P(D) | P(A) | P(D) | P(D) | FR-013–FR-015, FR-018/FR-022; BR-005/BR-012; OQ-005/OQ-006/OQ-010. |
 | Add/revise source reference attached to permitted content | P(D) | P(A) | P(D) | P(D) | FR-019 (FR-011/FR-018 recommended); BR-005/BR-006; OQ-005/OQ-006. Not source-catalog administration. |
