@@ -84,11 +84,11 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Relationships:** DR-004 origin Village; DR-005 target PlaceReference.
 
-**Invariants:** DI-007; optional measurements follow DI-011. Validation policy must be explicit before use.
+**Invariants:** DI-007. DI-011 concerns optional elevation/land-area information in the Village context, not arbitrary relationship measurements. Broader geographic conventions and any distance/proximity measurement rules remain pending under OQ-009; validation policy must be explicit before use.
 
 **Related FRs:** FR-007, FR-008; FR-005 provides administrative context, not a proximity rule.
 
-**Related BRs:** BR-009, BR-010 only for elected reliable measurements.
+**Related BRs:** BR-009. BR-010 applies only to optional elevation/land-area information, not general relationship measurements.
 
 **Open decisions and assumptions:** OQ-009: binary association is a proposed modeling unit; no self-reference, duplicate, inverse-link or distance-threshold rule is accepted.
 

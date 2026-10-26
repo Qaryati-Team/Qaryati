@@ -56,7 +56,7 @@ No direct domain entity is necessary for search controls, providers, requests, e
 | DC-013 ChangeAuditEvidence | Required important-change actor/time meaning, not a prescribed store | FR-023; BR-007 | DI-005/DI-009/DI-012 | UC-014; important-change postconditions | OQ-007/OQ-011; DP-007/DP-011 |
 | DC-014 ActorIdentity | Minimal recognized actor reference; no full account domain | FR-021/FR-022/FR-023; BR-006/BR-007 | DI-005/DI-009/DI-013 | UC-010/UC-014; conditional UC-011/UC-015 | OQ-006/OQ-007/OQ-016; DP-006/DP-007/DP-012 |
 
-VR-001 provides target granularity for DR-011–DR-016 (FR-019/FR-023; BR-005/BR-007; UC-008/UC-014; OQ-005/OQ-007). VR-002/VR-003 describe existing location/affiliation meaning (FR-005/FR-007; BR-009; UC-002/UC-004/UC-005; OQ-009), without independently managed entities. All DI-001–DI-013 have baseline/UC references in the invariant catalog; DI-012 and any DI-013 workflow remain explicitly unapproved.
+VR-001 provides target granularity for DR-011, DR-012, DR-013 and DR-016 (FR-019/FR-023; BR-005/BR-007; UC-008/UC-014; OQ-005/OQ-007). DR-014 describes actor attribution for change evidence, while DR-015 describes conditional verification responsibility; both reference ActorIdentity (DC-014), not InformationTarget granularity. VR-002/VR-003 describe existing location/affiliation meaning (FR-005/FR-007; BR-009; UC-002/UC-004/UC-005; OQ-009), without independently managed entities. All DI-001–DI-013 have baseline/UC references in the invariant catalog; DI-012 and any DI-013 workflow remain explicitly unapproved.
 
 ## Relationship cross-check
 

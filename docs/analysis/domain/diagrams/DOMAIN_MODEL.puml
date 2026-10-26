@@ -28,8 +28,10 @@ class "GeographicRelationship\nDC-004" as GeographicRelationship {
 class "PopulationObservation\nDC-005" as PopulationObservation {
   reported value when known
   reference period / precision when known
-  no permanent village total
 }
+note bottom of PopulationObservation
+  DI-003: No permanent village total.
+end note
 
 Village "1" -- "1..*" VillageName : DR-001 name uses
 Village "1" -- "0..*" PopulationObservation : DR-002 history
