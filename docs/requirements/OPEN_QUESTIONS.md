@@ -1,6 +1,6 @@
 # Open questions and pending engineering decisions
 
-All questions remain **Open / pending**, except OQ-021, which is **Blocked - access/history verification**. Options are candidates, not approved requirements. Domain questions are resolved during Phase 2, design questions during Phase 3, and instructor-dependent expectations through explicit clarification. This remediation assigns governance fields only; it does not resolve a domain/design policy or authorize the next phase.
+All questions remain **Open / pending**. For OQ-021, access and safe ancestry are now verified; publication evidence and human review/acceptance remain to be recorded. Options are candidates, not approved requirements. Domain questions are resolved during Phase 2, design questions during Phase 3, and instructor-dependent expectations through explicit clarification. This remediation assigns governance fields only; it does not resolve a domain/design policy or authorize the next phase.
 
 ## Decision governance and gates
 
@@ -454,13 +454,13 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 ## OQ-021 - Repository existence, visibility and access
 
-**Context:** GitHub connector metadata/branch requests returned 404; direct Git could not authenticate; gh reports no logged-in hosts. The remote cannot be classified as empty.
+**Context:** Initial connector/Git authentication failures were recorded during remediation. CLI/Git access is now restored as alaa452. Verified remote main is root 1d22ecf with a title-only README. The owner approved migration of the reviewed documentation to docs/phase-one-baseline based on origin/main, preserving the original branch/commits. Publication and human review evidence must be recorded without inferring acceptance.
 
-**Available options:** Confirm repository spelling/existence and grant connection access; authenticate Git locally; inspect approved main. If history is unrelated, preserve the local baseline and plan reviewed patches/cherry-picks on a dedicated branch from approved main. If approved main is absent, request an authorized human initialization decision.
+**Available options:** Complete the approved safe feature-branch publication and provide its commit/PR evidence; leave review and any merge to an authorized human. If access/history changes unexpectedly, preserve all work and report it. No direct main publication or unrelated-history merge is allowed.
 
 **Engineering impact:** Safe feature-branch publication and preservation of approved remote history. Direct main commits/pushes and automatic initialization are prohibited, even if the remote is empty.
 
-**Suggested next step:** Restore access, verify approved main and task-branch ancestry, then follow the publication decision procedure in docs/README.md. A-02 remains blocked; do not push or create a PR until access/history checks pass.
+**Suggested next step:** Record feature-branch push and PR evidence in the publication report/PR metadata after checks pass; stop after PR creation. Obtain human review/acceptance before Phase 2. Access and ancestry checks have passed; do not mark human acceptance complete.
 
 **Related IDs:** CON-010, CON-011, CON-019
 
@@ -470,6 +470,6 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Required closure evidence:** Successful authenticated repository/ref inspection; approved-main identification; safe feature-branch ancestry or owner-approved migration evidence; published branch and PR URL; human review/acceptance evidence. If approved main is absent, record the authorized human initialization decision.
 
-**Decision gate:** Phase 2 entry publication/review prerequisite; currently blocked.
+**Decision gate:** Phase 2 entry publication/review prerequisite; access/ancestry verified, human acceptance pending.
 
-**Decision status:** Blocked - access/history verification; no publication claimed.
+**Decision status:** Open / pending - access and safe ancestry verified; publication evidence and human review/acceptance to be recorded.

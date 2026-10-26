@@ -46,16 +46,20 @@ References such as `p. 2, Project scope §3` identify physical PDF page order, a
 
 ## Repository verification and delivery
 
-The original local baseline is commit `5a46eff` on `docs/requirements-baseline`, with origin `https://github.com/Qaryati-Team/Qaryati.git`. It is an independent root, not a verified clone or a branch proven to descend from approved remote main. The task explicitly authorizes continuing that existing Phase 1 branch for remediation. No branch is renamed and no main branch is created, populated, committed to or pushed by the agent.
+The original local baseline is commit `5a46eff` on `docs/requirements-baseline`, with origin `https://github.com/Qaryati-Team/Qaryati.git`. That original branch remains at `1b327ba`, preserving `5a46eff`, `f3bf1bd` and `1b327ba` on their independent history. After access was restored, the owner explicitly approved safe publication from the latest remote main. The new branch `docs/phase-one-baseline` starts from `origin/main` at `1d22ecf83be11e1f8cfbc7d04767a00121b450d2`; the agent does not create or modify a local main branch or push to remote main.
 
-Access was rechecked for remediation on October 26, 2026:
+The following initial remediation failures on October 26, 2026 are historical observations, not the current CLI/Git access state:
 
 - GitHub connector repository metadata: HTTP 404 `Not Found`. This does not distinguish an absent repository from private/inaccessible content or insufficient connection permissions.
 - Sandboxed `git ls-remote origin`: `Could not resolve host: github.com`.
 - Network-enabled `GIT_TERMINAL_PROMPT=0 git ls-remote origin`: `could not read Username for 'https://github.com': terminal prompts disabled`.
 - `gh auth status`: `You are not logged into any GitHub hosts.`
 
-**A-02 remains blocked:** repository existence/access, approved main, branch ancestry, publication and PR state cannot be verified. Local commits are preserved. No push or PR creation is attempted while these checks are blocked; remote absence/emptiness is not inferred from authentication failures. No branch-protection configuration is claimed.
+**Current access and migration evidence:** network-enabled GitHub CLI authentication succeeds as `alaa452`, and repository push permission is verified. Remote main is a separate root commit (`1d22ecf`) containing only `README.md` with the project title. The owner approved migration onto that base. The title-only README is expanded into the reviewed project overview; no substantive remote documentation is discarded.
+
+The original three documentation commits were reapplied as focused commits on the new branch, without joining unrelated histories. Before updating these publication-status notes, the migrated tree was verified byte-for-byte identical to the reviewed 13-file tree at `1b327ba`. The original branch/ref remains unchanged. The sole uncommitted roadmap difference was an accidental trailing `q`; removing only that character restored the committed roadmap exactly.
+
+**A-02 access/ancestry portion is resolved.** Feature-branch push and PR evidence belong to the publication task's final report and GitHub PR metadata when created; this document does not fabricate a URL or claim human acceptance. OQ-021 remains open for that evidence and human review/acceptance. Any future access/history failure still blocks publication. No branch-protection configuration is claimed.
 
 ### Publication decision procedure
 
@@ -77,7 +81,7 @@ Then follow the applicable case:
 
 After a verified feature-branch push, create a PR targeting main with summary, related requirements/audit findings, engineering decisions, checks/results and limitations. The Phase 1 PR title is `docs: establish Qaryati Phase 1 requirements baseline`. **After PR creation, STOP.** The agent must not merge, squash-merge, rebase-merge, enable auto-merge or bypass branch protection/rulesets. Only an authorized human may merge after explicit approval.
 
-This is a future procedure, not evidence that access, publication or review succeeded. See [AGENTS.md](../AGENTS.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) for the mandatory workflow and reporting requirements.
+This procedure governs publication; the observations above establish restored access and safe migration. Publication status comes from the task report/PR metadata, while human acceptance remains pending. See [AGENTS.md](../AGENTS.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) for the mandatory workflow and reporting requirements.
 
 ## Quality review and limitations
 
@@ -85,16 +89,16 @@ Review checks cover all six PDF pages and section-level coverage, ID uniqueness,
 
 The baseline contains 26 functional requirements (23 Must, 2 Should, 1 Could), 17 quality entries, 14 business-rule entries, 19 constraint/process entries and 21 pending questions. The 76-row matrix includes all cataloged requirement/rule/constraint IDs. All assignment sections have an extraction mapping, including process and final deliverables.
 
-Not verified: remote repository existence/access/emptiness; instructor acceptance of unresolved policies, equivalent tools or schedule; actual source dataset content/rights; team capacity; implementation behavior; tests; load results; deployment and final submission mechanics. No architecture, schema, code, infrastructure or later-phase completion is implied. Phase 2 may begin only after its documented entry gate is accepted by the authorized human. Restoring publication access remains an explicit prerequisite in the [roadmap](planning/PROJECT_ROADMAP.md); this remediation does not begin domain analysis.
+Not verified: human review/acceptance; instructor agreement on unresolved policies, equivalent tools or schedule; actual source dataset content/rights; team capacity; implementation behavior; application tests; load results; deployment and final submission mechanics. Repository access, approved-main identity and the new branch ancestry have been verified. No architecture, schema, code, infrastructure or later-phase completion is implied. Phase 2 may begin only after its documented entry gate is accepted by the authorized human; see the [roadmap](planning/PROJECT_ROADMAP.md). This publication does not begin domain analysis.
 
 ## Phase 1 audit remediation
 
-The original `5a46eff` baseline is preserved. Remediation is confined to documentation on the explicitly authorized existing Phase 1 branch. The original twelve files plus root AGENTS.md form a thirteen-file documentation/ignore set. No domain question is closed and no architecture, ORM, schema, provider or backend implementation is selected.
+The original `5a46eff` baseline is preserved. Remediation was confined to the authorized original Phase 1 branch; the subsequent owner-approved publication migrates that documentation onto a new branch from approved main. The original twelve files plus root AGENTS.md form a thirteen-file documentation/ignore set. No domain question is closed and no architecture, ORM, schema, provider or backend implementation is selected.
 
 | Finding | Remediation and evidence | Current status |
 |---|---|---|
 | A-01: obsolete main workflow | Root [AGENTS.md](../AGENTS.md), [CONTRIBUTING.md](../CONTRIBUTING.md), constraints and publication guidance enforce protected main, approved-base branching, complete PR evidence, stop after PR creation and human-only merging. Obsolete direct-main commands are removed. | Resolved locally; human review pending. |
-| A-02: publication and approved-main ancestry | Access rechecked; exact errors, preserved local history and safe migration alternatives recorded above and in OQ-021. No main branch or unrelated-history merge is created. | Blocked by authentication/access and unverified approved history. |
+| A-02: publication and approved-main ancestry | CLI/Git access restored; owner approved migration; new branch descends from verified main; original commits/branch preserved; reviewed tree equality checked. Push/PR evidence is recorded by the publication task and PR metadata. | Access/ancestry resolved; publication evidence and human review tracked in OQ-021. |
 | A-03: combined acceptance criteria | [Functional requirements](requirements/FUNCTIONAL_REQUIREMENTS.md) now contain two English-availability scenarios, five independent query/list scenarios and two conflict/incompleteness scenarios, with explicit pending-policy dependencies. | Resolved locally; executing application acceptance tests remains future work. |
 | A-04: overstated NFR mandate | All 17 [NFR entries](requirements/NON_FUNCTIONAL_REQUIREMENTS.md) have classifications. Mandatory boundaries/domain/dependency obligations remain; cohesion/coupling and avoidable-practice recommendations retain should wording. No stronger quality standard is silently adopted. | Resolved locally. |
 | A-05: table rendering | Removed the blank line terminating the main [traceability table](requirements/REQUIREMENTS_TRACEABILITY.md). A table-enabled Markdown parser verifies 76 unique body rows, each with six cells. | Resolved locally. |
@@ -102,4 +106,4 @@ The original `5a46eff` baseline is preserved. Remediation is confined to documen
 
 Automated local checks pass for stable catalog IDs and counts, unchanged FR descriptions/priorities, unchanged FR/NFR/business-rule source locators, unchanged business rules, defined references, local links/anchors, first-table rendering, acceptance-scenario structure, NFR classifications, decision-governance fields, workflow consistency, documentation-only files, preserved baseline ancestry and absence of a local main branch. PDF fingerprint comparison also passes. These checks do not prove application behavior, publication or stakeholder approval. Git whitespace and staged-diff review supplement them.
 
-**Readiness recommendation:** local remediation is complete, with A-02 explicitly blocked. Phase 1 remains approved with conditions at the engineering-review level, not fully published or human-accepted. The Phase 2 Entry Gate has not passed. Restore access, verify approved history, publish the safe feature branch and obtain human review/acceptance before a later authorized Phase 2 task. Agents stop after creating the PR and never merge it.
+**Readiness recommendation:** documentation remediation and safe migration are complete; publication evidence is supplied by the publication task/PR metadata. Phase 1 remains approved with conditions at the engineering-review level, not human-accepted. The Phase 2 Entry Gate awaits verified publication and human review/acceptance. Agents stop after PR creation and never merge; no Phase 2 work is performed.

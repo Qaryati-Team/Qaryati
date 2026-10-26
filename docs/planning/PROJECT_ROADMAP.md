@@ -17,7 +17,7 @@ Only Phase 1 is authorized in the current task. Later rows describe future work;
 
 ## Definition of Done
 
-**Phase 1 local documentation complete:** all six pages reviewed; all assignment sections mapped; stable unique IDs, valid links and a rendered 76-row matrix; independent acceptance scenarios and preserved source qualifiers; synchronized AGENTS/contributor policy; governance fields recorded; baseline plus focused remediation commits preserved; no implementation artifacts. This is local remediation completion, not publication, stakeholder acceptance or domain-policy closure. A-02/OQ-021 remains blocked.
+**Phase 1 local documentation complete:** all six pages reviewed; all assignment sections mapped; stable unique IDs, valid links and a rendered 76-row matrix; independent acceptance scenarios and preserved source qualifiers; synchronized AGENTS/contributor policy; governance fields recorded; baseline plus focused remediation commits preserved; no implementation artifacts. This is local remediation completion, not stakeholder acceptance or domain-policy closure. A-02 access/ancestry checks are now resolved through owner-approved migration; OQ-021 tracks publication evidence and human acceptance.
 
 **Phase 1 ready for review:** local checks/review complete, feature-branch history verified against approved main, branch published and an unmerged PR targeting main exists. The agent stops after PR creation. Review/acceptance and any merge are human actions; agents never merge or initialize main. The owner's final report must identify blockers rather than calling local-only work fully review-ready.
 
@@ -34,7 +34,7 @@ Requirements must be **reviewed and accepted with documented open questions**. B
 - The authorized human accepts the scope and open-question plan, confirms owner assignments or explicitly accepts the unassigned-owner plan, and authorizes Phase 2. Any merge needed to establish the next approved-main base is performed exclusively by an authorized human.
 - Domain questions may remain open with proposed resolution dates and required closure evidence. Do not require the domain model, all policies, architecture, schema, ORM or provider to exist before Phase 2 begins.
 
-**Current gate state:** Not passed. Local remediation does not imply human acceptance; A-02 remains blocked. No Phase 2 work is authorized by this roadmap.
+**Current gate state:** Not passed. Access and safe ancestry are verified for the owner-approved publication branch; publication evidence is delivered by the task/PR, and human review/acceptance is still required. No Phase 2 work is authorized by this roadmap.
 
 ## Phase 2 Exit Gate
 
@@ -46,7 +46,7 @@ These gates and dates are owner/team planning proposals; they do not add instruc
 
 ## Contingency and delivery risks
 
-- **Repository access:** OQ-021 blocks remote verification, clone and publication now. Resolve early; preserve local work and apply it onto verified history rather than merging unrelated roots.
+- **Repository publication/review:** access and safe ancestry are verified; the original local branch is preserved and the owner-approved publication branch descends from origin/main. Record push/PR evidence and obtain human acceptance through OQ-021. Preserve work and stop if new access/history discrepancies appear.
 - **Domain policy ambiguity:** resolve identity, attribution, conflicts, authorization and audit scope before locking the design. Ask the instructor about assignment expectations where necessary.
 - **Provider/tool approval:** compare provider terms/limits and obtain agreement/approval for alternatives to API-Dog/k6 before adoption. Use controlled provider failures in tests.
 - **Capacity:** the dates assume sustained team work; if capacity is lower, reduce optional work and content volume before reducing required engineering evidence. Re-plan transparently.

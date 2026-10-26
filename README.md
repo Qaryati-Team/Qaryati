@@ -18,7 +18,7 @@ The assignment requires a versioned REST backend, authentication/authorization, 
 
 The permitted backend options are Spring Boot, Express.js/NestJS, Django REST Framework or FastAPI. **No framework, database product, ORM, architecture style, provider or caching technology has been selected.** Requirements are extracted and reviewed for documentary consistency, not implemented or stakeholder-approved. Ambiguous policies remain open.
 
-The GitHub remote could not be verified: connector requests returned 404 and local Git authentication is unavailable. This is a local repository prepared on `docs/requirements-baseline`, not a confirmed clone of the remote. No publication or PR is claimed; their remote state remains unverified. The [owner workflow](AGENTS.md) prohibits direct commits/pushes to main, automatic merging and automatic initialization. See [verification limits and safe delivery](docs/README.md#repository-verification-and-delivery).
+GitHub CLI/Git access is verified. The owner-approved publication branch `docs/phase-one-baseline` is based on remote main at `1d22ecf`; the original `docs/requirements-baseline` branch and commits remain preserved. Publication/PR evidence is reported in the publication task and GitHub PR metadata; human review remains pending. The [owner workflow](AGENTS.md) prohibits direct main commits/pushes, automatic merging and automatic initialization. See [migration evidence and delivery](docs/README.md#repository-verification-and-delivery).
 
 ## Repository structure
 
