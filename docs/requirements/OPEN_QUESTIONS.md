@@ -286,11 +286,11 @@ All questions below are **Open / pending**. Options are candidates, not approved
 
 **Context:** GitHub connector metadata/branch requests returned 404; direct Git could not authenticate; gh reports no logged-in hosts. The remote cannot be classified as empty.
 
-**Available options:** Confirm repository spelling/existence and grant the current GitHub connection access; authenticate Git locally; clone once access works.
+**Available options:** Confirm repository spelling/existence and grant connection access; authenticate Git locally; inspect approved main. If history is unrelated, preserve the local baseline and plan reviewed patches/cherry-picks on a dedicated branch from approved main. If approved main is absent, request an authorized human initialization decision.
 
-**Engineering impact:** Whether an initial main push is authorized and how existing history must be preserved.
+**Engineering impact:** Safe feature-branch publication and preservation of approved remote history. Direct main commits/pushes and automatic initialization are prohibited, even if the remote is empty.
 
-**Suggested next step:** Verify the remote and all refs before publishing. Use the safe delivery procedure in docs/README.md.
+**Suggested next step:** Restore access, verify approved main and task-branch ancestry, then follow the publication decision procedure in docs/README.md. A-02 remains blocked; do not push or create a PR until access/history checks pass.
 
 **Related IDs:** CON-010, CON-011, CON-019
 

@@ -18,13 +18,14 @@ The assignment requires a versioned REST backend, authentication/authorization, 
 
 The permitted backend options are Spring Boot, Express.js/NestJS, Django REST Framework or FastAPI. **No framework, database product, ORM, architecture style, provider or caching technology has been selected.** Requirements are extracted and reviewed for documentary consistency, not implemented or stakeholder-approved. Ambiguous policies remain open.
 
-The GitHub remote could not be verified: connector requests returned 404 and local Git authentication is unavailable. This is a local repository prepared on `docs/requirements-baseline`, not a confirmed clone of the remote. Nothing has been pushed. See [verification limits and safe delivery](docs/README.md#repository-verification-and-delivery).
+The GitHub remote could not be verified: connector requests returned 404 and local Git authentication is unavailable. This is a local repository prepared on `docs/requirements-baseline`, not a confirmed clone of the remote. No publication or PR is claimed; their remote state remains unverified. The [owner workflow](AGENTS.md) prohibits direct commits/pushes to main, automatic merging and automatic initialization. See [verification limits and safe delivery](docs/README.md#repository-verification-and-delivery).
 
 ## Repository structure
 
 ```text
 Qaryati/
 ├── README.md
+├── AGENTS.md
 ├── CONTRIBUTING.md
 ├── .gitignore
 └── docs/
@@ -49,7 +50,7 @@ Qaryati/
 4. [Business rules](docs/requirements/BUSINESS_RULES.md) and [constraints](docs/requirements/CONSTRAINTS.md).
 5. [Traceability and specification coverage](docs/requirements/REQUIREMENTS_TRACEABILITY.md).
 6. [Open questions](docs/requirements/OPEN_QUESTIONS.md) and [proposed roadmap](docs/planning/PROJECT_ROADMAP.md).
-7. [Contribution workflow](CONTRIBUTING.md).
+7. [Mandatory agent policy](AGENTS.md) and [contribution workflow](CONTRIBUTING.md).
 
 ## Next phases
 

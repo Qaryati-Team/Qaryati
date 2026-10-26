@@ -14,6 +14,7 @@ This documentation captures Phase 1 of Qaryati: the course specification is tran
 | [Traceability](requirements/REQUIREMENTS_TRACEABILITY.md) | Complete catalog matrix, page/section coverage ledger and official evaluation weights. |
 | [Open questions](requirements/OPEN_QUESTIONS.md) | OQ-001 through OQ-021 and next steps; all decisions pending. |
 | [Proposed roadmap](planning/PROJECT_ROADMAP.md) | Eight proposed phases through November 29, 2026 and delivery checkpoints. |
+| [Agent policy](../AGENTS.md) | Mandatory owner instructions for future Codex sessions. |
 | [Contributing](../CONTRIBUTING.md) | Branches, commits, PR review, documentation and future verification practices. |
 
 ## Source register
@@ -33,7 +34,7 @@ References such as `p. 2, Project scope §3` identify physical PDF page order, a
 | 5 | REST API design; API Documentation; Performance & Load Testing (Mandatory); Documentation Requirements (first eight bullets). |
 | 6 | Documentation Requirements continuation (minimum three ADRs and rationale); Evaluation Criteria; Final Notes; Deadline: 01/12/2026. |
 
-**User request:** the supplied “Role: Senior Software Architect & Requirements Engineer” task. It establishes An-Najah National University context, intended GitHub repository, confirms December 1, 2026, specifies the documentation structure, English language, Conventional Commits, review workflow, roadmap phases, commit message and conditional main publication. These are labeled user requirements rather than attributed to the PDF. The accompanying AGENTS.md instructions govern working/communication style, not product behavior.
+**User request:** the supplied “Role: Senior Software Architect & Requirements Engineer” task. It establishes An-Najah National University context, intended GitHub repository, confirms December 1, 2026, specifies the documentation structure, English language, Conventional Commits, review workflow, roadmap phases and initial commit message. The later Mandatory Git & GitHub Workflow Policy and Phase 1 Audit Remediation request supersede the original bootstrap exception: agents must never commit/push directly to main or initialize it. These owner requirements are recorded in [AGENTS.md](../AGENTS.md), separately from PDF product requirements. The conversation-level AGENTS.md instructions also govern working/communication style.
 
 ## Interpretation and status policy
 
@@ -45,68 +46,38 @@ References such as `p. 2, Project scope §3` identify physical PDF page order, a
 
 ## Repository verification and delivery
 
-On October 26, 2026, the workspace root had no usable Git repository or existing project files. Its `.git` directory is an environment-managed read-only placeholder, so work was isolated in `/home/alaa/Qarayati_Project/Qaryati` without modifying that placeholder. A new **local** repository was initialized on `docs/requirements-baseline` with `origin` set to `https://github.com/Qaryati-Team/Qaryati.git`. It is not a clone and no shared history has been verified.
+The original local baseline is commit `5a46eff` on `docs/requirements-baseline`, with origin `https://github.com/Qaryati-Team/Qaryati.git`. It is an independent root, not a verified clone or a branch proven to descend from approved remote main. The task explicitly authorizes continuing that existing Phase 1 branch for remediation. No branch is renamed and no main branch is created, populated, committed to or pushed by the agent.
 
-Observed access results:
+Access was rechecked for remediation on October 26, 2026:
 
-- GitHub connector repository metadata and branches: HTTP 404 `Not Found`. This does not distinguish an absent repository from an inaccessible/private repository or insufficient installation scope.
-- Sandboxed `git ls-remote`: `Could not resolve host: github.com`.
-- Network-enabled `git ls-remote`: `could not read Username for 'https://github.com': No such device or address`.
+- GitHub connector repository metadata: HTTP 404 `Not Found`. This does not distinguish an absent repository from private/inaccessible content or insufficient connection permissions.
+- Sandboxed `git ls-remote origin`: `Could not resolve host: github.com`.
+- Network-enabled `GIT_TERMINAL_PROMPT=0 git ls-remote origin`: `could not read Username for 'https://github.com': terminal prompts disabled`.
 - `gh auth status`: `You are not logged into any GitHub hosts.`
 
-Therefore repository existence, permissions, remote refs and emptiness are **unverified**; no clone or push was attempted after those failures, no remote history was changed, and no branch-protection configuration is claimed. One focused local commit is requested: `docs: initialize Qaryati requirements baseline`. Inspect actual Git history for its final hash; this document does not embed a self-referential commit hash.
+**A-02 remains blocked:** repository existence/access, approved main, branch ancestry, publication and PR state cannot be verified. Local commits are preserved. No push or PR creation is attempted while these checks are blocked; remote absence/emptiness is not inferred from authentication failures. No branch-protection configuration is claimed.
 
-### After access is restored
+### Publication decision procedure
 
-First confirm the intended repository exists and is available to the chosen GitHub connection. In an interactive terminal with appropriate repository permissions:
+An authorized person first restores repository access and confirms the correct repository. The following are read-only inspection commands; they do not initialize or modify main:
 
 ```bash
-cd /home/alaa/Qarayati_Project/Qaryati
-gh auth login
-gh auth setup-git
 git remote get-url origin
+gh auth status
 git ls-remote origin
+git ls-remote origin refs/heads/main
 ```
 
-The origin URL must match the intended repository. An authentication/network failure is not evidence of emptiness. Do not push directly to main if any existing refs or work are found.
+Then follow the applicable case:
 
-**Only after confirming the correct remote and empty output from a successful refs query**, this conditional sequence rechecks refs, renames the local branch and publishes the authorized first commit without force:
+1. **Access still fails:** preserve local commits and report the exact error. Stop publication work.
+2. **Access works but approved remote main is absent or approval is unconfirmed:** report that repository initialization/approval requires an authorized human decision. Do not create or populate main automatically, including for an empty remote.
+3. **Approved main exists with related history:** verify the task branch's relationship to the latest approved main and any existing remote task branch without rewriting shared history. Run checks and review the diff. Publish completed commits only to the corresponding feature branch when the history checks pass.
+4. **Approved main has unrelated history:** preserve the entire local Phase 1 branch. Safe migration options for a later authorized task are (a) a fresh clone, a dedicated branch explicitly based on the latest approved main, and application of reviewed documentation patches; or (b) that same verified base with carefully reviewed cherry-picks of the local documentation commits. Both retain the original local branch/commits. Review conflicts and any existing remote task branch; never overwrite files blindly, join unrelated roots, force-push, or rewrite shared history. Confirm the exact migration with the owner before performing it.
 
-```bash
-cd /home/alaa/Qarayati_Project/Qaryati
-if remote_refs=$(git ls-remote origin); then
-  if [ -z "$remote_refs" ]; then
-    git branch -m main && git push -u origin main
-  else
-    echo 'Remote has existing refs. Stop: use a feature branch on verified history.'
-  fi
-fi
-```
+After a verified feature-branch push, create a PR targeting main with summary, related requirements/audit findings, engineering decisions, checks/results and limitations. The Phase 1 PR title is `docs: establish Qaryati Phase 1 requirements baseline`. **After PR creation, STOP.** The agent must not merge, squash-merge, rebase-merge, enable auto-merge or bypass branch protection/rulesets. Only an authorized human may merge after explicit approval.
 
-This is a manual recovery procedure, not an action already performed. A rejected push must be investigated; never retry with force. Confirm remote state again if another person initializes the repository concurrently.
-
-**If the remote already has history**, preserve it by cloning into a new directory and applying this single documentation commit onto a feature branch. `git am` applies the patch to verified history; it does not merge unrelated roots and will stop on conflicting additions. Review and resolve any existing documentation conflicts deliberately before proceeding.
-
-```bash
-cd /home/alaa/Qarayati_Project/Qaryati
-git format-patch --root --stdout HEAD > /tmp/qaryati-requirements.patch
-cd /home/alaa/Qarayati_Project
-git clone https://github.com/Qaryati-Team/Qaryati.git Qaryati-verified
-cd Qaryati-verified
-git switch -c docs/requirements-baseline
-git am /tmp/qaryati-requirements.patch
-git status --short --branch
-git diff HEAD^ HEAD --check
-```
-
-Do not run the following until patch application succeeds and review is complete:
-
-```bash
-git push -u origin docs/requirements-baseline
-gh pr create --base main --head docs/requirements-baseline --fill
-```
-
-The PR command assumes the verified main branch exists; if it does not, confirm the team's base-branch policy first. A remote with tags/other refs but no usable base also needs explicit reconciliation before publication. If a destination directory already exists, choose a fresh directory rather than overwriting it.
+This is a future procedure, not evidence that access, publication or review succeeded. See [AGENTS.md](../AGENTS.md) and [CONTRIBUTING.md](../CONTRIBUTING.md) for the mandatory workflow and reporting requirements.
 
 ## Quality review and limitations
 
@@ -114,4 +85,4 @@ Review checks cover all six PDF pages and section-level coverage, ID uniqueness,
 
 The baseline contains 26 functional requirements (23 Must, 2 Should, 1 Could), 17 quality entries, 14 business-rule entries, 19 constraint/process entries and 21 pending questions. The 76-row matrix includes all cataloged requirement/rule/constraint IDs. All assignment sections have an extraction mapping, including process and final deliverables.
 
-Not verified: remote repository existence/access/emptiness; instructor acceptance of unresolved policies, equivalent tools or schedule; actual source dataset content/rights; team capacity; implementation behavior; tests; load results; deployment and final submission mechanics. No architecture, schema, code, infrastructure or later-phase completion is implied. The next engineering step is to review/clarify the baseline, restore repository access, then authorize Phase 2 domain analysis.
+Not verified: remote repository existence/access/emptiness; instructor acceptance of unresolved policies, equivalent tools or schedule; actual source dataset content/rights; team capacity; implementation behavior; tests; load results; deployment and final submission mechanics. No architecture, schema, code, infrastructure or later-phase completion is implied. Phase 2 may begin only after its documented entry gate is accepted by the authorized human. Restoring publication access remains an explicit prerequisite in the [roadmap](planning/PROJECT_ROADMAP.md); this remediation does not begin domain analysis.

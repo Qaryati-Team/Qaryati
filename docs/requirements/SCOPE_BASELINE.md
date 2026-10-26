@@ -55,7 +55,7 @@ The assignment does not mandate a numeric SLA, latency target, load size, covera
 
 ## Deliverables and current phase boundary
 
-**This delivery:** the requested twelve-file documentation/ignore baseline, requirements catalogs, traceability, pending decisions, contribution workflow, proposed roadmap, and one local documentation commit. Remote verification/publication is blocked by current access; no empty-remote or clone claim is made.
+**Phase 1 delivery:** the original twelve-file documentation/ignore baseline and its initial commit are preserved. Audit remediation adds root AGENTS.md and focused documentation commits, bringing the tracked documentation/ignore set to thirteen files. Remote verification/publication is blocked by current access; no empty-remote or clone claim is made. The owner policy prohibits direct main commits/pushes, automatic initialization and agent merging; work remains on the existing Phase 1 branch pending safe-history verification.
 
 **Later project deliverables:** backend functionality, relational persistence with ORM/raw-SQL evidence, Docker execution, security, resilient integration, appropriate tests, complete API documentation, the required load scenarios and before/after improvement analysis, architecture diagram and explanation, ERD/modeling rationale, at least three ADRs, and deployment/configuration instructions explaining what and why. These are tracked now but are not produced during Phase 1. [PDF pp. 1-6; CON-001 through CON-016.]
 

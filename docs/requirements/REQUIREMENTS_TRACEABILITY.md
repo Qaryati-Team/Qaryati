@@ -73,16 +73,16 @@ The assignment is cited by physical page and exact section heading. See the [sou
 | CON-007 | External integration minimum | p. 2, External API Integration, opening paragraph | TBD | Review and exercise the later integration and its village-information benefit. | Needs Clarification |
 | CON-008 | API documentation tool and content | p. 5, API Documentation | TBD | Review complete endpoint coverage and required documentation content; retain agreement if an equivalent tool is chosen. | Needs Clarification |
 | CON-009 | Approved load-test tooling | p. 5, Performance & Load Testing (Mandatory), opening paragraph | TBD | Inspect tool selection and approval evidence for any equivalent. | Needs Clarification |
-| CON-010 | Feature branches and pull requests | p. 4, Project planning and version control, first bullet | TBD | Review branch and PR history for subsequent work. | Ready for Design |
+| CON-010 | Feature branches and pull requests | p. 4, Project planning and version control, first bullet; owner Git/GitHub policy and Audit Remediation §§1-2, 8 | TBD | Review branch ancestry, feature-branch push, PR evidence and human-only merging under AGENTS.md; disclose access/history blockers. | Ready for Design |
 | CON-011 | Traceable contributions and focused commits | p. 4, Project planning and version control, opening paragraph and commit bullet | TBD | Review member-attributable commits and PR activity throughout the project. | Ready for Design |
-| CON-012 | Pull-request context | p. 4, Project planning and version control, PR-context bullet; user request §13 | TBD | Review later PR descriptions and recorded reviews. | Ready for Design |
+| CON-012 | Pull-request context | p. 4, Project planning and version control, PR-context bullet; user request §13; owner Git/GitHub policy and Audit Remediation §§2, 8 | TBD | Review later PR descriptions and recorded reviews. | Ready for Design |
 | CON-013 | Clean repository without sensitive data | p. 4, Project planning and version control, final bullet | TBD | Inspect tracked/staged material and later repository history for exposed secrets and unrelated generated files. | Ready for Design |
 | CON-014 | At least three ADRs | p. 6, Documentation Requirements (continuation) | TBD | Count at least three substantive ADRs and review decision rationale and alternatives. | Ready for Design |
 | CON-015 | Final engineering documentation | pp. 5-6, Documentation Requirements (Wiki or README) | TBD | Check the final documentation set against every listed artifact and the ADR requirement; diagrams and implementation details are deferred. | Ready for Design |
 | CON-016 | Deployment/configuration evidence | p. 1, lifecycle objective; p. 5, Documentation Requirements, deployment bullet; p. 6, Final Notes | TBD | Review instructions and later reproducibility evidence; confirm any instructor-specific deployment expectations. | Needs Clarification |
 | CON-017 | Submission deadline | p. 6, Deadline; user request, introduction | TBD | Verify submission evidence against the confirmed deadline; clarify exact cutoff details in OQ-020. | Needs Clarification |
 | CON-018 | No mandatory frontend; bounded domain | p. 3, Application requirements, UI bullet; p. 2, Project scope §5, final bullet | TBD | Review scope changes against these boundaries. | Ready for Design |
-| CON-019 | Current delivery is documentation only | User request §§4, 9, 16 and final restriction | TBD | Inspect the complete staged/tracked file list; only the requested documentation and .gitignore belong in this baseline. | Ready for Design |
+| CON-019 | Current delivery is documentation only | User request §§4, 9, 16 and final restriction; Audit Remediation §§2, 7 | TBD | Inspect the complete staged/tracked file list; only Phase 1 documentation, owner instructions and .gitignore belong in this baseline; no application or infrastructure artifacts. | Ready for Design |
 
 ## Assignment coverage ledger
 
@@ -100,7 +100,7 @@ This second view checks the entire specification, including process, internal de
 | p. 3, Data quality, provenance and change history, all four bullets | FR-019, FR-022 through FR-024; BR-005 through BR-008, BR-014. Importance, permissions and policies stay open. BR-013 explicitly marks a proposed lifecycle policy. |
 | p. 3, Application requirements, paragraph and five bullets | CON-001 through CON-006, CON-018; FR-021, FR-022; NFR-015. All allowed stacks, five justification dimensions, relational/ORM/raw SQL, /api/v1, access control, Docker, no mandatory UI. |
 | pp. 3-4, Software Engineering responsibility and internal decisions, all ten bullets | CON-001; NFR-004, NFR-006, NFR-007, NFR-009 through NFR-014, NFR-017; CON-014. Detailed decision checklist in CONSTRAINTS.md. |
-| p. 4, Project planning and version control, paragraph and four bullets | CON-010 through CON-013; CONTRIBUTING.md. Member traces, branches/PRs, meaningful focused commits, PR context and no sensitive data. PR context retains recommendation wording; reviews and Conventional Commits are user-required conventions. |
+| p. 4, Project planning and version control, paragraph and four bullets | CON-010 through CON-013; CONTRIBUTING.md. Member traces, branches/PRs, meaningful focused commits, PR context and no sensitive data. PDF PR context remains a recommendation; the newer owner policy mandates the complete PR content and validation/review workflow separately. |
 | p. 4, Architecture & code quality, paragraph and five bullets | NFR-006 through NFR-008; CON-001, CON-014, CON-015. Alternatives/rationale, clear boundaries, testable domain, intentional dependencies, cohesion/coupling and avoidable implementation practices. |
 | p. 5, REST API design, all five bullets | FR-006, FR-025, FR-026; NFR-015, NFR-017; CON-004. Resource/method/status semantics, relevant list controls, useful validation, consistent errors/naming/versioning. |
 | p. 5, API Documentation, full paragraph | CON-008. API-Dog/agreed equivalent, every API, endpoint descriptions, auth flow, request/response schemas and errors. |
@@ -108,7 +108,7 @@ This second view checks the entire specification, including process, internal de
 | pp. 5-6, Documentation Requirements, all nine bullets and rationale sentence | CON-014 through CON-016; roadmap phase 8. Overview, architecture, ERD, REST/error model, auth/security, integration, performance, deployment/configuration, minimum three ADRs, and why decisions were made. |
 | p. 6, Evaluation Criteria | Weights and mappings below; assessment context, not extra functionality. |
 | p. 6, Final Notes and Deadline | NFR-001, NFR-016; FR-024; CON-001, CON-011, CON-014 through CON-017; roadmap. Non-ideal conditions, incomplete data, professional judgment and December 1 submission. |
-| User-only task requirements | CON-019; README, CONTRIBUTING and roadmap. Requested tree, English documentation, Conventional Commits/review, initial commit and conditional main push; no Phase 2 work. |
+| User-only task requirements | CON-019; README, CONTRIBUTING and roadmap. Requested tree, English documentation, Conventional Commits/review, preserved baseline and focused remediation commits; protected main, human-only merge, complete PR context and stop-after-PR rules; no Phase 2 work. |
 
 ## Evaluation criteria
 
@@ -129,7 +129,7 @@ The official weights total 100%. They guide review priority, not additional feat
 - 26 functional entries: 23 Must, 2 Should, 1 Could.
 - 17 non-functional entries: required quality outcomes or decision obligations, with values pending where unspecified.
 - 14 business-rule entries: explicit rules/qualifiers plus clearly marked proposals; not fourteen new independent mandatory features.
-- 19 constraint/process/delivery entries: includes user-only current-phase constraints and one mixed recommendation/team-convention entry.
+- 19 constraint/process/delivery entries: includes user-only current-phase constraints and one mixed assignment-recommendation/mandatory-owner-policy entry.
 - 21 open questions, kept in the decision log rather than counted as product requirements.
 - 76 matrix rows; each defined requirement/rule/constraint ID appears once in the matrix.
 

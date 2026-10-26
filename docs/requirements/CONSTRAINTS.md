@@ -114,13 +114,13 @@ No final framework, ORM, database product, architecture style, caching technolog
 
 ## CON-010 - Feature branches and pull requests
 
-**Constraint:** Use feature branches for development and Pull Requests for merging into the main branch.
+**Constraint:** Use dedicated feature branches and Pull Requests targeting main. Under the current owner policy, never commit/push directly to main, initialize or populate it automatically, force-push, rewrite shared history, bypass protection/rulesets, merge as an agent or enable auto-merge. New branches start from the latest approved main; preserve uncommitted work. Push only the feature branch after access/history checks. Stop after PR creation; merging is exclusively an authorized human action after explicit approval. The remediation request permits continuing the verified existing Phase 1 branch locally.
 
-**Source:** p. 4, Project planning and version control, first bullet
+**Source:** p. 4, Project planning and version control, first bullet; owner Mandatory Git & GitHub Workflow Policy and Audit Remediation §§1-2, 8
 
-**Classification:** Mandatory assignment constraint
+**Classification:** Mandatory assignment branch/PR requirement plus stricter mandatory owner workflow
 
-**Verification:** Review branch and PR history for subsequent work.
+**Verification:** Check AGENTS.md/CONTRIBUTING.md consistency, branch ancestry, feature-branch publication, complete PR context, validation evidence and human-only merge controls. Access/history blockers must remain explicit.
 
 **Status:** Ready for Design
 
@@ -138,11 +138,11 @@ No final framework, ORM, database product, architecture style, caching technolog
 
 ## CON-012 - Pull-request context
 
-**Constraint:** Pull Requests should explain the change, related tests, and important design decisions. The requested review workflow is documented in CONTRIBUTING.md.
+**Constraint:** The assignment recommends explanatory PR context. The newer owner policy makes summary, related requirements/issues, engineering decisions, tests/results and limitations mandatory for every PR. Execute/report relevant checks and review locally before opening the PR; disclose failures. Human review and explicit human merge authorization are required. See AGENTS.md and CONTRIBUTING.md.
 
-**Source:** p. 4, Project planning and version control, PR-context bullet; user request §13
+**Source:** p. 4, Project planning and version control, PR-context bullet; user request §13; owner Mandatory Git & GitHub Workflow Policy and Audit Remediation §§2, 8
 
-**Classification:** Assignment recommendation (PR context); user-required review workflow
+**Classification:** Assignment recommendation (PR context); mandatory owner PR content, validation and review workflow
 
 **Verification:** Review later PR descriptions and recorded reviews.
 
@@ -224,11 +224,11 @@ No final framework, ORM, database product, architecture style, caching technolog
 
 **Constraint:** Complete repository bootstrap and Requirements Engineering only. Do not start Phase 2, choose final stack/architecture/ORM/cache, create database schema/ERD/migrations, implement APIs, or create Docker infrastructure in this delivery.
 
-**Source:** User request §§4, 9, 16 and final restriction
+**Source:** User request §§4, 9, 16 and final restriction; Audit Remediation §§2, 7
 
 **Classification:** User-imposed current-phase constraint
 
-**Verification:** Inspect the complete staged/tracked file list; only the requested documentation and .gitignore belong in this baseline.
+**Verification:** Inspect the complete staged/tracked file list; only Phase 1 documentation, owner instructions and .gitignore belong in this baseline; no application or infrastructure artifacts.
 
 **Status:** Ready for Design
 
@@ -251,4 +251,4 @@ The assignment requires these choices to be reasoned, documented and defensible;
 
 ## User-required team conventions
 
-Conventional Commits, the requested documentation tree, one focused bootstrap commit, explicit code reviews, the eight-phase roadmap and the current Phase 1 stop are user requirements. The PDF requires meaningful/focused commits and PRs but does not name Conventional Commits or mandate those eight phase names. The bootstrap exception allowing a first commit directly on main comes from the user and applies only after verifying an empty remote. Remote emptiness is currently unverified; the local baseline uses `docs/requirements-baseline` and has not been published.
+Conventional Commits, root AGENTS.md, the documentation tree, human code review, the eight-phase roadmap and the current Phase 1 stop are owner requirements. The PDF requires meaningful/focused commits and PRs but does not name Conventional Commits or those phase names. The current Mandatory Git & GitHub Workflow Policy supersedes the original bootstrap exception: there are no direct main commits/pushes or automatic main initialization. If approved main is absent, an authorized human must decide initialization. The initial local commit is preserved and focused remediation commits are allowed. Publication and safe ancestry remain unverified; see OQ-021. Never claim an unverified remote publication or PR does not exist.
