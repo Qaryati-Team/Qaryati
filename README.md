@@ -2,7 +2,7 @@
 
 Qaryati is an API-centric backend project for reliable, structured knowledge about Palestinian villages. It covers village identity and names, geography, population history, history and heritage, local economy, selected facilities, information provenance and change history.
 
-The project demonstrates the Software Engineering lifecycle: reasoned design, implementation, verification, deployment and measured improvement. This documentation branch contains the **approved Phase 1 and Step 2.1 documentation plus proposed Step 2.2 conceptual domain analysis**. Backend functionality, tests, infrastructure and deployment do not yet exist.
+The project demonstrates the Software Engineering lifecycle: reasoned design, implementation, verification, deployment and measured improvement. This documentation branch contains the **approved Phase 1/Step 2.1 documentation, merged Step 2.2 conceptual analysis and adopted Step 2.3 domain policy documentation**. Backend functionality, tests, infrastructure and deployment do not yet exist.
 
 ## Course context
 
@@ -16,9 +16,9 @@ The project demonstrates the Software Engineering lifecycle: reasoned design, im
 
 The assignment requires a versioned REST backend, authentication/authorization, relational persistence with ORM and selected raw SQL, Docker execution, at least one resilient external integration, traceable Git work, API documentation and a measured performance improvement. Frontend development is outside mandatory scope; municipal complaint and service-management workflows are excluded.
 
-The permitted backend options are Spring Boot, Express.js/NestJS, Django REST Framework or FastAPI. **No framework, database product, ORM, architecture style, provider or caching technology has been selected.** Phase 1 is the approved requirements baseline; no functionality is implemented and unresolved domain policies remain open. Step 2.1's candidate roles/permissions and Step 2.2's domain choices remain proposals pending explicit human policy approval.
+The permitted backend options are Spring Boot, Express.js/NestJS, Django REST Framework or FastAPI. **No framework, database product, ORM, architecture style, provider or caching technology has been selected.** Phase 1 is the approved requirements baseline; no functionality is implemented. The owner has approved D01–D13 and S23-F01–F05; the S23-F06/F07 follow-up processes are approved with actual evidence incomplete. U01–U05 and P01 remain explicit; conceptual decomposition/cardinalities and technical design are not blanket-approved.
 
-GitHub CLI/Git access is verified. [PR #1](https://github.com/Qaryati-Team/Qaryati/pull/1) established the approved Phase 1 baseline. [PR #2](https://github.com/Qaryati-Team/Qaryati/pull/2) was human-merged by `alaa452` at `2026-10-26T13:12:18Z`, producing main `b30f7200264b763e9cb043dbc880bed69a0a4b59`. The owner subsequently authorized Step 2.2 only; `docs/phase2-domain-model` starts from that approved main. Existing branches and commits remain preserved. The [owner workflow](AGENTS.md) prohibits direct main commits/pushes, automatic merging and automatic initialization. See the [domain review and pending decisions](docs/analysis/domain/STEP_2_2_REVIEW.md).
+GitHub CLI/Git access is verified. [PR #1](https://github.com/Qaryati-Team/Qaryati/pull/1) established the approved Phase 1 baseline. [PR #2](https://github.com/Qaryati-Team/Qaryati/pull/2) was human-merged by `alaa452` at `2026-10-26T13:12:18Z`, producing main `b30f7200264b763e9cb043dbc880bed69a0a4b59`. [PR #3](https://github.com/Qaryati-Team/Qaryati/pull/3) was human-merged at `2026-10-26T16:38:20Z`, producing approved main `3760d1962eb3979f7338ccb9dfb9e7ab366f9f0a`. Step 2.3 policy documentation follows that baseline. Existing branches and commits remain preserved. The [owner workflow](AGENTS.md) prohibits direct main commits/pushes, automatic merging and automatic initialization. See the [current policy review and outstanding evidence](docs/analysis/domain/STEP_2_3_POLICY_REVIEW.md); historical merge evidence does not establish formal Phase 2 Exit.
 
 ## Repository structure
 
@@ -53,6 +53,9 @@ Qaryati/
     │       ├── DOMAIN_POLICY_PROPOSALS.md
     │       ├── DOMAIN_TRACEABILITY.md
     │       ├── STEP_2_2_REVIEW.md
+    │       ├── STEP_2_3_DOMAIN_POLICY_DECISIONS.md
+    │       ├── STEP_2_3_POLICY_ACCEPTANCE_CASES.md
+    │       ├── STEP_2_3_POLICY_REVIEW.md
     │       └── diagrams/
     │           └── DOMAIN_MODEL.puml
     └── planning/
@@ -68,9 +71,10 @@ Qaryati/
 5. [Traceability and specification coverage](docs/requirements/REQUIREMENTS_TRACEABILITY.md).
 6. [Open questions](docs/requirements/OPEN_QUESTIONS.md) and [proposed roadmap](docs/planning/PROJECT_ROADMAP.md).
 7. [Mandatory agent policy](AGENTS.md) and [contribution workflow](CONTRIBUTING.md).
-8. [Actors and proposed roles](docs/analysis/ACTORS_AND_ROLES.md), [use cases](docs/analysis/USE_CASES.md), [analysis traceability](docs/analysis/ANALYSIS_TRACEABILITY.md) and [Step 2.1 review](docs/analysis/STEP_2_1_REVIEW.md).
+8. [Actors and scoped roles](docs/analysis/ACTORS_AND_ROLES.md), [use cases](docs/analysis/USE_CASES.md), [analysis traceability](docs/analysis/ANALYSIS_TRACEABILITY.md) and [Step 2.1 review](docs/analysis/STEP_2_1_REVIEW.md).
 9. [Conceptual domain model](docs/analysis/domain/DOMAIN_MODEL.md), [relationships/invariants](docs/analysis/domain/DOMAIN_RELATIONSHIPS.md), [glossary](docs/analysis/domain/DOMAIN_GLOSSARY.md), [UML views](docs/analysis/domain/diagrams/DOMAIN_MODEL.puml), [policy proposals](docs/analysis/domain/DOMAIN_POLICY_PROPOSALS.md), [domain traceability](docs/analysis/domain/DOMAIN_TRACEABILITY.md) and [Step 2.2 review](docs/analysis/domain/STEP_2_2_REVIEW.md).
+10. [Canonical Step 2.3 policy decisions](docs/analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [33 acceptance scenarios and 56 permission specifications](docs/analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) and [current review/follow-up](docs/analysis/domain/STEP_2_3_POLICY_REVIEW.md).
 
 ## Next phases
 
-Step 2.2 is limited to conceptual domain analysis. Its decomposition, cardinalities and policy recommendations are **PROPOSED — PENDING HUMAN APPROVAL**; they do not select architecture or persistence. Step 2.3 and Phase 3 require separate authorization. Later phases include architecture/database design, environment setup, backend implementation, testing/integration validation, performance optimization and documentation/deployment/final review. The preserved Phase 1 [roadmap](docs/planning/PROJECT_ROADMAP.md) schedules these as proposals ending November 29, with November 30 contingency; its original publication/entry status is historical, superseded by the verified merges and current limited authorization above.
+Step 2.3 implements approved domain semantics and acceptance specifications while leaving actual grants, field classification, non-population admission proposal P01, real-data rights and formal governance open. Phase 2 Exit requires recorded human review/acceptance; it is not demonstrated by documentation implementation. OQ-016 principal/access semantics are approved while authentication/security mechanisms remain Phase 3. No Phase 3 work begins automatically. Later phases include architecture/database design, environment setup, backend implementation, testing/integration validation, performance optimization and documentation/deployment/final review. The preserved Phase 1 [roadmap](docs/planning/PROJECT_ROADMAP.md) schedules these as proposals ending November 29, with November 30 contingency; its original publication/entry status is historical, superseded by the verified merges and current limited authorization above.

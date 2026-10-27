@@ -1,6 +1,6 @@
 # Domain glossary
 
-Terms support the approved requirements and [concept model](DOMAIN_MODEL.md). They do not approve a storage format, role set or policy. Modeling distinctions and optional fields remain **PROPOSED — PENDING HUMAN APPROVAL** where not directly required by the assignment.
+Terms support the approved requirements and [concept model](DOMAIN_MODEL.md). Adopted semantics follow [D01–D13/S23 refinements](STEP_2_3_DOMAIN_POLICY_DECISIONS.md); storage format, entity/value decomposition and structural bounds remain separate design/review matters. Definitions do not assign real permissions.
 
 | Term | Meaning in Qaryati | Distinction / reference |
 |---|---|---|
@@ -28,13 +28,16 @@ Terms support the approved requirements and [concept model](DOMAIN_MODEL.md). Th
 | Source provenance | The association explaining where particular information comes from, including available citation-specific context. | A source can support several claims, a claim several sources; citation is not proof of truth. DR-011. |
 | InformationTarget | A conceptual role identifying the scope of information being cited, assessed or changed. | Can denote an assertion/fragment; not a universal superclass or a mandatory independent record. VR-001. |
 | Important information / modification | The subset for mandatory attribution capability / actor-time auditability respectively. | The two scopes require explicit definitions and need not be identical. OQ-005/OQ-007. |
-| Verification | A policy-defined meaning/authority for checking information. | Not automatically approval, publication, guaranteed truth, a separate workflow or two-person review. DC-012; OQ-006. |
+| Verification | Scoped independent evidence assessment of identified claim meaning/version under D09/S23-F04. | Same-principal authorship/material modification denies self-verification; material changes do not inherit assessment. Not truth/publication certification or a queue. DC-012; OQ-006. |
 | Conflicting information | Information that the agreed policy treats as disagreeing in comparable context. | Different-year population values need not conflict; same-year values are not automatically duplicates. OQ-003/OQ-004. |
-| Incomplete information | Missing information interpreted under an explicit policy. | Unknown, not applicable and not verified are different questions; no response encoding is selected. OQ-008. |
+| Incomplete information | Known information with explicit absence/context under D07/D08; Unknown, Not Applicable and Not Verified differ. | Known population date/unknown source accepts incomplete when other applicable guards pass, without verification; unknown date needs sufficient traceable context; both unknown reject. No chosen encoding or extension to all history. OQ-008. |
 | Revision | A change to the interpretation/content of an identified observation or information item. | Distinct from adding a separate observation, recording disagreement or removing information. OQ-003/OQ-004/OQ-011. |
-| Audit evidence | Evidence identifying an important modification and who made it/when. | Not automatically operational logs, full snapshots, public history or every attempted action. DC-013. |
+| Audit evidence | Trusted actor/time/action/target and sufficient explanation for important changes under D11/D13. | Separately protected recipient/evidence/field scope; neither content reading nor G opens a full archive. No mandatory snapshots or every-attempt log. DC-013. |
 | ActorIdentity | The recognized principal/actor context used for protected actions and audit attribution. | Different from an actor responsibility, authorization role, source author or full user account. DC-014. |
 | Authorization | The decision whether a principal may perform an operation on an information type/scope. | Authentication establishes identity; it does not grant authority. FR-021/FR-022. |
-| Removal / retention | The agreed effect of withdrawing information and what remains interpretable afterward. | Does not select physical deletion, retirement, restoration or permanent erasure rights. OQ-011. |
+| Controlled retirement / retention | Withdrawal of important information from ordinary public presentation while preserving necessary interpretable history/provenance/audit. | T_C requires separate Contributor-scoped authority; no destructive cascade or automatic permanent deletion. Persistence/retention mechanisms remain Phase 3. D11/S23-F05; OQ-011. |
+| Correction | An authorized change to identified observation/claim meaning, distinct from adding independent competing or corroborating evidence. | Preserve trusted important-change explanation; no unnecessary unchanged duplicate. D08/S23-F03. |
+| Material change | Change to asserted value, subject village, temporal/history meaning, population basis, relied-upon evidence or other interpreted meaning. | Cosmetic formatting alone is not automatically material; materially changed meaning cannot inherit verification. S23-F04. |
+| Public eligibility | Authority to disclose classified non-sensitive information under S23-F01, communicating conflict/incompleteness/unverified status. | Verification/citation alone is not eligibility. Protected metadata, audit/private principal data and retired content are excluded; precise fields/publication authority remain U02. |
 
 Names, observation dates, audit times and verification meanings must remain distinct in future examples and contracts. Discovery is an interaction over village knowledge (UC-001), not a new Search entity. External enrichment (UC-009) is an interaction with a provider, not automatically a new historical source or a trusted change.

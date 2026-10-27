@@ -1,8 +1,8 @@
 # Qaryati conceptual domain model
 
-This Step 2.2 model describes village knowledge, its context and its evidence. It is a conceptual analysis, not a persistence design. The approved [FR catalog](../../requirements/FUNCTIONAL_REQUIREMENTS.md), [business rules](../../requirements/BUSINESS_RULES.md) and [use cases](../USE_CASES.md) remain unchanged.
+This Step 2.2 model describes village knowledge, its context and its evidence. It is a conceptual analysis, not a persistence design. The approved [FR catalog](../../requirements/FUNCTIONAL_REQUIREMENTS.md) and [business rules](../../requirements/BUSINESS_RULES.md) retain their source classifications; [use cases](../USE_CASES.md) now reflect adopted Step 2.3 policy.
 
-**Modeling status: PROPOSED — PENDING HUMAN APPROVAL.** Inclusion of a concept, its decomposition and proposed cardinalities do not approve a domain policy. “Confirmed” below means a source obligation, not implemented behavior. All recommendations are proposals; decision ownership and evidence remain governed by the [policy proposals](DOMAIN_POLICY_PROPOSALS.md).
+**Current status:** [D01–D13 and S23-F01–F05](STEP_2_3_DOMAIN_POLICY_DECISIONS.md) are owner-approved domain policy. Concept decomposition, entity/value classification and proposed cardinalities are not blanket-approved and remain subject to structural review. “Confirmed” means a source obligation, not implemented behavior. [Historical alternatives](DOMAIN_POLICY_PROPOSALS.md) are retained; [the current review](STEP_2_3_POLICY_REVIEW.md) records remaining evidence/governance.
 
 ## Interpretation and boundaries
 
@@ -30,7 +30,7 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Related BRs:** BR-001, BR-002, BR-009, BR-010 (optional), BR-011, BR-012; BR-006/BR-007/BR-008 constrain modifications.
 
-**Open decisions and assumptions:** OQ-001/OQ-002/OQ-008/OQ-009/OQ-010: identity matching, completeness and geographic meaning. Same names do not prove the same village. No uniqueness algorithm or creation-completeness rule is accepted.
+**Open decisions and assumptions:** OQ-001/OQ-002/OQ-008/OQ-009/OQ-010 retain remaining evidence/technical questions. D01/D02/D07 and S23-F02 adopt stable contextual identity, typed names and identifiable context/current-common-name creation minimum; missing English alone is accepted. Ambiguity is clarified/rejected, never silently merged. Physical matching and remaining evidence stay open.
 
 ## DC-002 — VillageName
 
@@ -40,7 +40,7 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Responsibilities:** Associate a name with its village and preserve its documented meaning/use without conflating spelling with identity.
 
-**Conceptual attributes:** Name text; use/role and language/script context when known; documented temporal applicability or origin evidence where available. The vocabulary and temporal precision are proposals, not mandatory extra metadata.
+**Conceptual attributes:** Name text; use/role and language/script context when known; documented temporal applicability or origin evidence where available. D02 adopts documented name roles/language-script meaning and optional evidence-based time context; no invented precision or mandatory extra metadata.
 
 **Relationships:** DR-001 belongs to a village context; important naming-history assertions can be addressed through VR-001 for evidence.
 
@@ -100,7 +100,7 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Responsibilities:** Retain historical/reference context and attribution capability; distinguish adding an observation, revising one and handling a disagreement.
 
-**Conceptual attributes:** Reported population value, reference year/date/precision and source context are recommended under FR-011. Unknown/incomplete forms and minimum accepted content require policy. No nonnegative/integer/date-limit rule is adopted here.
+**Conceptual attributes:** Reported population value, reference year/date/precision and source context are recommended under FR-011. D08/S23-F02 adopt identifiable village plus actual non-negative integer value, explicit unknown date/source bounds and supported precision. Known date/unknown source accepts incomplete when other applicable rules pass, without verification; unknown date requires sufficient traceable contextual evidence; both unknown reject. FR-011 remains Should; no arbitrary date limits are adopted.
 
 **Relationships:** DR-002 village context; VR-001 enables zero or multiple source references through DR-011; changes/verification use the evidence view when applicable.
 
@@ -110,7 +110,7 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Related BRs:** BR-003, BR-004, BR-005, BR-008; BR-006/BR-007 for changes.
 
-**Open decisions and assumptions:** OQ-003/OQ-004/OQ-005/OQ-008/OQ-011: observation/revision identity, unknown dates, competing sources and retention. Neither one observation per year nor one source per observation is assumed.
+**Open decisions and assumptions:** OQ-003/OQ-004/OQ-005/OQ-008/OQ-011 retain evidence review and technical representation/retention questions; D03/D08/S23-F03 define observation/correction, unknown-date and competing-source semantics. Neither one observation per year nor one source per observation is assumed.
 
 ## DC-006 — HistoricalEvent
 
@@ -130,7 +130,7 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Related BRs:** BR-005, BR-008, BR-012; BR-006/BR-007 for changes.
 
-**Open decisions and assumptions:** OQ-005/OQ-008/OQ-010: important assertions, unknown temporal context and regional events involving several villages. Shared-content identity is unapproved.
+**Open decisions and assumptions:** D10 defines important historical assertions; U03 admission without sufficient evidence remains unresolved. OQ-005/OQ-008/OQ-010 retain evidence/unknown temporal context and regional-event representation questions. Shared-content identity is unapproved.
 
 ## DC-007 — Landmark
 
@@ -220,7 +220,7 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Responsibilities:** Preserve attributable origin and distinguish a source from its cited claim, a contributor and an external provider.
 
-**Conceptual attributes:** Origin/reference description and available identifying/contextual evidence. Citation fields, reliability evidence and source identity are pending; no mandatory numerical trust score exists.
+**Conceptual attributes:** Origin/reference description and available identifying/contextual evidence. D04/D10 adopt claim-level multi-source citation context and sufficient evidence to identify/locate origin; a vague label is insufficient. Exact representation stays deferred and no numerical trust score is adopted.
 
 **Relationships:** DR-011 permits multiple sources for an InformationTarget and reuse of a source for multiple targets. Citation-specific context belongs to the attribution association conceptually, not automatically to all uses of a source.
 
@@ -230,19 +230,19 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Related BRs:** BR-005; BR-003 for recommended population metadata.
 
-**Open decisions and assumptions:** OQ-005/OQ-010: importance, minimum reference meaning, citation context and usage evidence. Embedded references, shared catalog or a combination remain alternatives for later design.
+**Open decisions and assumptions:** D10 adopts importance/minimum traceability and claim-specific citation meaning. U03/U04 evidence/admission/rights and OQ-005/OQ-010 remaining questions persist. Embedded references, shared catalog or a combination remain alternatives for later design.
 
 ## DC-012 — InformationVerification
 
-**Kind:** Conditional verification annotation/assessment concept; not an approved workflow entity.
+**Kind:** Adopted lightweight assessment meaning; not a selected independent storage/workflow entity.
 
-**Purpose:** Give a conceptual place to the meaning of verification if an interaction or recorded outcome is adopted.
+**Purpose:** Represent D09/S23-F04 scoped independent assessment of identified claim meaning/version.
 
 **Responsibilities:** Express only the accepted verification meaning and authority; do not imply truth certification, publication approval, a queue or two-person review.
 
-**Conceptual attributes:** Target scope and policy-defined assessment/evidence context if adopted. Outcomes/states and any dedicated verification metadata are not selected.
+**Conceptual attributes:** Identified claim meaning/version and scoped assessment/evidence context. Same-principal authorship/material modification denies self-verification; material changes cannot inherit previous assessment. Storage/states/version mechanisms are not selected.
 
-**Relationships:** DR-012 information scope; DR-015 acting principal context. Multiplicities are deliberately unspecified until the policy is chosen.
+**Relationships:** DR-012 information scope; DR-015 acting principal context. Structural multiplicities remain unspecified; adopting assessment meaning does not approve storage cardinalities.
 
 **Invariants:** DI-009/DI-013; DI-005 applies if an adopted action makes an important modification.
 
@@ -250,7 +250,7 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Related BRs:** BR-006, BR-014; BR-005/BR-007 as applicable.
 
-**Open decisions and assumptions:** OQ-006/OQ-007/OQ-016. A documented permission exercised within maintenance may need no separate verification object; remove this concept if the accepted meaning does not justify it.
+**Open decisions and assumptions:** OQ-006/OQ-007/OQ-016. Assessment meaning is adopted; annotation versus independent record remains Phase 3 representation work, without a queue or publication gate.
 
 ## DC-013 — ChangeAuditEvidence
 
@@ -264,13 +264,13 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Relationships:** DR-013 affected InformationTarget; DR-014 ActorIdentity context. Event granularity and actor/delegation multiplicity remain pending.
 
-**Invariants:** DI-005; DI-006/DI-009 apply to changes and evidence access; DI-012 is the proposed lifecycle question.
+**Invariants:** DI-005; DI-006/DI-009 apply to changes and evidence access; DI-012 now carries D11/S23-F05 adopted controlled-retirement semantics; actual grants and storage remain open.
 
 **Related FRs:** FR-023; FR-022 for access, FR-024 for retained conflict/lifecycle context.
 
 **Related BRs:** BR-007, BR-006, BR-008; BR-013 remains proposed.
 
-**Open decisions and assumptions:** OQ-007/OQ-011/OQ-016: important-change inventory, evidence granularity, viewers, retention and delegated identities. No audit endpoint or full versioning mandate is inferred.
+**Open decisions and assumptions:** D11 adopts the selective important-change scope; D13 adopts trusted principal/delegation meaning. U01 actual viewers/scopes, evidence granularity and retention/security mechanisms remain open under OQ-007/OQ-011/OQ-016. No audit endpoint or full versioning mandate is inferred.
 
 ## DC-014 — ActorIdentity
 
@@ -278,11 +278,11 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Purpose:** Support identity meaning for protected actions and the required “who” in important-change evidence.
 
-**Responsibilities:** Distinguish an authenticated principal from a source author, domain actor responsibility or candidate authorization role.
+**Responsibilities:** Distinguish an authenticated principal from a source author, domain actor responsibility or scoped authorization responsibility.
 
-**Conceptual attributes:** Recognized actor reference/context under the future authentication policy. Human versus delegated-client attribution remains open; credentials are not domain attributes in this model.
+**Conceptual attributes:** Recognized actor reference/context under D13 managed-principal semantics (mechanism deferred). D13 distinguishes humans/clients/principals/source authors and requires trusted authentication/delegation attribution; mechanisms remain open and credentials are not domain attributes in this model.
 
-**Relationships:** DR-014 audit attribution; DR-015 verification actor context if adopted. The Step 2.1 permission matrix still governs proposed responsibilities.
+**Relationships:** DR-014 audit attribution; DR-015 adopted independent verification actor context. The [Step 2.3 canonical matrix](STEP_2_3_DOMAIN_POLICY_DECISIONS.md#canonical-permission-matrix) governs adopted scoped responsibilities; no real assignments are created.
 
 **Invariants:** DI-005/DI-009. Recognized identity alone grants no content or evidence permission.
 

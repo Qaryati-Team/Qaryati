@@ -2,7 +2,7 @@
 
 This is a team planning proposal dated October 26, 2026, not an instructor-mandated schedule. It ends November 29, leaving November 30 as contingency before the official **December 1, 2026** deadline. Submission time/channel/timezone is unspecified (OQ-020). Dates are calendar dates using Asia/Gaza for team planning.
 
-Only Phase 1 is authorized in the current task. Later rows describe future work; no domain model, architecture, schema, code or Docker artifacts have been produced. The plan assumes regular team availability over roughly five weeks and timely review; actual staffing and capacity remain to be confirmed. Owners remain unassigned pending team confirmation; the question log now proposes responsibilities, resolution dates and closure evidence. Assign named owners/reviewers when the team adopts the plan. Protect required outcomes before considering optional elevation/area or UI work.
+Current Phase 2 status: Steps 2.1/2.2 documentation was human-merged, and Step 2.3 records owner-approved domain policies; see the [current review and gate evidence](../analysis/domain/STEP_2_3_POLICY_REVIEW.md). Domain/actor/use-case artifacts exist, while architecture, physical schema, code and Docker artifacts do not. The rows retain the original proposed milestones and dates; historical entry/publication wording does not supersede current evidence. Formal Phase 2 Exit and Phase 3 authorization remain pending. The plan assumes regular team availability over roughly five weeks and timely review; actual staffing and capacity remain to be confirmed. Owners remain unassigned pending team confirmation; the question log now proposes responsibilities, resolution dates and closure evidence. Assign named owners/reviewers when the team adopts the plan. Protect required outcomes before considering optional elevation/area or UI work.
 
 | Phase | Proposed dates | Major deliverables | Dependencies | Milestone and quality checkpoint |
 |---|---|---|---|---|
@@ -34,7 +34,7 @@ Requirements must be **reviewed and accepted with documented open questions**. B
 - The authorized human accepts the scope and open-question plan, confirms owner assignments or explicitly accepts the unassigned-owner plan, and authorizes Phase 2. Any merge needed to establish the next approved-main base is performed exclusively by an authorized human.
 - Domain questions may remain open with proposed resolution dates and required closure evidence. Do not require the domain model, all policies, architecture, schema, ORM or provider to exist before Phase 2 begins.
 
-**Current gate state:** Not passed. Access and safe ancestry are verified for the owner-approved publication branch; publication evidence is delivered by the task/PR, and human review/acceptance is still required. No Phase 2 work is authorized by this roadmap.
+**Entry evidence update:** Human merges of PR #1/#2/#3 and subsequent explicit owner authorizations establish the baseline used for the current Phase 2 documentation. OQ-021 preserves that evidence without inventing a named formal closure record. This roadmap itself authorizes no new work; current development is Step 2.3 policy documentation, and Phase 2 Exit remains subject to its separate gate.
 
 ## Phase 2 Exit Gate
 
@@ -42,7 +42,7 @@ Before proceeding to Phase 3, review the domain model, actors, use cases and fou
 
 Not every question must close at this gate. Provider selection, retry/cache configuration, final architecture/ORM/database schema, API encoding and implementation tooling remain Phase 3 decisions. Performance pilot evidence and final deployment verification have later checkpoints. For any unresolved foundational policy, record its impact and obtain explicit human review of the proposed deferral before entering affected design work.
 
-These gates and dates are owner/team planning proposals; they do not add instructor-mandated functionality or authorize this remediation to conduct domain analysis.
+**Current exit disposition:** D01–D13 and S23-F01–F05 are owner-approved; S23-F06/F07 actual data/rights/governance evidence and U01–U05 remain incomplete. OQ-016 principal/access policy is approved, while authentication protocol/framework/tokens/sessions/provisioning/security configuration remain Phase 3. Review model/actor/use-case evidence and obtain explicit human acceptance or bounded deferrals before affected later design. Documentation implementation alone does not pass this gate. These gates/dates remain owner/team planning proposals, not additional instructor functionality or automatic next-phase authorization.
 
 ## Contingency and delivery risks
 
