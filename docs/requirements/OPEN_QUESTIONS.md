@@ -1,6 +1,6 @@
 # Open questions and pending engineering decisions
 
-All questions remain **Open / pending**. For OQ-021, access and safe ancestry are now verified; publication evidence and human review/acceptance remain to be recorded. Options are candidates, not approved requirements. Domain questions are resolved during Phase 2, design questions during Phase 3, and instructor-dependent expectations through explicit clarification. This remediation assigns governance fields only; it does not resolve a domain/design policy or authorize the next phase.
+OQ-001–OQ-011 and the domain/principal/access aspect of OQ-016 are **Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending** under [Step 2.3 decisions](../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md). Original contexts, alternatives, suggested next steps, dates, evidence requirements and gates below are retained as the question history; the added current dispositions identify which choices are now adopted. Unselected options are not approved. Later questions retain their own original schedules. OQ-021 publication/human-merge evidence is available, but a named closure record is not fabricated. No question is automatically closed by policy selection.
 
 ## Decision governance and gates
 
@@ -32,7 +32,13 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision gate:** Phase 2 exit.
 
-**Decision status:** Open / pending.
+**Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
+
+**Approved policy:** D01 stable identity/contextual matching. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+
+**Remaining evidence / technical design deferred:** Reviewed same-name/distinct-place and changed-name/same-place evidence, named owner/reviewer and formal acceptance; physical matching/key mechanism remains Phase 3.
+
+**Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
 ## OQ-002 - Name-variant representation
 
@@ -54,7 +60,13 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision gate:** Phase 2 exit.
 
-**Decision status:** Open / pending.
+**Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
+
+**Approved policy:** D02 typed name uses with optional evidence-based temporal context. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+
+**Remaining evidence / technical design deferred:** Reviewed real naming/language/script/overlap examples and named governance; storage and query conventions remain Phase 3.
+
+**Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
 ## OQ-003 - Population fields, precision and validation
 
@@ -76,7 +88,13 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision gate:** Phase 2 exit.
 
-**Decision status:** Open / pending.
+**Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
+
+**Approved policy:** D08/S23-F02/F03 population admission, precision and semantic equivalence. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+
+**Remaining evidence / technical design deferred:** Reviewed PA-04–PA-13 and minimum/unknown outcomes; physical uniqueness, encoding and validation mechanics remain Phase 3. FR-011 remains Should.
+
+**Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
 ## OQ-004 - Conflicting observations and revisions
 
@@ -98,7 +116,13 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision gate:** Phase 2 exit.
 
-**Decision status:** Open / pending.
+**Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
+
+**Approved policy:** D03/D08/S23-F03 preserve attributed competition; distinguish correction/corroboration/duplicate. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+
+**Remaining evidence / technical design deferred:** Reviewed two-source and correction evidence plus formal acceptance; no automatic winner or village/year uniqueness; physical representation remains deferred.
+
+**Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
 ## OQ-005 - Source representation and important-information scope
 
@@ -120,7 +144,13 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision gate:** Phase 2 exit for semantics; Phase 3 exit for representation.
 
-**Decision status:** Open / pending.
+**Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
+
+**Approved policy:** D04/D10 claim-level multi-source attribution and sufficient traceable origin. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+
+**Remaining evidence / technical design deferred:** U02 public fields, U03/P01 important non-population admission and U04 actual source/rights evidence; citation storage remains Phase 3.
+
+**Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
 ## OQ-006 - Actors, permissions and verification
 
@@ -142,7 +172,13 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision gate:** Phase 2 exit.
 
-**Decision status:** Open / pending.
+**Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
+
+**Approved policy:** D05/D09/S23-F01/F04 scoped RBAC, public eligible reading and independent lightweight assessment. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+
+**Remaining evidence / technical design deferred:** U01 real retirement/audit recipients/issuer/scope, U02 fields/publication authority and reviewed permission cases; enforcement/assessment mechanisms remain Phase 3.
+
+**Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
 ## OQ-007 - Audit scope and evidence
 
@@ -164,7 +200,13 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision gate:** Phase 2 exit for domain policy; Phase 3 for storage mechanics.
 
-**Decision status:** Open / pending.
+**Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
+
+**Approved policy:** D06/D11 selective important-change actor/time/action/target/explanation evidence and bounded inspection. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+
+**Remaining evidence / technical design deferred:** U01 actual evidence authority and reviewed retention/privacy rationale; storage/evidence/retention mechanics remain Phase 3.
+
+**Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
 ## OQ-008 - Incomplete information
 
@@ -186,7 +228,13 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision gate:** Phase 2 exit for policy; Phase 3 for response encoding.
 
-**Decision status:** Open / pending.
+**Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
+
+**Approved policy:** D07/D08/S23-F02 explicit Unknown/Not Applicable/Not Verified and admission minimums. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+
+**Remaining evidence / technical design deferred:** Reviewed missing-data cases and U03 non-population admission; API absence encoding remains Phase 3. Known population date/unknown source accepts incomplete when other applicable guards pass, without verification.
+
+**Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
 ## OQ-009 - Geographic conventions and reliability
 
@@ -208,7 +256,13 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision gate:** Phase 2 exit for semantics; Phase 3 exit for technical conventions.
 
-**Decision status:** Open / pending.
+**Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
+
+**Approved policy:** D07 evidence-based geographic meaning, affiliation distinct from proximity and optional reliable elevation/area. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+
+**Remaining evidence / technical design deferred:** Reviewed real relation/reliability examples; coordinate system, units, precision, provider conventions and unselected relationship rules remain Phase 3.
+
+**Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
 ## OQ-010 - Initial content and selection depth
 
@@ -230,7 +284,13 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision gate:** Phase 2 exit.
 
-**Decision status:** Open / pending.
+**Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
+
+**Approved policy:** D12 representative feasible source-attributed sample without quota. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+
+**Remaining evidence / technical design deferred:** S23-F06 actual real inventory/provenance/usage-rights review and selection evidence; sharing/cardinality alternatives not blanket-approved. No real import authorized by the plan.
+
+**Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
 ## OQ-011 - Removal and retention
 
@@ -252,7 +312,13 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision gate:** Phase 2 exit for lifecycle semantics; Phase 3 for mechanism.
 
-**Decision status:** Open / pending.
+**Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
+
+**Approved policy:** D06/D11/S23-F05 controlled retirement, public exclusion, preservation and separate exceptional deletion authority. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+
+**Remaining evidence / technical design deferred:** U01 actual grant issuer/recipient/scope and reviewed history/provenance/privacy/evidence consequences; physical retirement/retention/deletion mechanisms remain Phase 3.
+
+**Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
 ## OQ-012 - External provider and integration contract
 
@@ -362,7 +428,13 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision gate:** Phase 2 exit for actors; Phase 3 exit for security design.
 
-**Decision status:** Open / pending.
+**Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
+
+**Approved policy:** D09/D13 managed-principal identity, trusted human/client/delegation attribution and scoped access semantics. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+
+**Remaining evidence / technical design deferred:** Actual assignments/U01/U02 where relevant and named review evidence. Authentication protocol/framework, token/session strategy, provisioning/revocation mechanisms and security configuration remain Phase 3; the domain/access aspect is not wholly unresolved.
+
+**Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
 ## OQ-017 - API contract and tool agreements
 
@@ -472,4 +544,8 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision gate:** Phase 2 entry publication/review prerequisite; access/ancestry verified, human acceptance pending.
 
-**Decision status:** Open / pending - access and safe ancestry verified; publication evidence and human review/acceptance to be recorded.
+**Decision status:** Publication/access and human-merge prerequisites evidenced; formal named closure record pending.
+
+**Current evidence:** PR #1 and PR #2 established earlier approved baselines; [PR #3](https://github.com/Qaryati-Team/Qaryati/pull/3) was human-merged at `2026-10-26T16:38:20Z`, producing main `3760d1962eb3979f7338ccb9dfb9e7ab366f9f0a`. Authenticated ref inspection confirms access and approved ancestry. Original context/next-step wording above records the Phase 1 publication history, not a current access blocker. These merges do not certify all domain choices or formal Phase 2 Exit.
+
+**Remaining evidence:** Named responsible person and recorded closure/review reference under S23-F07; future publication still follows AGENTS/CONTRIBUTING. No reviewer, closure date or gate approval is fabricated.

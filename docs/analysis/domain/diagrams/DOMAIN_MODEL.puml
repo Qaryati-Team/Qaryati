@@ -26,7 +26,7 @@ class "GeographicRelationship\nDC-004" as GeographicRelationship {
   referenced place context
 }
 class "PopulationObservation\nDC-005" as PopulationObservation {
-  reported value when known
+  reported non-negative integer value
   reference period / precision when known
 }
 note bottom of PopulationObservation
@@ -112,8 +112,8 @@ class "InformationSource\nDC-011" as InformationSource {
   identifiable source / origin
   available reference context
 }
-class "InformationVerification\nDC-012" as InformationVerification <<conditional>> {
-  assessment meaning / scope pending
+class "InformationVerification\nDC-012" as InformationVerification <<assessment meaning>> {
+  identified claim meaning / version
 }
 class "ChangeAuditEvidence\nDC-013" as ChangeAuditEvidence {
   important modification context
@@ -126,19 +126,21 @@ class "ActorIdentity\nDC-014" as ActorIdentity <<principal reference>> {
 
 VillageContext "1..*" -- "0..*" InformationTarget : DR-016 information context
 InformationTarget "0..*" -- "0..*" InformationSource : DR-011 attribution
-InformationVerification ..> InformationTarget : DR-012 assessment scope pending
+InformationVerification ..> InformationTarget : DR-012 assessment scope
 ChangeAuditEvidence ..> InformationTarget : DR-013 changed scope pending
-ChangeAuditEvidence ..> ActorIdentity : DR-014 who / delegation pending
-InformationVerification ..> ActorIdentity : DR-015 authority meaning pending
+ChangeAuditEvidence ..> ActorIdentity : DR-014 trusted actor context
+InformationVerification ..> ActorIdentity : DR-015 independent authority
 
 legend bottom
-  PROPOSED — PENDING HUMAN APPROVAL: concepts, decomposition and displayed bounds.
+  PROPOSED — PENDING HUMAN APPROVAL: decomposition and displayed bounds.
   InformationTarget addresses information from views 1 and 2, including overview fragments.
   It is a reference role, not a universal base class or required independent record.
   DR-011 permits multiple sources; a citation does not establish truth.
   Dotted dependencies indicate required conceptual context, with structural
   association multiplicities intentionally undecided (DR-012 through DR-015).
   Actor/time auditability is mandatory for important changes; mechanics are open.
-  Verification is conditional; no workflow, truth score or permission grant is adopted.
+  D09 adopts independent meaning/version-bound assessment; no queue or truth score.
+  D11/D13 adopt protected change evidence and trusted principal attribution.
+  Structural dependencies do not issue actual permission grants or select storage.
 endlegend
 @enduml

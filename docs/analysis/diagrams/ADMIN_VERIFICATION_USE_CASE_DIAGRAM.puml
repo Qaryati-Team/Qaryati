@@ -4,39 +4,40 @@ left to right direction
 skinparam shadowing false
 skinparam packageStyle rectangle
 skinparam defaultFontName SansSerif
-title Qaryati - Verification and access responsibilities (candidate interactions)
+title Qaryati - Verification, retirement and scoped access responsibilities
 
 actor "Knowledge Contributor\nACT-002" as Contributor
-actor "Information Verifier\nACT-003\n(candidate responsibility)" as Verifier
-actor "Access-Control Maintainer\nACT-004\n(candidate operational responsibility)" as Maintainer
+actor "Information Verifier\nACT-003" as Verifier
+actor "Access-Control Maintainer\nACT-004" as Maintainer
 
 rectangle "Qaryati system boundary" {
   usecase "UC-010\nEstablish authenticated access" as UC010
-  usecase "UC-011\nVerify specified information\n(candidate)" as UC011
+  usecase "UC-011\nVerify specified information" as UC011
   usecase "UC-012\nHandle conflicting or\nincomplete information" as UC012
-  usecase "UC-013\nRemove specified information\n(candidate)" as UC013
+  usecase "UC-013\nRetire specified information" as UC013
   usecase "UC-014\nInspect important-change evidence" as UC014
-  usecase "UC-015\nMaintain authorized access\nassignments (candidate)" as UC015
+  usecase "UC-015\nMaintain authorized access\nassignments" as UC015
 }
 
 Contributor -- UC010
 Verifier -- UC010
 Maintainer -- UC010
-Contributor -- UC011 : if assigned
-Verifier -- UC011 : if adopted
+Verifier -- UC011 : scoped independent assessment
 Contributor -- UC012 : underlying write
-Verifier -- UC012 : if manual resolution adopted
-Contributor -- UC013 : if granted and adopted
-Contributor -- UC014 : if granted
-Verifier -- UC014 : if granted
-Maintainer -- UC014 : if granted
-Maintainer -- UC015 : if adopted
+Contributor -- UC013 : separate T_C grant required
+Contributor -- UC014 : separate G authority
+Verifier -- UC014 : separate G authority
+Maintainer -- UC014 : separate G authority
+Maintainer -- UC015 : scoped assignment authority
 
 legend bottom
-  This separate view keeps unresolved policy interactions distinct from core goals.
-  Verification/removal authority and conflict handling must be defined.
-  Separate verification, manual resolution and removal interfaces are not mandated.
-  Auditability is mandatory; an audit API and viewer grants are pending.
+  D09: independent scoped assessment; same-principal authored/material changes deny self-verification.
+  D11: controlled retirement excludes public presentation and preserves necessary evidence.
+  Contributor alone cannot verify or retire; Verifier/Maintainer alone cannot retire.
+  No standalone manual resolver; UC-012 operates within authorized host writes.
+  T_C/G require separate actual authority; recipients/issuer/scope remain U01.
+  Audit authority is not unrestricted archive or permanent deletion authority.
+  Separate verification/retirement/audit interfaces and storage are not mandated.
   UC-015 can use an operational process; a user-management API is not mandated.
   Associations are conditional participation, never permission approvals or role inheritance.
   UC-010 is the same shared goal as in the core view. No include/extend links are asserted.

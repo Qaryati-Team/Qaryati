@@ -1,10 +1,10 @@
 # Documentation index
 
-This branch contains Qaryati's approved Phase 1 and Step 2.1 documentation and proposed Phase 2 Step 2.2 conceptual domain analysis. No application code, architecture selection, database model or infrastructure has been created.
+This branch contains Qaryati's approved Phase 1/Step 2.1 documentation, merged Step 2.2 conceptual analysis and implemented Step 2.3 domain policy documentation. No application code, architecture selection, physical database model or infrastructure has been created.
 
-**Current authorization and evidence (October 26, 2026):** [PR #2](https://github.com/Qaryati-Team/Qaryati/pull/2) was human-merged by `alaa452` at `2026-10-26T13:12:18Z`, producing approved main `b30f7200264b763e9cb043dbc880bed69a0a4b59`. The owner's subsequent task authorizes only Step 2.2. The [domain review](analysis/domain/STEP_2_2_REVIEW.md) records entry evidence, conceptual limits, validation and pending human decisions. All model choices and recommendations are **PROPOSED — PENDING HUMAN APPROVAL**. Candidate roles/permissions and unresolved domain policies remain unaccepted; a documentation merge alone does not accept them.
+**Current status (October 27, 2026):** [PR #3](https://github.com/Qaryati-Team/Qaryati/pull/3) was human-merged at `2026-10-26T16:38:20Z`, producing approved main `3760d1962eb3979f7338ccb9dfb9e7ab366f9f0a`. The owner approved D01–D13, QP-01–QP-08 and S23-F01–F05; S23-F06/F07 approve follow-up processes with actual evidence incomplete. The [canonical policy record](analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [acceptance specifications](analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) and [current review](analysis/domain/STEP_2_3_POLICY_REVIEW.md) distinguish policy, implementation of documentation, local checks and human acceptance.
 
-The requirements catalogs, original 76-row traceability matrix, open-question register, roadmap and complete Step 2.1 artifacts are preserved unchanged. Their original publication/entry status and the historical delivery/audit narrative below describe earlier tasks; current status is the evidence above and Step 2.2 review. Owner assignments, policy decisions and later exit gates are not inferred from a merged documentation PR. Step 2.3 and Phase 3 are not started.
+The source catalogs/priorities and original 76-row extraction matrix are preserved. OQ-001–OQ-011 and the domain/access aspect of OQ-016 are partially resolved, with formal closure pending. OQ-016 security mechanisms and other technical choices retain their Phase 3 or original later gates. U01–U05/P01 remain explicit. Conceptual decomposition/cardinalities are not blanket-approved. Formal Phase 2 Exit is not demonstrated; Phase 3 has not started. Historical reviews/publication narratives below describe earlier stages and do not override this status or the canonical policies.
 
 ## Navigation
 
@@ -16,27 +16,30 @@ The requirements catalogs, original 76-row traceability matrix, open-question re
 | [Business rules](requirements/BUSINESS_RULES.md) | BR-001 through BR-014, explicit domain rules and pending policy alternatives. |
 | [Constraints](requirements/CONSTRAINTS.md) | CON-001 through CON-019, technical/process restrictions and final engineering deliverables. |
 | [Traceability](requirements/REQUIREMENTS_TRACEABILITY.md) | Complete catalog matrix, page/section coverage ledger and official evaluation weights. |
-| [Open questions](requirements/OPEN_QUESTIONS.md) | OQ-001 through OQ-021 and next steps; all decisions pending. |
+| [Open questions](requirements/OPEN_QUESTIONS.md) | OQ-001 through OQ-021; approved policy aspects, remaining evidence and original phase gates. |
 | [Proposed roadmap](planning/PROJECT_ROADMAP.md) | Eight proposed phases through November 29, 2026 and delivery checkpoints. |
-| [Actors and roles](analysis/ACTORS_AND_ROLES.md) | Five actors, three candidate roles, proposed permissions and trust boundaries. |
+| [Actors and roles](analysis/ACTORS_AND_ROLES.md) | Five actors, three scoped role responsibilities and the canonical permission reference. |
 | [Use cases](analysis/USE_CASES.md) | UC-001 through UC-015; required outcomes distinguished from candidate workflows. |
 | [Core use-case diagram](analysis/diagrams/CORE_USE_CASE_DIAGRAM.puml) | Core village, history, attribution, authentication and integration goals. |
-| [Administrative/verification diagram](analysis/diagrams/ADMIN_VERIFICATION_USE_CASE_DIAGRAM.puml) | Conditional verification/lifecycle/access interactions and auditability. |
+| [Administrative/verification diagram](analysis/diagrams/ADMIN_VERIFICATION_USE_CASE_DIAGRAM.puml) | Adopted assessment/retirement and bounded operational access responsibilities; interfaces remain undesigned. |
 | [Analysis traceability](analysis/ANALYSIS_TRACEABILITY.md) | All 26 FRs, goal/rule connections and review of all 21 open questions. |
 | [Step 2.1 review](analysis/STEP_2_1_REVIEW.md) | Entry evidence, local checks, limitations and Step 2.2 readiness conditions. |
 | [Domain model](analysis/domain/DOMAIN_MODEL.md) | Fourteen domain concepts and three supporting descriptions/reference roles; no mandatory table decomposition. |
 | [Domain relationships](analysis/domain/DOMAIN_RELATIONSHIPS.md) | Sixteen relationships, thirteen obligations/invariants and pending lifecycle/cardinality decisions. |
 | [Domain glossary](analysis/domain/DOMAIN_GLOSSARY.md) | Identity, names, historical observations, attribution, verification and audit distinctions. |
 | [Conceptual UML](analysis/domain/diagrams/DOMAIN_MODEL.puml) | Three readable views of one conceptual model, with proposed bounds and explicit pending dependencies. |
-| [Domain policy proposals](analysis/domain/DOMAIN_POLICY_PROPOSALS.md) | Twelve unaccepted proposals covering OQ-001–OQ-011 and the domain/access portion of OQ-016. |
+| [Domain policy proposals](analysis/domain/DOMAIN_POLICY_PROPOSALS.md) | Historical alternatives with adopted D/S23 dispositions; unselected structural choices remain open. |
 | [Domain traceability](analysis/domain/DOMAIN_TRACEABILITY.md) | All 26 FRs, concepts/relationships/invariants and all 15 UC dispositions. |
 | [Step 2.2 review](analysis/domain/STEP_2_2_REVIEW.md) | Entry verification, local validation, quality assessment and remaining design gates. |
+| [Step 2.3 decisions](analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md) | Canonical D01–D13, 56-cell matrix, QP/S23 refinements, deferred register and open dispositions. |
+| [Policy acceptance specifications](analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) | 33 PA and 56 PM specifications, all NOT EXECUTED. |
+| [Step 2.3 review](analysis/domain/STEP_2_3_POLICY_REVIEW.md) | Actual documentation validation, U01–U05, source/rights and governance follow-up, pending Phase 2 Exit. |
 | [Agent policy](../AGENTS.md) | Mandatory owner instructions for future Codex sessions. |
 | [Contributing](../CONTRIBUTING.md) | Branches, commits, PR review, documentation and future verification practices. |
 
 ## Source register
 
-**Authoritative assignment:** `Qaryati  - 2026 Fall.pdf`, supplied by the user, six physical pages, title “Advanced Software Engineering - Course Project - Fall 2026”, Dr. Amjad AbuHassan. The provided copy is at `/home/alaa/Downloads/Qaryati  - 2026 Fall.pdf` on the originating workstation. This path is provenance information, not a portable repository dependency. The PDF is not redistributed in this baseline; future contributors need the supplied assignment copy.
+**Authoritative assignment:** `Qaryati  - 2026 Fall.pdf`, supplied by the user, six physical pages, title “Advanced Software Engineering - Course Project - Fall 2026”, Dr. Amjad AbuHassan. The original supplied copy is identified by filename and fingerprint below; no workstation-specific path is required. The PDF is not redistributed in this baseline; future contributors need the supplied assignment copy.
 
 **SHA-256:** `4cce9d12932412793a5c1905a915f9a01f2090e32083906dd17f0a5fa1a4b245`.
 
@@ -63,6 +66,8 @@ References such as `p. 2, Project scope §3` identify physical PDF page order, a
 
 ## Repository verification and delivery
 
+**Historical Phase 1 publication snapshot.** Current status is recorded at the top of this index and in the Step 2.3 review.
+
 The original local baseline is commit `5a46eff` on `docs/requirements-baseline`, with origin `https://github.com/Qaryati-Team/Qaryati.git`. That original branch remains at `1b327ba`, preserving `5a46eff`, `f3bf1bd` and `1b327ba` on their independent history. After access was restored, the owner explicitly approved safe publication from the latest remote main. The new branch `docs/phase-one-baseline` starts from `origin/main` at `1d22ecf83be11e1f8cfbc7d04767a00121b450d2`; the agent does not create or modify a local main branch or push to remote main.
 
 The following initial remediation failures on October 26, 2026 are historical observations, not the current CLI/Git access state:
@@ -72,7 +77,7 @@ The following initial remediation failures on October 26, 2026 are historical ob
 - Network-enabled `GIT_TERMINAL_PROMPT=0 git ls-remote origin`: `could not read Username for 'https://github.com': terminal prompts disabled`.
 - `gh auth status`: `You are not logged into any GitHub hosts.`
 
-**Current access and migration evidence:** network-enabled GitHub CLI authentication succeeds as `alaa452`, and repository push permission is verified. Remote main is a separate root commit (`1d22ecf`) containing only `README.md` with the project title. The owner approved migration onto that base. The title-only README is expanded into the reviewed project overview; no substantive remote documentation is discarded.
+**Phase 1 access and migration evidence (historical):** network-enabled GitHub CLI authentication succeeds as `alaa452`, and repository push permission is verified. Remote main is a separate root commit (`1d22ecf`) containing only `README.md` with the project title. The owner approved migration onto that base. The title-only README is expanded into the reviewed project overview; no substantive remote documentation is discarded.
 
 The original three documentation commits were reapplied as focused commits on the new branch, without joining unrelated histories. Before updating these publication-status notes, the migrated tree was verified byte-for-byte identical to the reviewed 13-file tree at `1b327ba`. The original branch/ref remains unchanged. The sole uncommitted roadmap difference was an accidental trailing `q`; removing only that character restored the committed roadmap exactly.
 
@@ -102,6 +107,8 @@ This procedure governs publication; the observations above establish restored ac
 
 ## Quality review and limitations
 
+**Historical Phase 1 quality snapshot.** It does not supersede the current Step 2.3 review.
+
 Review checks cover all six PDF pages and section-level coverage, ID uniqueness, matrix completeness, defined cross-references, local Markdown links/anchors, mandatory versus conditional/recommended/proposed language, deadline/evaluation consistency, requested structure, absence of application artifacts and whitespace/staged-diff hygiene. Verification scripts and PDF renderings are temporary tooling outside the repository, not application code or extra deliverables. Actual command results are reported in the delivery message; verification guidance here is not a claim that future software was tested.
 
 The baseline contains 26 functional requirements (23 Must, 2 Should, 1 Could), 17 quality entries, 14 business-rule entries, 19 constraint/process entries and 21 pending questions. The 76-row matrix includes all cataloged requirement/rule/constraint IDs. All assignment sections have an extraction mapping, including process and final deliverables.
@@ -109,6 +116,8 @@ The baseline contains 26 functional requirements (23 Must, 2 Should, 1 Could), 1
 Not verified: human review/acceptance; instructor agreement on unresolved policies, equivalent tools or schedule; actual source dataset content/rights; team capacity; implementation behavior; application tests; load results; deployment and final submission mechanics. Repository access, approved-main identity and the new branch ancestry have been verified. No architecture, schema, code, infrastructure or later-phase completion is implied. Phase 2 may begin only after its documented entry gate is accepted by the authorized human; see the [roadmap](planning/PROJECT_ROADMAP.md). This publication does not begin domain analysis.
 
 ## Phase 1 audit remediation
+
+**Historical Phase 1 remediation snapshot.** Later owner decisions and merges are recorded in the current status above.
 
 The original `5a46eff` baseline is preserved. Remediation was confined to the authorized original Phase 1 branch; the subsequent owner-approved publication migrates that documentation onto a new branch from approved main. The original twelve files plus root AGENTS.md form a thirteen-file documentation/ignore set. No domain question is closed and no architecture, ORM, schema, provider or backend implementation is selected.
 

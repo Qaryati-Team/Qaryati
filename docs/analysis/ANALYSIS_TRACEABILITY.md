@@ -1,5 +1,7 @@
 # Step 2.1 analysis traceability and decision review
 
+**Historical Step 2.1 analysis ledger:** The extraction/mapping rows below retain their original review-time policy status. Current adopted semantics and partial question dispositions are in [Step 2.3 decisions](domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [current domain traceability](domain/DOMAIN_TRACEABILITY.md#step-23-policy-and-acceptance-traceability) and [the question register](../requirements/OPEN_QUESTIONS.md). References below to candidate roles, pending policy cells or an unchanged original question snapshot describe that earlier stage; they do not override current owner-approved D01–D13/S23 policies. Original FR/BR mappings remain preserved.
+
 This document maps the approved Phase 1 functional baseline to proposed [actors](ACTORS_AND_ROLES.md) and [use cases](USE_CASES.md). It supplements, without replacing or changing, the original [76-row assignment traceability matrix](../requirements/REQUIREMENTS_TRACEABILITY.md). A mapping is analysis coverage, not implementation evidence, a new mandate or team acceptance.
 
 ## Coverage contract

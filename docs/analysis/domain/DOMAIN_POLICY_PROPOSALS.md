@@ -1,8 +1,8 @@
 # Domain policy proposals and human decision requirements
 
-These 12 proposals examine OQ-001 through OQ-011 and the domain/access portion of OQ-016. **Every recommendation and model decomposition is PROPOSED — PENDING HUMAN APPROVAL.** No option, permission grant, verification workflow or removal behavior is adopted by this document or by a merged analysis PR.
+These 12 Step 2.2 proposals are preserved as **historical engineering alternatives** for OQ-001–OQ-011 and the domain/access portion of OQ-016. Their original recommendation/evidence language below records that earlier state; it is not the current approval status of selected semantics. [Step 2.3 D01–D13/S23 refinements](STEP_2_3_DOMAIN_POLICY_DECISIONS.md) are now canonical owner-approved policy. A merged analysis PR alone did not approve them; the explicit owner decisions did. Unselected alternatives, decomposition/cardinalities and P01 are not automatically approved.
 
-The original [question register](../../requirements/OPEN_QUESTIONS.md) remains unchanged. All decision owners are **Unassigned pending team confirmation**; its proposed responsibilities, dates, gates and required closure evidence remain authoritative. Closure still needs a named owner, a dated decision/rationale, representative reviewed evidence, synchronized references and recorded acceptance. No deadline automatically closes a question. Phase 2 exit dates are planning proposals; representation/security/provider decisions retain their Phase 3 or later gates.
+The [question register](../../requirements/OPEN_QUESTIONS.md) now records precise partial dispositions while retaining original context/gates/evidence. All decision owners are **Unassigned pending team confirmation**; its proposed responsibilities, dates, gates and required closure evidence remain authoritative. Closure still needs a named owner, a dated decision/rationale, representative reviewed evidence, synchronized references and recorded acceptance. No deadline automatically closes a question. Phase 2 exit dates are planning proposals; representation/security/provider decisions retain their Phase 3 or later gates.
 
 All examples below are synthetic reasoning fixtures, not factual claims about real villages. [Traceability](DOMAIN_TRACEABILITY.md) and [relationships/invariants](DOMAIN_RELATIONSHIPS.md) identify the affected concepts without imposing a data model implementation.
 
@@ -150,6 +150,21 @@ All examples below are synthetic reasoning fixtures, not factual claims about re
 
 **Approval/evidence required:** Reviewed human/delegated-client attribution, protected versus public access and forbidden-action examples; later security decisions cover applicable password/token/CORS/rate-limit/secret concerns. OQ-016 owner remains unassigned.
 
-## Gate disposition
+## Current adopted disposition and gate
 
-These proposals supply decision material, not closure. Named owners or explicitly accepted owner-assignment plans, dated choices and reviewed evidence remain necessary. The model is suitable for review while policy decisions remain open; affected architecture/database design must not silently lock assumptions. OQ-012–OQ-020 retain their later integration/security/API/performance/deployment/submission gates, and OQ-021's verified publication/human-merge evidence does not approve any domain option. Step 2.3 and Phase 3 require separate authorization.
+| Historical proposal | Adopted semantic refinement | Still open |
+|---|---|---|
+| DP-001 | D01 | Evidence review and physical matching. |
+| DP-002 | D02 | Real naming examples; storage/query conventions. |
+| DP-003 | D08 | Reviewed cases; precision/validation implementation. |
+| DP-004 | D03/D08/S23-F03 | Physical representation and correction mechanics. |
+| DP-005 | D04/D10 | U02/U03/U04, citation storage. |
+| DP-006 | D05/D09/S23-F01/F04 | U01/U02, enforcement/assessment representation. |
+| DP-007 | D06/D11 | U01, evidence/retention mechanisms. |
+| DP-008 | D07/D08/S23-F02 | U03, response encoding. |
+| DP-009 | D07 | Units/CRS/precision and unselected geographic rules. |
+| DP-010 | D12 | Real inventory/rights and structural sharing choices. |
+| DP-011 | D06/D11/S23-F05 | Actual grants and lifecycle/retention mechanism. |
+| DP-012 | D09/D13 | OQ-016 protocol/framework/tokens/sessions/provisioning/security configuration in Phase 3. |
+
+Named owners, reviewed evidence, retrievable authority and formal acceptance remain necessary; no OQ closes merely because its core policy was adopted. OQ-012/OQ-013/OQ-015/OQ-017 retain Phase 3 gates; OQ-014/018/019 retain split later checkpoints and OQ-020 early submission clarification. OQ-016 domain/principal/access semantics are approved while security mechanisms remain Phase 3. Phase 2 Exit remains unconfirmed; no Phase 3 work starts here.
