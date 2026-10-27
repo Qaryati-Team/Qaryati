@@ -1,6 +1,6 @@
 # Open questions and pending engineering decisions
 
-OQ-001–OQ-011 and the domain/principal/access aspect of OQ-016 are **Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending** under [Step 2.3 decisions](../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md). Original contexts, alternatives, suggested next steps, dates, evidence requirements and gates below are retained as the question history; the added current dispositions identify which choices are now adopted. Unselected options are not approved. Later questions retain their own original schedules. OQ-021 publication/human-merge evidence is available, but a named closure record is not fabricated. No question is automatically closed by policy selection.
+OQ-001–OQ-011 and the domain/principal/access aspect of OQ-016 are **Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending** under [Step 2.3 decisions](../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md). Original contexts, alternatives, suggested next steps, dates, evidence requirements and gates below are retained as the question history; the added current dispositions identify which choices are now adopted. Unselected options are not approved. Later questions retain their own original schedules. OQ-021 publication/human-merge evidence is available, but a named closure record is not fabricated. D14/D15 resolve authority-separation and classification semantics while actual evidence remains pending. D16 adopts former P01, resolving U03 core admission policy with implementation/formal review pending. No question is automatically closed by policy selection; see the [Phase 2 Exit evidence/closure ledger](../analysis/PHASE_2_EXIT_REVIEW.md#review-and-closure-ledger).
 
 ## Decision governance and gates
 
@@ -146,9 +146,9 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
 
-**Approved policy:** D04/D10 claim-level multi-source attribution and sufficient traceable origin. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+**Approved policy:** D04/D10/D15/D16 claim-level multi-source attribution, disclosure treatment and rejection of unsupported new/materially revised important non-population historical admission. Authority: explicit owner Step 2.3 and final policy-closure requests; no instructor mandate or actual appointment is inferred.
 
-**Remaining evidence / technical design deferred:** U02 public fields, U03/P01 important non-population admission and U04 actual source/rights evidence; citation storage remains Phase 3.
+**Remaining evidence / technical design deferred:** U03 core policy is resolved through D16 (former P01 adopted), with implementation/formal review pending. U02 actual human classification authority/field inventory/disclosure evidence and U04 real-source/rights evidence remain; source/citation representation stays Phase 3.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -174,9 +174,9 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
 
-**Approved policy:** D05/D09/S23-F01/F04 scoped RBAC, public eligible reading and independent lightweight assessment. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+**Approved policy:** D05/D09/D14/D15/S23-F01/F04 scoped RBAC, independent assessment, separated human grant approval/delegated assignment execution and public/protected treatment. Authority: explicit owner Step 2.3 and final policy-closure requests; no instructor mandate or actual appointment is inferred.
 
-**Remaining evidence / technical design deferred:** U01 real retirement/audit recipients/issuer/scope, U02 fields/publication authority and reviewed permission cases; enforcement/assessment mechanisms remain Phase 3.
+**Remaining evidence / technical design deferred:** U01 actual approver/executor appointments, recipients/scopes and approval/assignment evidence; U02 concrete classification inventory/authority evidence; reviewed assignment/verification/disclosure cases. Enforcement/assessment mechanisms remain Phase 3.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -202,9 +202,9 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
 
-**Approved policy:** D06/D11 selective important-change actor/time/action/target/explanation evidence and bounded inspection. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+**Approved policy:** D06/D11/D14/D15 selective change evidence, independently approved bounded audit assignments and protected/public treatment. Authority: explicit owner Step 2.3 and final policy-closure requests; no instructor mandate or actual appointment is inferred.
 
-**Remaining evidence / technical design deferred:** U01 actual evidence authority and reviewed retention/privacy rationale; storage/evidence/retention mechanics remain Phase 3.
+**Remaining evidence / technical design deferred:** U01 actual authority/recipient/scope/evidence records; U02 concrete field inventory; reviewed evidence/retention/privacy rationale. Storage/retention mechanisms remain Phase 3.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -230,9 +230,9 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
 
-**Approved policy:** D07/D08/S23-F02 explicit Unknown/Not Applicable/Not Verified and admission minimums. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+**Approved policy:** D07/D08/D15/D16/S23-F02 explicit absence, bounded population admission, disclosure treatment and adequate-origin important historical admission. Authority: explicit owner Step 2.3 and final policy-closure requests; no instructor mandate or actual appointment is inferred.
 
-**Remaining evidence / technical design deferred:** Reviewed missing-data cases and U03 non-population admission; API absence encoding remains Phase 3. Known population date/unknown source accepts incomplete when other applicable guards pass, without verification.
+**Remaining evidence / technical design deferred:** U03 core admission policy is resolved; reviewed missing-data/source/disclosure examples and formal closure remain pending. D08 known-date/unknown-source population acceptance is unchanged; response encoding remains Phase 3.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -314,9 +314,9 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
 
-**Approved policy:** D06/D11/S23-F05 controlled retirement, public exclusion, preservation and separate exceptional deletion authority. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+**Approved policy:** D06/D11/D14/D15/S23-F05 independently approved scoped controlled retirement, separate classification/visibility, evidence preservation and exceptional deletion boundary. Authority: explicit owner Step 2.3 and final policy-closure requests; no instructor mandate or actual appointment is inferred.
 
-**Remaining evidence / technical design deferred:** U01 actual grant issuer/recipient/scope and reviewed history/provenance/privacy/evidence consequences; physical retirement/retention/deletion mechanisms remain Phase 3.
+**Remaining evidence / technical design deferred:** U01 actual grant approvers/executors/recipients/scopes and trustworthy approval/assignment evidence; reviewed preservation/privacy/lifecycle cases. Retirement/deletion/retention mechanisms remain Phase 3; D14 approval does not supply permanent deletion authority.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -430,9 +430,9 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision status:** Partially Resolved — Project-Owner Approved Policy; Formal Closure Pending.
 
-**Approved policy:** D09/D13 managed-principal identity, trusted human/client/delegation attribution and scoped access semantics. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
+**Approved policy:** D09/D13/D14/D15 managed principals, trusted attribution, scoped access, separated grant approval/execution and human-authorized disclosure classification. Authority: explicit owner Step 2.3 and final policy-closure requests; no instructor mandate or actual appointment is inferred.
 
-**Remaining evidence / technical design deferred:** Actual assignments/U01/U02 where relevant and named review evidence. Authentication protocol/framework, token/session strategy, provisioning/revocation mechanisms and security configuration remain Phase 3; the domain/access aspect is not wholly unresolved.
+**Remaining evidence / technical design deferred:** Actual approver/executor/recipient appointments and evidence (U01), classification authority/inventory (U02) and named review/closure (U05) remain pending. Authentication protocol/framework, token/session strategy, provisioning/revocation mechanisms and security configuration remain Phase 3.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -546,6 +546,6 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision status:** Publication/access and human-merge prerequisites evidenced; formal named closure record pending.
 
-**Current evidence:** PR #1 and PR #2 established earlier approved baselines; [PR #3](https://github.com/Qaryati-Team/Qaryati/pull/3) was human-merged at `2026-10-26T16:38:20Z`, producing main `3760d1962eb3979f7338ccb9dfb9e7ab366f9f0a`. Authenticated ref inspection confirms access and approved ancestry. Original context/next-step wording above records the Phase 1 publication history, not a current access blocker. These merges do not certify all domain choices or formal Phase 2 Exit.
+**Current evidence:** PR #1 and PR #2 established earlier approved baselines; [PR #3](https://github.com/Qaryati-Team/Qaryati/pull/3) was human-merged at `2026-10-26T16:38:20Z`, producing main `3760d1962eb3979f7338ccb9dfb9e7ab366f9f0a`. [PR #4](https://github.com/Qaryati-Team/Qaryati/pull/4) was human-merged at `2026-10-27T08:19:35Z`, producing verified main `cfb6e303126775e05d963f32ae5091be0c228ed2`. Authenticated ref inspection confirms access and approved ancestry. Original context/next-step wording above records the Phase 1 publication history, not a current access blocker. These merges do not certify all domain choices or formal Phase 2 Exit.
 
 **Remaining evidence:** Named responsible person and recorded closure/review reference under S23-F07; future publication still follows AGENTS/CONTRIBUTING. No reviewer, closure date or gate approval is fabricated.

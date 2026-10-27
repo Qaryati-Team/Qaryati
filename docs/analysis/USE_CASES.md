@@ -8,11 +8,11 @@ This analysis derives interactions from the approved [FR catalog](../requirement
 
 For every API-based case, validate request inputs (FR-025) and use consistent structured errors (FR-026), with REST/versioning conventions governed by NFR-015/NFR-017 and CON-004. Exact schemas, statuses, routes, list defaults and error fields remain OQ-017; this is not an API contract. Village resources support searching, filtering, sorting and pagination (FR-006). Other relevant list endpoints support pagination, filtering and sorting where applicable; searching additional resources is not mandatory unless separately supported and adopted. List relevance and query semantics remain pending.
 
-For every protected action, recognize the authenticated principal (FR-021) and enforce the agreed operation/information-type/scope permission (FR-022). Authenticated identity is a success condition checked by runtime guards where required, not a compulsory `include` relationship or repeated login. Establishing access (UC-010) grants no content permission by itself. D09/S23-F01 adopt public reading of eligible non-sensitive information for every profile; protected metadata, audit evidence, private principal context and retired content remain excluded. U02 precise field classification/publication authority is pending; an unknown classification is not permission to publish.
+For every protected action, recognize the authenticated principal (FR-021) and enforce the agreed operation/information-type/scope permission (FR-022). Authenticated identity is a success condition checked by runtime guards where required, not a compulsory `include` relationship or repeated login. Establishing access (UC-010) grants no content permission by itself. D09/S23-F01 adopt public reading of eligible non-sensitive information for every profile; protected metadata, audit evidence, private principal context and retired content remain excluded. D15 distinguishes public/protected classification from retirement lifecycle. Actual authorized human classification responsibility, precise field inventory and accepted disclosure evidence remain U02; unclassified or sensitive/restricted fields cannot leak through R. Admission, attribution or verification alone is not public eligibility.
 
 For every important village-information modification, success must leave evidence of who changed it and when (FR-023/BR-007). D11 defines important identity/geography/population/history/source/verification/retirement changes and trusted actor/time/action/target/explanation evidence. Actual audit recipient/field scope remains U01; retention/storage mechanisms remain deferred. In the write cases, reject unauthorized/invalid input without accepting the requested change; never silently overwrite a conflict or fabricate missing data (FR-024). Failure must not be reported as success. Multi-step consistency and evidence-failure mechanics are later decisions (NFR-009), not a transaction/storage selection here.
 
-“Agreed policy” now means the adopted [D01–D13 and S23 refinements](domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md) where resolved. Remaining U01–U05/P01 branches and Phase 3 contracts are explicit dependencies, not silently accepted choices. [PA/PM cases](domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) remain NOT EXECUTED — SPECIFICATION ONLY. Actor participation alone grants no authority; actual assignments must meet the canonical matrix. No UI, scheduler, internal database or application component is an actor.
+“Agreed policy” now means the adopted [D01–D16 and S23 refinements](domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md) where resolved. U01/U02 operational evidence, U04/U05 source/governance evidence and Phase 3 contracts remain explicit dependencies. D16 adopts former P01 and resolves U03 core admission policy; implementation and formal review remain pending. [PA/PM cases](domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) remain NOT EXECUTED — SPECIFICATION ONLY. Actor participation alone grants no authority; actual assignments must meet the canonical matrix. No UI, scheduler, internal database or application component is an actor.
 
 ### Entry, guards and outcome convention
 
@@ -185,7 +185,7 @@ For every important village-information modification, success must leave evidenc
 
 **Postconditions:** On success, a structured village is retrievable with its accepted associations and required audit evidence. Existing villages are not silently overwritten.
 
-**Authorization considerations:** Create rights are scoped by information type; create does not imply verify, remove, or manage accounts. A provider cannot create on its own authority.
+**Authorization considerations:** Create rights are scoped by information type; any new important naming-origin/historical assertion also needs D16 traceable origin. Create does not imply verify, remove, or manage accounts. A provider cannot create on its own authority.
 
 **Relevant business rules:** BR-001, BR-002, BR-006, BR-007, BR-008, BR-009, BR-010 (optional).
 
@@ -226,7 +226,7 @@ For every important village-information modification, success must leave evidenc
 
 **Postconditions:** Accepted information remains associated with the intended village; important changes identify actor/time. Prior information is handled under the explicit policy.
 
-**Authorization considerations:** An economy edit does not imply population or geographic edit authority. No complaint, ticket or facility service-management powers exist.
+**Authorization considerations:** An economy edit does not imply population or geographic edit authority. A new/materially revised important naming-origin/historical assertion needs D16 origin evidence; unsupported substantive admission is rejected without silently modifying existing accepted information. No complaint, ticket or facility service-management powers exist.
 
 **Relevant business rules:** BR-001, BR-002, BR-006, BR-007, BR-008, BR-009, BR-010 (optional), BR-011, BR-012.
 
@@ -309,7 +309,7 @@ For every important village-information modification, success must leave evidenc
 
 **Postconditions:** Accepted overview/content remains associated with the village, source context and required change evidence; prior information follows the explicit policy.
 
-**Authorization considerations:** Enforce type/scope for overview, events, landmarks and heritage rather than assuming one unlimited editor. Verification requires independently assigned Verifier scope and cannot be self-verification; important non-population assertion admission without sufficient attribution remains U03/P01, not an approved population-style exception.
+**Authorization considerations:** Enforce type/scope for overview, events, landmarks and heritage rather than assuming one unlimited editor. Verification requires independently assigned Verifier scope and cannot be self-verification; D16 rejects new or materially revised important non-population historical assertions without sufficient traceable origin, leaving existing accepted information unchanged by that request. Suitable lawful attributable oral/archival/published evidence can qualify; no academic citation is required for every ordinary field. Adequate evidence permits guarded admission, not automatic verification/publication. D08 population exceptions are unchanged, and D16 authorizes no automatic existing-content cleanup.
 
 **Relevant business rules:** BR-005, BR-006, BR-007, BR-008, BR-012.
 
@@ -505,7 +505,7 @@ For every important village-information modification, success must leave evidenc
 
 1. The actor submits information identifying its village/content and available source context.
 2. Qaryati evaluates the submission against the agreed conflict/incompleteness policy, retaining the existing information context.
-3. It applies D01/D03/D07/D08 and S23-F02/F03 outcomes: preserve independent competing observations, reject defined critical omissions, accept explicit unknown information under its bounds, and avoid unnecessary exact duplicates. Known population date with unknown source accepts incomplete when all other applicable rules pass, without verification; unknown date requires sufficient traceable contextual evidence; both unknown reject. U03/P01 non-population admission remains unresolved.
+3. It applies D01/D03/D07/D08 and S23-F02/F03 outcomes: preserve independent competing observations, reject defined critical omissions, accept explicit unknown information under its bounds, and avoid unnecessary exact duplicates. Known population date with unknown source accepts incomplete when all other applicable rules pass, without verification; unknown date requires sufficient traceable contextual evidence; both unknown reject. D16 rejects requested new/substantive important historical admission without adequate traceable origin, with no automatic cleanup of prior accepted information. It does not change D08 population exceptions.
 4. For an accepted important modification, it preserves actor/time auditability; the retrievable outcome matches the explicit policy.
 
 **Alternative flows:** Rejection completes conflict handling successfully without completing the attempted write. The policy has no standalone manual resolver, review state or dedicated endpoint requirement. Two conflicting population values for the same year and an unavailable English name are separate examples requiring distinct expected outcomes.
@@ -528,7 +528,7 @@ For every important village-information modification, success must leave evidenc
 
 **Goal:** Apply the adopted removal outcome to specified information without silently defeating history, provenance or audit expectations.
 
-**Primary actor:** ACT-002 only with a separately valid contributor-scoped retirement grant (T_C). Actual recipients/issuer/scope remain U01. Verifier/Maintainer alone have no retirement authority.
+**Primary actor:** ACT-002 only with a separately valid contributor-scoped retirement grant (T_C). D14 requires independently authorized human grant approval identifying recipient/responsibility, operation/type/village scope and trustworthy context, with assignment execution confined to separate delegation. Actual appointments/grants/evidence remain U01. Verifier/Maintainer alone have no retirement authority.
 
 **Supporting actors:** None selected.
 
@@ -595,7 +595,7 @@ For every important village-information modification, success must leave evidenc
 
 **Postconditions:** Permitted actor/time evidence is available for review without changing content or audit history.
 
-**Authorization considerations:** Content reading and operational administration do not grant audit reading. G requires separately authorized recipient/evidence/field scope; neither G nor T_C opens a full retired archive, publication or deletion authority. U01/U02 actual grants/classification and retention design remain pending. Operational logging is not automatically domain audit evidence.
+**Authorization considerations:** Content reading and operational administration do not grant audit reading. G requires D14 independently human-approved recipient/evidence/field scope with trustworthy approval/assignment evidence and bounded delegated execution; neither G nor T_C opens a full retired archive, publication or deletion authority. U01/U02 actual grants/classification and retention design remain pending. Operational logging is not automatically domain audit evidence.
 
 **Relevant business rules:** BR-006, BR-007.
 
@@ -615,18 +615,18 @@ For every important village-information modification, success must leave evidenc
 
 **Related Functional Requirements:** FR-021 and FR-022 motivate the access-control need but do not directly mandate this interaction; FR-025/FR-026 only if an API is adopted.
 
-**Preconditions:** The team has adopted a provisioning/assignment process and defined assignment policy and who may authorize changes. The attempting operator's authority is verified at runtime rather than assumed.
+**Preconditions:** D14 separates an independently authorized human Grant Approval Authority from delegated assignment execution. Actual human/executor appointments, trustworthy approval/assignment evidence and scopes must exist (U01); operational provisioning/revocation mechanism remains deferred. No new product role, queue or API is mandated.
 
 **Trigger:** The adopted process receives a request for an assignment change.
 
-**Runtime guards:** Under the adopted process, establish any required operator identity, check assignment authority, recognize the target principal and validate the requested assignment/scope without permitting unauthorized escalation.
+**Runtime guards:** Under the adopted process, establish any required operator identity, check independent grant approval and executor delegation, trustworthy approval context, target recipient/responsibility, operation/type and object/village or evidence/field scope. Reject self-approved privileged grants, unapproved/mismatched execution and scope widening; authentication or Maintainer responsibility alone grants no approval authority.
 
 **Rejected entry:** Unrecognized principal, forbidden assignment/escalation or invalid request is rejected without granting the requested authority. Missing/invalid identity proof is rejected where the adopted channel requires authentication; no public account-management API is inferred.
 
 **Main success scenario:**
 
 1. The maintainer identifies the principal and the reviewed assignment/scope change under that process.
-2. The process checks the operator's assignment authority and permitted change.
+2. The process checks independent human approval, trustworthy evidence and the operator's separate execution delegation against the exact recipient/operation/type/scope change.
 3. It applies the authorized assignment and reports the outcome through the adopted mechanism.
 4. Protected content operations subsequently enforce the effective assignments under the agreed policy.
 

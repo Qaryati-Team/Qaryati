@@ -14,7 +14,7 @@ Step 2.1 identifies external participants and their goals. Step 2.3 adopts scope
 
 **Kind:** External software/API consumer, or human using an API client. Not an authorization role.
 
-**Description:** A participant seeking village knowledge. Public eligible reading is adopted; exact public/protected field classification and publication authority remain U02.
+**Description:** A participant seeking village knowledge. D15 public/protected treatment and the separate retirement visibility condition are adopted; actual human classification authority, field inventory and accepted disclosure evidence remain U02.
 
 **Responsibilities:** Supply supported query inputs; use the returned village context, source associations and historical observations without treating incomplete data as fabricated certainty.
 
@@ -70,7 +70,7 @@ Step 2.1 identifies external participants and their goals. Step 2.3 adopts scope
 
 **Description:** A responsible operator maintaining permitted access assignments under the adopted bounded operational responsibility. Managed configuration or another reviewed provisioning process are alternatives.
 
-**Responsibilities:** Apply only reviewed access assignments; avoid granting unrelated content powers. Provisioning mechanism and who authorizes assignments remain pending.
+**Responsibilities:** Under D14 execute only independently human-approved grants within separate delegation. Grant Approval Authority and assignment execution are distinct responsibilities; assignment responsibility alone cannot approve arbitrary/self-privileged grants or widen approved scope. Actual approver/executor appointments/evidence remain U01; provisioning/revocation mechanisms remain Phase 3. No new product role, queue or endpoint is introduced.
 
 **Goals:** Keep protected access consistent with accepted policy.
 
@@ -80,7 +80,7 @@ Step 2.1 identifies external participants and their goals. Step 2.3 adopts scope
 
 **Permissions needed:** Authenticated scoped operational access-assignment responsibility only. No implicit village write, verify, remove or unrestricted audit-read rights.
 
-**Trust boundaries:** Privileged assignment is a sensitive boundary. Enforce least privilege, explicit delegation and no unauthorized escalation. Actual grant issuer/recipient scope remains U01; provisioning and credential mechanisms remain OQ-016 Phase 3 work. Do not infer root powers from “administrator.”
+**Trust boundaries:** Privileged assignment is a sensitive boundary. Enforce least privilege, explicit delegation and no unauthorized escalation. D14 authority separation is approved; actual approver/executor appointments, recipients/scopes and trustworthy approval/assignment evidence remain U01. Provisioning and credential mechanisms remain OQ-016 Phase 3 work. Do not infer root powers from “administrator.”
 
 ## ACT-005 — External Village Information Provider
 
@@ -114,8 +114,8 @@ Consumer is a public-read profile, not a fourth role. ACT-005 is external and ne
 
 The sole authoritative **14-operation × 4-profile (56-cell) matrix** and its code definitions are in [Step 2.3 decisions](domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md#canonical-permission-matrix). [All 56 PM specifications](domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md#permission-test-specifications) derive from it. No competing pending matrix is retained here.
 
-Public eligible reading (R) is equal across profiles. Contributor W and Verifier V require authentication and explicit operation/type/object scope. Maintainer S is separately bounded assignment authority. T_C requires Contributor responsibility **plus** a real separately issued retirement grant; Verifier/Maintainer alone do not qualify. G needs independently authorized recipient, evidence scope and permitted fields; no profile alone grants audit access or all-recipient eligibility. Actual recipients/issuers remain U01. N means no standalone manual-conflict or enrichment operation, while UC-012 host handling and FR-020 useful integration remain required. Unknown field classification (U02) does not authorize public disclosure.
+Public eligible reading (R) is equal across profiles. Contributor W and Verifier V require authentication and explicit operation/type/object scope. Maintainer S executes independently human-approved assignments within separate D14 delegation, never self-approving privileged grants. T_C requires Contributor responsibility **plus** a real separately issued retirement grant; Verifier/Maintainer alone do not qualify. G needs independently authorized recipient, evidence scope and permitted fields; no profile alone grants audit access or all-recipient eligibility. Actual recipients/issuers remain U01. N means no standalone manual-conflict or enrichment operation, while UC-012 host handling and FR-020 useful integration remain required. D15 classification/publication is human-authorized and distinct from retirement lifecycle; concrete U02 inventory/evidence remains pending, and unknown fields are not public. D16 requires sufficient traceable origin for new/materially revised important historical claims under applicable W scope, without automatic verification/publication or changes to D08 population exceptions.
 
 ## Assumptions and decision status
 
-Actor decomposition remains conceptual analysis. D01–D13 and S23-F01–F05 are owner-approved domain semantics; model decomposition/cardinalities and application mechanisms are not blanket-approved. U01–U05 and P01 retain their explicit unresolved/proposed status in the canonical record. Actual team owners/reviewers and formal question closure remain pending; no real assignments are created by this document. [Analysis traceability](ANALYSIS_TRACEABILITY.md) preserves the historical extraction ledger, while [domain traceability](domain/DOMAIN_TRACEABILITY.md) links current policy/cases. The proposed roadmap dates remain proposals.
+Actor decomposition remains conceptual analysis. D01–D16 and S23-F01–F05 are owner-approved domain semantics; model decomposition/cardinalities and application mechanisms are not blanket-approved. U01/U02 retain actual appointment/inventory/evidence dependencies under approved D14/D15; U03 core policy is resolved through D16 (former P01 adopted), with implementation/formal review pending. U04/U05 actual rights/governance evidence remains incomplete. Actual team owners/reviewers and formal question closure remain pending; no real assignments are created by this document. [Analysis traceability](ANALYSIS_TRACEABILITY.md) preserves the historical extraction ledger, while [domain traceability](domain/DOMAIN_TRACEABILITY.md) links current policy/cases. The proposed roadmap dates remain proposals.

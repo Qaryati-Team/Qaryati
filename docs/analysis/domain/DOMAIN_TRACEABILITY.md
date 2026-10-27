@@ -2,7 +2,7 @@
 
 The [concept catalog](DOMAIN_MODEL.md), [relationship/invariant catalog](DOMAIN_RELATIONSHIPS.md), [glossary](DOMAIN_GLOSSARY.md) and [policy proposals](DOMAIN_POLICY_PROPOSALS.md) supplement the approved Phase 1 and Step 2.1 baseline. Their stable IDs remain unchanged. Mapping is analysis evidence, not implementation or a new assignment mandate. Adopted owner policy and acceptance specifications are linked below.
 
-**Current status:** D01–D13/S23 refinements are owner-approved semantics. Decomposition/cardinalities remain subject to review; mechanisms and actual grants remain open. “Direct” means domain information/outcome; “supporting” means a constraint or mechanism operating on that information. A subject used by discovery does not make discovery a Village attribute or a creation invariant. All 26 FRs are accounted for; their original 23 Must, 2 Should and 1 Could priorities are retained.
+**Current status:** D01–D16/S23 refinements are owner-approved semantics. Decomposition/cardinalities remain subject to review; mechanisms and actual grants remain open. “Direct” means domain information/outcome; “supporting” means a constraint or mechanism operating on that information. A subject used by discovery does not make discovery a Village attribute or a creation invariant. All 26 FRs are accounted for; their original 23 Must, 2 Should and 1 Could priorities are retained.
 
 ## Functional requirements
 
@@ -119,5 +119,10 @@ The [canonical record](STEP_2_3_DOMAIN_POLICY_DECISIONS.md) owns policy and matr
 | D07 | FR-002/FR-005/FR-007–FR-009/FR-024; BR-002/BR-008–BR-010 | DC-001–DC-004; DI-002/DI-006/DI-007/DI-011; UC-004/UC-005 | PA-24–PA-26/PA-30. |
 | D12 | BR-012; NFR-014/NFR-016 | DI-008; OQ-010 sample dependency, no coverage quota | PA-32; S23-F06 follow-up. |
 | D13 | FR-021–FR-023; BR-006/BR-007 | DC-014; DR-014/DR-015; DI-005/DI-009; UC-010/UC-014/UC-015 | PA-17/PA-27/PA-28; S23-F07 governance. |
+| D14 | FR-021/FR-022/FR-023; BR-006/BR-007/BR-013 | DC-013/DC-014; DR-013–DR-015 authority context; DI-005/DI-009/DI-012; UC-013/UC-014/UC-015 | PA-16/PA-21–PA-23/PA-28/PA-33/PA-34; existing S/T_C/G PM guards. |
+| D15 | FR-001–FR-004/FR-012/FR-019/FR-022–FR-024; BR-002/BR-005–BR-008/BR-013 | Information/target/source/actor context, DR-011/DR-013/DR-014/DR-016; DI-004–DI-006/DI-009/DI-012; UC-001–UC-003/UC-008/UC-013/UC-014 | PA-15/PA-16/PA-22/PA-23/PA-35; existing R/G guards. |
+| D16 | FR-004/FR-013/FR-018 Should/FR-019 Must/FR-022/FR-024/FR-025; BR-002/BR-005/BR-006/BR-008/BR-012 | Important historical/naming assertions and DC-011/VR-001; DR-006–DR-008/DR-011/DR-016; DI-002/DI-004/DI-006/DI-008/DI-009/DI-013; UC-004/UC-005/UC-007/UC-008/UC-011/UC-012 | PA-19/PA-36/PA-37; PA-07–PA-09 D08 non-regression; applicable existing W guards. |
 
-QP-01–QP-08 and S23-F01–F07 have individual resolution/evidence ledgers in the canonical record and review. U01–U05/P01 are not hidden by mapping coverage. OQ-016 principal/access semantics are approved; security mechanisms remain Phase 3. Original source priorities and the 76-row extraction matrix are unchanged, and supporting FR-020 integration remains mandatory even with no standalone operation.
+QP-01–QP-08 and S23-F01–F07 have individual resolution/evidence ledgers in the canonical record and review. D14/U01 actual appointments/grants/evidence, D15/U02 concrete classification and U04/U05 evidence remain visible. Former P01 is adopted through D16; U03 core policy is resolved with implementation/formal review pending. OQ-016 principal/access semantics are approved; security mechanisms remain Phase 3. Original source priorities and the 76-row extraction matrix are unchanged, and supporting FR-020 integration remains mandatory even with no standalone operation.
+
+[Phase 2 Exit review](../PHASE_2_EXIT_REVIEW.md) separates documented coverage from human structural acceptance, actual grants/classification and data/rights/governance evidence. No newly chosen conceptual multiplicity or technical mechanism is implied.
