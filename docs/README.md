@@ -2,9 +2,9 @@
 
 This branch contains Qaryati's approved Phase 1/Step 2.1 documentation, merged Step 2.2 conceptual analysis and implemented Step 2.3 domain policy documentation. No application code, architecture selection, physical database model or infrastructure has been created.
 
-**Current status (October 27, 2026):** [PR #3](https://github.com/Qaryati-Team/Qaryati/pull/3) was human-merged at `2026-10-26T16:38:20Z`, producing approved main `3760d1962eb3979f7338ccb9dfb9e7ab366f9f0a`. The owner approved D01–D13, QP-01–QP-08 and S23-F01–F05; S23-F06/F07 approve follow-up processes with actual evidence incomplete. The [canonical policy record](analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [acceptance specifications](analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) and [current review](analysis/domain/STEP_2_3_POLICY_REVIEW.md) distinguish policy, implementation of documentation, local checks and human acceptance.
+**Current status (October 27, 2026):** [PR #4](https://github.com/Qaryati-Team/Qaryati/pull/4) was human-merged at `2026-10-27T08:19:35Z`, producing approved main `cfb6e303126775e05d963f32ae5091be0c228ed2`. The owner approved D01–D16, QP-01–QP-08 and S23-F01–F05; S23-F06/F07 approve follow-up processes with actual evidence incomplete. The [canonical policy record](analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [acceptance specifications](analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) and [current review](analysis/domain/STEP_2_3_POLICY_REVIEW.md) distinguish policy, implementation of documentation, local checks and human acceptance.
 
-The source catalogs/priorities and original 76-row extraction matrix are preserved. OQ-001–OQ-011 and the domain/access aspect of OQ-016 are partially resolved, with formal closure pending. OQ-016 security mechanisms and other technical choices retain their Phase 3 or original later gates. U01–U05/P01 remain explicit. Conceptual decomposition/cardinalities are not blanket-approved. Formal Phase 2 Exit is not demonstrated; Phase 3 has not started. Historical reviews/publication narratives below describe earlier stages and do not override this status or the canonical policies.
+The source catalogs/priorities and original 76-row extraction matrix are preserved. OQ-001–OQ-011 and the domain/access aspect of OQ-016 are partially resolved, with formal closure pending. OQ-016 security mechanisms and other technical choices retain their Phase 3 or original later gates. D14/D15 authority/classification semantics are approved, with actual U01/U02 appointments/inventory/evidence pending. Former P01 is adopted through D16: U03 core admission resolved, implementation/formal review pending. U04/U05 source/rights/governance evidence remains incomplete. Conceptual decomposition/cardinalities are not blanket-approved. The [Phase 2 Exit assessment](analysis/PHASE_2_EXIT_REVIEW.md) is NOT READY / FAIL: structural/governance/source evidence and explicit human acceptance or bounded deferrals remain pending; Phase 3 has not started. Historical reviews/publication narratives below describe earlier stages and do not override this status or the canonical policies.
 
 ## Navigation
 
@@ -31,9 +31,10 @@ The source catalogs/priorities and original 76-row extraction matrix are preserv
 | [Domain policy proposals](analysis/domain/DOMAIN_POLICY_PROPOSALS.md) | Historical alternatives with adopted D/S23 dispositions; unselected structural choices remain open. |
 | [Domain traceability](analysis/domain/DOMAIN_TRACEABILITY.md) | All 26 FRs, concepts/relationships/invariants and all 15 UC dispositions. |
 | [Step 2.2 review](analysis/domain/STEP_2_2_REVIEW.md) | Entry verification, local validation, quality assessment and remaining design gates. |
-| [Step 2.3 decisions](analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md) | Canonical D01–D13, 56-cell matrix, QP/S23 refinements, deferred register and open dispositions. |
-| [Policy acceptance specifications](analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) | 33 PA and 56 PM specifications, all NOT EXECUTED. |
+| [Step 2.3 decisions](analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md) | Canonical D01–D16, 56-cell matrix, QP/S23 refinements, deferred register and open dispositions. |
+| [Policy acceptance specifications](analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) | 37 PA and 56 PM specifications, all NOT EXECUTED. |
 | [Step 2.3 review](analysis/domain/STEP_2_3_POLICY_REVIEW.md) | Actual documentation validation, U01–U05, source/rights and governance follow-up, pending Phase 2 Exit. |
+| [Phase 2 Exit review](analysis/PHASE_2_EXIT_REVIEW.md) | Criteria, structural review, D14–D16 closure, source/rights deferral proposal and human acceptance ledger. |
 | [Agent policy](../AGENTS.md) | Mandatory owner instructions for future Codex sessions. |
 | [Contributing](../CONTRIBUTING.md) | Branches, commits, PR review, documentation and future verification practices. |
 

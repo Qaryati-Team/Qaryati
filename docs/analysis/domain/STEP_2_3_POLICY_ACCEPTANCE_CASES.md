@@ -1,14 +1,14 @@
 # Step 2.3 — Policy acceptance specifications
 
-**NOT EXECUTED — SPECIFICATION ONLY.** All 33 PA scenarios and all 56 PM permission specifications below are proposed future behavioral checks against [adopted policies](STEP_2_3_DOMAIN_POLICY_DECISIONS.md). They are not application tests, implementation evidence or team acceptance. P01 remains an unapproved outcome branch. IDs identify specifications, not routes, physical records or required separate endpoints.
+**NOT EXECUTED — SPECIFICATION ONLY.** All 37 PA scenarios and all 56 PM permission specifications below are proposed future behavioral checks against [adopted policies](STEP_2_3_DOMAIN_POLICY_DECISIONS.md). They are not application tests, implementation evidence or team acceptance. D14–D16 refine grant, disclosure and historical-admission guards; former P01 is adopted through D16. IDs identify specifications, not routes, physical records or required separate endpoints.
 
 ## Synthetic fixtures and outcome conventions
 
 VA and VB are fictional village subjects; both may use the text **Example Village** with distinct place contexts. Names, counts and year 2000 below are synthetic reasoning data, not Palestinian historical claims. S-Alpha is the fictional *Training Population Report*, Training Publisher, 2020, table 1/page 4; S-Beta is the fictional *Training Locality Study*, Example Research Group, 2021, table 2/page 7. Their claimed reference period is a separate meaning from publication date. Values 1200, 1250 and 1450 are not limits. Source fixtures illustrate traceability, not real rights approval.
 
-P-CV-A has only the specified Contributor write scope unless a scenario explicitly adds Verifier responsibility. P-V is an independently authorized Verifier; P-M has only bounded assignment authority. P-T means a hypothetical Contributor **plus** a separately valid retirement grant; P-A means a hypothetical separately authorized audit recipient. These are no real appointments or grants: U01 must be resolved before affected actual use. VA/VB and fixture labels are not chosen physical keys. Public eligibility/field classification is an explicit scenario precondition, not presumed for unknown fields (U02).
+P-CV-A has only the specified Contributor write scope unless a scenario explicitly adds Verifier responsibility. P-V is an independently authorized Verifier; P-M has only bounded assignment authority. P-T means a hypothetical Contributor **plus** a separately valid retirement grant; P-A means a hypothetical separately authorized audit recipient. These are no real appointments or grants: D14 approval/execution separation applies and U01 actual approver/executor/recipient/scope evidence must exist before affected actual use. Human grant/classification decision responsibilities are scenario preconditions, not additional product roles. VA/VB and fixture labels are not chosen physical keys. Public eligibility/field classification is an explicit scenario precondition, not presumed for unknown fields (U02).
 
-**Accept** retains valid meaning without automatic verification/publication. **Accept incomplete** retains known data and explicit absence/verification meaning. **Reject/deny** leaves the requested mutation/disclosure unapplied. **No unnecessary extra observation** is an equivalence outcome, not a physical deduplication mechanism. **PROPOSED** is not a binding expected outcome. All cases include applicable authentication, type/object scope, validation and required important-change evidence; operational failures cannot establish success. Runtime representation/errors/consistency mechanics remain Phase 3.
+**Accept** retains valid meaning without automatic verification/publication. **Accept incomplete** retains known data and explicit absence/verification meaning. **Reject/deny** leaves the requested mutation/disclosure unapplied. **No unnecessary extra observation** is an equivalence outcome, not a physical deduplication mechanism. All effective D01–D16 admission outcomes below follow owner-approved policies; historical P01 is no longer an unapproved outcome. All cases include applicable authentication, type/object scope, validation and required important-change evidence; operational failures cannot establish success. Runtime representation/errors/consistency mechanics remain Phase 3.
 
 ## Policy scenarios
 
@@ -184,13 +184,13 @@ P-CV-A has only the specified Contributor write scope unless a scenario explicit
 
 **Status:** NOT EXECUTED — SPECIFICATION ONLY.
 
-**Given:** eligible non-sensitive VA knowledge/history is classified for public reading and protected fields/retired content are excluded.
+**Given:** an authorized human classification responsibility has approved eligible non-sensitive VA knowledge/history for public disclosure, with uncertainty context; protected/unclassified fields and retired content are excluded.
 
 **When:** Consumer, Contributor, Verifier and Maintainer profiles independently request it.
 
-**Then:** Allow the same public-reading baseline for all four, conveying conflict/incomplete/unverified meaning. No profile gains protected metadata, private actor details or audit evidence through R.
+**Then:** Allow the same public-reading baseline for all four, conveying conflict/incomplete/unverified meaning. No profile gains protected/unclassified metadata, private actor details or audit evidence through R. Incomplete, disputed or unverified information can be public only when applicable admission/disclosure rules permit; neither source attribution nor acceptance/verification alone grants publication.
 
-**Trace:** D09; S23-F01; FR-001/FR-006/FR-012/FR-022/FR-024; BR-006/BR-008; UC-001–UC-003; DI-006/DI-009.
+**Trace:** D09/D15; S23-F01; FR-001/FR-006/FR-012/FR-022/FR-024; BR-006/BR-008; UC-001–UC-003; DI-006/DI-009.
 
 ### PA-16 — Role alone cannot inspect audit evidence
 
@@ -200,9 +200,9 @@ P-CV-A has only the specified Contributor write scope unless a scenario explicit
 
 **When:** it requests protected important-change evidence.
 
-**Then:** Deny disclosure; content reading, writing or maintaining assignments is insufficient.
+**Then:** Deny disclosure; content reading, writing or maintaining assignments is insufficient. D14 requires independently human-approved G scope and trustworthy approval/assignment evidence before protected inspection; D15 classification does not bypass that authority.
 
-**Trace:** D09/D11; FR-022/FR-023; BR-006/BR-007; UC-014; DI-005/DI-009.
+**Trace:** D09/D11/D14/D15; FR-022/FR-023; BR-006/BR-007; UC-014; DI-005/DI-009.
 
 ### PA-17 — Same-principal self-verification
 
@@ -228,17 +228,17 @@ P-CV-A has only the specified Contributor write scope unless a scenario explicit
 
 **Trace:** D09/D11; S23-F04; FR-019/FR-022/FR-023; BR-006/BR-007/BR-014; UC-011; DI-005/DI-013.
 
-### PA-19 — Insufficient evidence and non-population admission proposal
+### PA-19 — Unsupported important historical admission and assessment
 
 **Status:** NOT EXECUTED — SPECIFICATION ONLY.
 
-**Given:** an important historical assertion lacks sufficient traceable evidence; P-V otherwise has verification scope.
+**Given:** a new or materially revised important non-population historical assertion lacks adequate identifiable/traceable origin; a Contributor otherwise has W scope, and independently P-V has assessment scope.
 
-**When:** positive verification or admission of a new/updated assertion is considered.
+**When:** the Contributor requests admission/update as an established claim, or P-V attempts positive assessment on that insufficient evidence.
 
-**Then:** Do not positively verify on insufficient evidence. Admission under P01 is PROPOSED — PENDING HUMAN APPROVAL, not an approved rejection rule or an approved acceptance exception. Escalate U03; do not apply population exceptions to this assertion or invent a queue.
+**Then:** Reject the requested new/substantive admission under D16 without silently changing existing accepted information. A vague source label is insufficient. Do not positively verify on insufficient evidence. Former P01 is adopted; U03 core policy is resolved, with implementation/formal review pending. D08 population exceptions remain intact and do not extend to this assertion; no queue or automatic cleanup is introduced.
 
-**Trace:** D10; S23-F04; U03/P01; FR-018/FR-019/FR-022/FR-024; BR-005/BR-008/BR-014; UC-007/UC-008/UC-011; DI-004/DI-013.
+**Trace:** D10/D16; S23-F04; U03/former P01; FR-018/FR-019/FR-022/FR-024/FR-025; BR-005/BR-008/BR-014; UC-007/UC-008/UC-011; DI-004/DI-006/DI-009/DI-013.
 
 ### PA-20 — Material change versus formatting
 
@@ -260,33 +260,33 @@ P-CV-A has only the specified Contributor write scope unless a scenario explicit
 
 **When:** it requests retirement.
 
-**Then:** Deny. Contributor alone is insufficient; Verifier/Maintainer alone never gain retirement authority from the matrix. Multiple responsibilities only help when a separately approved Contributor responsibility and real valid retirement grant are present.
+**Then:** Deny. Contributor alone is insufficient; Verifier/Maintainer alone never gain retirement authority from the matrix. Multiple responsibilities only help when a separately approved Contributor responsibility and real valid retirement grant are present. D14 requires independent human approval and bounded delegated execution; no actor can self-approve a privileged grant through assignment responsibility.
 
-**Trace:** D09/D11; QP-04; FR-022; BR-006; UC-013; DI-009/DI-012.
+**Trace:** D09/D11/D14; QP-04; FR-022; BR-006; UC-013; DI-009/DI-012.
 
 ### PA-22 — Controlled retirement with real separate authority
 
 **Status:** NOT EXECUTED — SPECIFICATION ONLY.
 
-**Given:** P-T has Contributor scope and a separately documented valid retirement grant issued under authority resolved through U01.
+**Given:** P-T has Contributor scope and a real valid contributor-scoped grant approved by an independently authorized human with trustworthy recipient/type/village evidence, then assigned within independent D14 delegation; U01 actual evidence is a hypothetical satisfied precondition, not a real appointment here.
 
 **When:** it retires identified important information within that grant.
 
 **Then:** Exclude the retired item from ordinary public presentation. Preserve necessary interpretable history/provenance/audit with trusted change evidence; no shared-source cascade, unrestricted archive access or permanent deletion. This specification does not issue P-T a real grant.
 
-**Trace:** D11; S23-F05; FR-022/FR-023/FR-024; BR-006/BR-007/BR-013; UC-013; DI-005/DI-012.
+**Trace:** D11/D14/D15; S23-F05; FR-022/FR-023/FR-024; BR-006/BR-007/BR-013; UC-013; DI-005/DI-012.
 
 ### PA-23 — Bounded protected evidence inspection
 
 **Status:** NOT EXECUTED — SPECIFICATION ONLY.
 
-**Given:** P-A is independently authorized for a particular evidence scope and permitted fields, with issuer/recipient validity resolved through U01.
+**Given:** P-A is independently authorized for a particular evidence scope and permitted fields, with independently authorized human approval and bounded D14 assignment, including trustworthy issuer/recipient/scope evidence (hypothetical satisfied U01 preconditions).
 
 **When:** it inspects that evidence and separately requests unrelated archive content/fields.
 
-**Then:** Allow only the permitted evidence disclosure; deny the unrelated scope/fields. G is not unrestricted archive access, publication authority or deletion authority.
+**Then:** Allow only the permitted evidence disclosure; deny the unrelated scope/fields. G is not unrestricted archive access, publication authority or deletion authority. D15 retired visibility does not disappear because evidence inspection is authorized; disclose only the separately permitted evidence/fields.
 
-**Trace:** D09/D11; S23-F05; FR-022/FR-023; BR-006/BR-007; UC-014; DI-005/DI-009/DI-012.
+**Trace:** D09/D11/D14/D15; S23-F05; FR-022/FR-023; BR-006/BR-007; UC-014; DI-005/DI-009/DI-012.
 
 ### PA-24 — Unknown geography, identifiable village
 
@@ -342,11 +342,11 @@ P-CV-A has only the specified Contributor write scope unless a scenario explicit
 
 **Given:** P-M has assignment authority within a documented delegation but no Contributor or Verifier responsibility.
 
-**When:** it requests an out-of-delegation grant, a self-escalation or a content modification.
+**When:** it attempts to approve its own retirement grant without independent approval authority, execute an unapproved/out-of-delegation privileged assignment, escalate its access or modify content without separate responsibility.
 
-**Then:** Deny each unauthorized action. Within-delegation assignment may proceed only under S guards and does not imply content, verification, retirement or audit powers.
+**Then:** Deny each unauthorized action without approving/assigning the requested privileged grant. Assignment responsibility alone is not Grant Approval Authority. Within-delegation execution needs independent human approval with matching recipient, operation, type and object/evidence/field scope; it does not imply content, verification, retirement or audit powers. PA-34 covers the valid execution path.
 
-**Trace:** D09/D13; FR-021/FR-022; BR-006; UC-015; DI-009.
+**Trace:** D09/D13/D14; FR-021/FR-022; BR-006; UC-015; DI-009.
 
 ### PA-29 — Host capabilities without standalone operations
 
@@ -404,9 +404,57 @@ P-CV-A has only the specified Contributor write scope unless a scenario explicit
 
 **When:** it requests permanent deletion of content/evidence or a shared source.
 
-**Then:** Do not treat T_C/G as deletion authority. Exceptional deletion requires independent documented authorization and justification plus evaluation of history/provenance/privacy/evidence consequences. Do not cascade shared-source loss; no physical deletion mechanism is selected.
+**Then:** Do not treat T_C/G or D14 grant approval/assignment authority as deletion authority. Exceptional deletion requires independent documented authorization and justification plus evaluation of history/provenance/privacy/evidence consequences. Do not cascade shared-source loss; no physical deletion mechanism is selected.
 
-**Trace:** D11; S23-F05; FR-022/FR-023/FR-024; BR-006/BR-007/BR-013; UC-013/UC-014; DI-005/DI-012.
+**Trace:** D11/D14; S23-F05; FR-022/FR-023/FR-024; BR-006/BR-007/BR-013; UC-013/UC-014; DI-005/DI-012.
+
+### PA-34 — Approved bounded grant assignment execution
+
+**Status:** NOT EXECUTED — SPECIFICATION ONLY.
+
+**Given:** an independently authorized human decision authority has approved a synthetic Contributor retirement grant for VA population only, identifying recipient/responsibility, operation, type, village scope and trustworthy approval context; P-M has independent delegation to execute that assignment.
+
+**When:** P-M executes the exactly approved assignment; separately it attempts a different recipient, broader village/type scope, unusable approval evidence or execution outside its delegation.
+
+**Then:** Allow only execution whose approval, delegation, recipient and scope match and whose applicable authentication/validity guards pass. Deny each mismatched/unapproved/out-of-delegation variant without the requested assignment. Do not infer self-approval, privilege inheritance, archive or deletion authority. This specifies a hypothetical future case, not an actual grant.
+
+**Trace:** D14/D09/D11/D13; FR-021/FR-022; BR-006; UC-015; DI-009; U01 operational evidence dependency.
+
+### PA-35 — Protected/unclassified disclosure and retired visibility
+
+**Status:** NOT EXECUTED — SPECIFICATION ONLY.
+
+**Given:** a current VA item has public-eligible descriptive fields, protected source/principal fields and an unclassified metadata field; a separate otherwise public item has been validly retired while retaining its internal classification.
+
+**When:** each profile makes ordinary public retrieval requests, including explicit requests for protected/unclassified fields and the retired item.
+
+**Then:** Do not disclose protected or unclassified fields through R and exclude retired content from ordinary public presentation. Return only approved eligible public data with uncertainty where applicable (PA-15). Retirement overrides ordinary public visibility without changing sensitivity semantics or choosing a physical enum/field. A protected/retired access attempt still needs its separate authorization; no full archive grant is inferred.
+
+**Trace:** D15/D09/D11; S23-F01/F05; FR-022/FR-023/FR-024; BR-006/BR-007/BR-008/BR-013; UC-001–UC-003/UC-013/UC-014; DI-005/DI-006/DI-009/DI-012; U02 concrete inventory dependency.
+
+### PA-36 — Adequate historical origin permits guarded admission
+
+**Status:** NOT EXECUTED — SPECIFICATION ONLY.
+
+**Given:** P-CV-A has W scope and proposes a new or materially revised important naming-origin/event claim with suitable identifiable traceable evidence. Synthetic variants use an archival reference with locator or documented oral testimony with attributable origin/context and suitable lawful use; no real rights are asserted.
+
+**When:** the important historical assertion is evaluated under D16 and all applicable authorization, validity and village/context guards pass.
+
+**Then:** The claim is eligible for admission as an established claim on adequate evidence. Preserve claim-level attribution; evidence does not guarantee truth, verification or D15 public eligibility. Do not reject solely because suitable evidence is not a written book or impose academic citations on all ordinary descriptions. Inadequate/vague evidence follows PA-19; D08 population exceptions remain unchanged.
+
+**Trace:** D16/D04/D10/D15; FR-004/FR-013/FR-018 Should/FR-019 Must/FR-022/FR-024/FR-025; BR-002/BR-005/BR-006/BR-008; UC-005/UC-007/UC-008/UC-012; DI-004/DI-006/DI-009.
+
+### PA-37 — Existing unsupported history has no automatic cleanup
+
+**Status:** NOT EXECUTED — SPECIFICATION ONLY.
+
+**Given:** previously accepted important historical information has incomplete origin evidence when D16 is adopted, and no new or material-update admission is requested.
+
+**When:** the documentation policy takes effect or the record is encountered during an evidence review.
+
+**Then:** Do not automatically delete, retire or modify the existing information merely because D16 was adopted. Any separate review/change needs its own documented authority and applicable guards; D16 supplies no cleanup permission. A later materially revised assertion must meet D16. Public eligibility remains an independent D15 question, so this no-cleanup rule does not authorize disclosure of protected/unclassified/retired content.
+
+**Trace:** D16/D11/D15; FR-019/FR-022/FR-023/FR-024; BR-005/BR-006/BR-007/BR-008/BR-013; UC-007/UC-012/UC-013; DI-004/DI-005/DI-006/DI-012.
 
 ## Permission test specifications
 
@@ -416,12 +464,12 @@ For **each** PM row: **Given** the listed profile and a target in the operation'
 
 | Code | Per-cell oracle and negative variant |
 |---|---|
-| R | Allow eligible non-sensitive public knowledge without mandatory login; exclude protected fields/retired content and convey uncertainty. Attempting protected disclosure must not widen R. |
-| W | With valid authentication and explicit operation/type/object scope, allow a valid host write with required audit evidence. Missing identity/scope or invalid input must leave the mutation unapplied. |
+| R | Allow eligible non-sensitive public knowledge without mandatory login; D15 excludes protected/unclassified fields and retired content and conveys uncertainty. Actual human classification authority/inventory remains U02; admission, citation or verification alone cannot widen R. |
+| W | With valid authentication and explicit operation/type/object scope, allow a valid host write with required audit evidence. For new/materially revised important non-population history, apply D16 traceable-origin admission; do not alter D08 population exceptions. Missing identity/scope, invalid input or inadequate required origin must leave the requested mutation unapplied. |
 | V | With valid independent Verifier scope and sufficient evidence for current identified meaning, allow assessment. Deny same-principal authorship/material modification even with multiple roles; missing scope or insufficient evidence cannot yield positive verification. |
-| S | Allow only authenticated, explicitly delegated assignment changes; deny out-of-scope assignment and unauthorized escalation. Content powers are not inherited. |
-| T_C | Contributor responsibility alone denies retirement. Only a real separately issued valid contributor-scoped grant can allow bounded retirement; U01 resolves issuer/recipient/scope. Missing grant denies. Preserve evidence, exclude public presentation, never infer erasure rights. |
-| G | Profile alone denies evidence access. Only a separately authorized recipient and valid evidence/field scope allow bounded inspection after U01; missing scope/fields deny. No full archive or deletion authority. |
+| S | Allow only authenticated execution of independently human-approved grants within separate D14 delegation, matching recipient/operation/type/object or evidence/field scope and trustworthy evidence. Deny self-approved privileged grants, arbitrary approval, mismatched/unapproved assignments and unauthorized escalation. Content powers are not inherited. |
+| T_C | Contributor responsibility alone denies retirement. Only a real separately human-approved contributor-scoped grant assigned within D14 delegation can allow bounded retirement; U01 actual appointments/recipient/scope/evidence remain prerequisites. Missing grant denies. Preserve evidence, exclude public presentation, never infer erasure rights. |
+| G | Profile alone denies evidence access. Only a separately human-approved recipient and valid evidence/field scope assigned within D14 delegation allow bounded inspection after actual U01 evidence exists; missing scope/fields deny. No full archive or deletion authority. |
 | D | With only the listed profile, deny the requested protected operation; no mutation/disclosure. Never auto-assign another responsibility to satisfy it. |
 | N | Do not expose/authorize a standalone operation from this profile. Verify host UC-012/UC-009 capabilities remain available under their own guards, with no unsupported standalone endpoint requirement. |
 
@@ -490,4 +538,4 @@ There are **56 distinct PM specifications**, covering all 14 rows × 4 profiles.
 
 Per-scenario references link to [requirements](../../requirements/FUNCTIONAL_REQUIREMENTS.md), [rules](../../requirements/BUSINESS_RULES.md), [UCs](../USE_CASES.md), [DIs](DOMAIN_RELATIONSHIPS.md) and the canonical D/QP/S23 decisions. Cases support requirements; they do not exhaust search/pagination, external failure, security configuration, consistency or mandatory performance testing. FR-011/FR-018 remain Should and FR-009 Could.
 
-Before future execution, select the contract/tooling in the appropriate phase, implement behavior, resolve actual grant/field boundaries where needed and record test data, commands and outcomes. U03/P01 requires human policy resolution before its proposed admission outcome can be tested as binding. U04 requires real source/right evidence rather than these fixtures. [The review](STEP_2_3_POLICY_REVIEW.md) records documentation checks separately from future application execution. No coverage percentage, test pass count, load result or implementation success is inferred from this specification.
+Before future execution, select the contract/tooling in the appropriate phase, implement behavior, resolve actual grant/field boundaries where needed and record test data, commands and outcomes. D16 resolves former P01/U03 core admission policy; application implementation and formal review remain pending. Actual D14 appointments/grants and D15 field classifications remain U01/U02 prerequisites for dependent execution. U04 requires real source/right evidence rather than these fixtures. [The review](STEP_2_3_POLICY_REVIEW.md) records documentation checks separately from future application execution. No coverage percentage, test pass count, load result or implementation success is inferred from this specification.

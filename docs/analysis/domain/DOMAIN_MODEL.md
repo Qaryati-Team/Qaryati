@@ -2,13 +2,13 @@
 
 This Step 2.2 model describes village knowledge, its context and its evidence. It is a conceptual analysis, not a persistence design. The approved [FR catalog](../../requirements/FUNCTIONAL_REQUIREMENTS.md) and [business rules](../../requirements/BUSINESS_RULES.md) retain their source classifications; [use cases](../USE_CASES.md) now reflect adopted Step 2.3 policy.
 
-**Current status:** [D01–D13 and S23-F01–F05](STEP_2_3_DOMAIN_POLICY_DECISIONS.md) are owner-approved domain policy. Concept decomposition, entity/value classification and proposed cardinalities are not blanket-approved and remain subject to structural review. “Confirmed” means a source obligation, not implemented behavior. [Historical alternatives](DOMAIN_POLICY_PROPOSALS.md) are retained; [the current review](STEP_2_3_POLICY_REVIEW.md) records remaining evidence/governance.
+**Current status:** [D01–D16 and S23-F01–F05](STEP_2_3_DOMAIN_POLICY_DECISIONS.md) are owner-approved domain policy. Concept decomposition, entity/value classification and proposed cardinalities are not blanket-approved and remain subject to structural review. “Confirmed” means a source obligation, not implemented behavior. [Historical alternatives](DOMAIN_POLICY_PROPOSALS.md) are retained; [the current review](STEP_2_3_POLICY_REVIEW.md) records remaining evidence/governance.
 
 ## Interpretation and boundaries
 
 DC-001 through DC-014 identify included domain concepts. Only Village is necessarily an entity with continuity as the central knowledge subject; name uses, descriptions, associations and identity/source references need not become independently managed entities. Their final entity/value classification and representation remain open. None is a mandatory separate stored record or CRUD interface.
 
-Information is about a village, but this does not make Village an approved aggregate or transaction boundary. Conceptual association/ownership means contextual responsibility, not deletion propagation. No database product, schema, physical identity key, architecture, framework, provider, API route or implementation mechanism is selected.
+Information is about a village, but this does not make Village an approved aggregate or transaction boundary. Conceptual association/ownership means contextual responsibility, not deletion propagation. No database product, schema, physical identity key, architecture, framework, provider, API route or implementation mechanism is selected. D15 public/protected information treatment and retirement lifecycle are separate meanings across these concepts; unknown fields are not automatically public. Classification/publication is authorized human governance, not another domain entity, role or chosen physical enum.
 
 The original candidate Governorate is represented as a role of PlaceReference, with administrative affiliation kept distinct from proximity. AgriculturalActivity and EconomicActivity are combined into EconomicCharacteristic because the required goal is descriptive village knowledge, not managing economic processes. Historical overview and naming origin remain descriptive village information; selected HistoricalEvent entries have a separate temporal meaning. PopulationObservation is the preferred term for the Phase 1 PopulationRecord concept.
 
@@ -130,7 +130,7 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Related BRs:** BR-005, BR-008, BR-012; BR-006/BR-007 for changes.
 
-**Open decisions and assumptions:** D10 defines important historical assertions; U03 admission without sufficient evidence remains unresolved. OQ-005/OQ-008/OQ-010 retain evidence/unknown temporal context and regional-event representation questions. Shared-content identity is unapproved.
+**Open decisions and assumptions:** D10 defines importance; D16 adopts sufficient traceable-origin admission for new/materially revised important non-population history. U03 core policy is resolved; implementation/formal review remain pending, with no automatic existing-content cleanup. OQ-005/OQ-008/OQ-010 retain evidence/unknown temporal context and regional-event representation questions. Shared-content identity is unapproved.
 
 ## DC-007 — Landmark
 
@@ -230,7 +230,7 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Related BRs:** BR-005; BR-003 for recommended population metadata.
 
-**Open decisions and assumptions:** D10 adopts importance/minimum traceability and claim-specific citation meaning. U03/U04 evidence/admission/rights and OQ-005/OQ-010 remaining questions persist. Embedded references, shared catalog or a combination remain alternatives for later design.
+**Open decisions and assumptions:** D10 adopts importance/minimum traceability and claim-specific citation meaning. D16 resolves U03 admission semantics, accepting suitable identifiable source types including lawful attributable oral testimony; implementation/formal review and U04 real-source/rights evidence remain pending. Embedded references, shared catalog or a combination remain alternatives for later design.
 
 ## DC-012 — InformationVerification
 
@@ -270,7 +270,7 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 **Related BRs:** BR-007, BR-006, BR-008; BR-013 remains proposed.
 
-**Open decisions and assumptions:** D11 adopts the selective important-change scope; D13 adopts trusted principal/delegation meaning. U01 actual viewers/scopes, evidence granularity and retention/security mechanisms remain open under OQ-007/OQ-011/OQ-016. No audit endpoint or full versioning mandate is inferred.
+**Open decisions and assumptions:** D11 adopts selective important-change scope; D13 trusted principal/delegation meaning; D14 separates human grant approval from delegated assignment; D15 defines disclosure versus retirement visibility. U01 actual approvers/executors/viewers/scopes/evidence, U02 field inventory, evidence granularity and retention/security mechanisms remain open under OQ-007/OQ-011/OQ-016. No audit endpoint or full versioning mandate is inferred.
 
 ## DC-014 — ActorIdentity
 

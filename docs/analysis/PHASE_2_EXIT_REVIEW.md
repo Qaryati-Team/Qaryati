@@ -1,0 +1,162 @@
+# Phase 2 — Exit readiness review
+
+**Result: NOT READY / FAIL for formal Phase 2 Exit.** The analysis and approved D01–D16 documentation are ready for a defensible human Exit Review. Actual appointments, field/source evidence, structural review and explicit Exit acceptance or accepted bounded deferrals are not sufficiently recorded. This assessment does not reopen approved policies or authorize Phase 3.
+
+Recording date: October 27, 2026 (Asia/Gaza). This is a local engineering readiness assessment by the implementing agent, not an independent team review or human approval. Approval timestamps/appointments not supplied by the owner remain unknown. Documentation merge, policy selection, team review, formal Exit acceptance and application implementation are separate facts.
+
+## Objectives and official obligations
+
+Phase 2's named steps and Exit Gate are owner/team planning conventions in the [roadmap](../planning/PROJECT_ROADMAP.md#phase-2-exit-gate), not additional instructor features. Their objective is reviewed actors/use cases, a coherent conceptual model and foundational identity/name/population/provenance/permission/audit/conflict/lifecycle decisions with rationale, representative evidence and accountable review. Unresolved foundations require explicit human consideration of impact and bounded deferral before affected design work.
+
+The official six-page assignment remains authoritative through the [source register](../README.md#source-register), [FR catalog](../requirements/FUNCTIONAL_REQUIREMENTS.md), [business rules](../requirements/BUSINESS_RULES.md), [NFRs](../requirements/NON_FUNCTIONAL_REQUIREMENTS.md), [constraints](../requirements/CONSTRAINTS.md) and [76-row extraction matrix](../requirements/REQUIREMENTS_TRACEABILITY.md). Relevant source obligations are structured village knowledge and history (PDF pp. 1–2), attribution/authorization/important-change actor-time auditability and explicit conflict/incomplete handling (p. 3), testable boundaries and reasoned engineering choices (pp. 3–4), REST/API documentation/load evidence (p. 5) and final rationale/at least three ADRs (pp. 5–6). Analysis is preparation for these outcomes, not their implemented verification.
+
+Keep FR-009 Could; FR-011/FR-018 Should; FR-019/FR-020 and authentication/authorization/audit FR-021–FR-023 Must. D08/D14/D15/D16 are adopted team policies, not newly discovered instructor mandates. No national village-count requirement, mandatory verification queue, source-catalog API, public account lifecycle or administrative/publication approval endpoint is added.
+
+## Verified baseline and evidence register
+
+Entry inspection found a clean local Step 2.3 branch at `708f4edd2661f17a36f13233f82b85ddae79c660`; its tree equals merged main `cfb6e303126775e05d963f32ae5091be0c228ed2`. Authenticated GitHub inspection verified this remains latest approved main. The follow-up branch `docs/phase2-policy-closure` starts from that fetched baseline. Original branches and commits remain preserved; no direct main mutation or agent merge is performed.
+
+| Evidence | Verified source / meaning | Limit |
+|---|---|---|
+| E01 | [PR #1](https://github.com/Qaryati-Team/Qaryati/pull/1), human-merged by `alaa452` at `2026-10-26T11:38:15Z`; merge `cc5ac6e9a5d4587378bae99d95ef93f6854bb972`. | Requirements documentation baseline, not implementation or all later gate acceptance. |
+| E02 | [PR #2](https://github.com/Qaryati-Team/Qaryati/pull/2), human-merged by `alaa452` at `2026-10-26T13:12:18Z`; merge `b30f7200264b763e9cb043dbc880bed69a0a4b59`. | Step 2.1 documentation merge; no automatic grant appointment. |
+| E03 | [PR #3](https://github.com/Qaryati-Team/Qaryati/pull/3), human-merged by `alaa452` at `2026-10-26T16:38:20Z`; merge `3760d1962eb3979f7338ccb9dfb9e7ab366f9f0a`. | Step 2.2 documentation merge; proposed structural cardinalities are not blanket-approved. |
+| E04 | [PR #4](https://github.com/Qaryati-Team/Qaryati/pull/4), human-merged by `alaa452` at `2026-10-27T08:19:35Z`; merge `cfb6e303126775e05d963f32ae5091be0c228ed2`, source `708f4edd2661f17a36f13233f82b85ddae79c660`. | Merged Step 2.3 documentation; PR metadata reports no submitted reviews/check runs. Human merger is not automatically accountable reviewer of each policy. |
+| E05 | Owner request **“Qaryati — Phase 2 Final Policy Closure & Exit Readiness,”** §§3–5 explicitly approve D14–D16; §§9–10 continue S23-F06/F07 processes. [Canonical record](domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md) records authority, rationale and traceability. | Explicit policy/process authority, not named operational appointments, rights review, accepted deferral or Exit approval. Original approval timestamp not separately supplied. |
+| E06 | Current artifacts, local diff and documentation validation recorded below; prior [Step 2.1](STEP_2_1_REVIEW.md), [Step 2.2](domain/STEP_2_2_REVIEW.md) and [Step 2.3](domain/STEP_2_3_POLICY_REVIEW.md) reviews supply historical reasoning/check evidence. | Agent checks and historical scores are not independent team acceptance or executed behavioral tests. Current push/PR evidence belongs to the delivery report/PR metadata. |
+
+Reviewed materials include every source linked above; [actors](ACTORS_AND_ROLES.md), [15 use cases](USE_CASES.md), [analysis traceability](ANALYSIS_TRACEABILITY.md); [14 domain concepts](domain/DOMAIN_MODEL.md), [16 relationships/13 obligations](domain/DOMAIN_RELATIONSHIPS.md), [glossary](domain/DOMAIN_GLOSSARY.md), [historical alternatives](domain/DOMAIN_POLICY_PROPOSALS.md), [domain traceability](domain/DOMAIN_TRACEABILITY.md), [policies](domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [acceptance specifications](domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md), [question log](../requirements/OPEN_QUESTIONS.md), [agent policy](../../AGENTS.md) and [contribution rules](../../CONTRIBUTING.md). The supplied PDF fingerprint is checked against the registered edition; no new full visual PDF audit is claimed.
+
+## Step 2.1 findings — actors, permissions and use cases
+
+Five external actor responsibilities remain distinct from three authorization responsibilities and the Consumer profile. No database/logger/internal component is modeled as an external actor. Grant approval and classification governance are human responsibilities under D14/D15, not new product actors or roles. Maintainer assignment power never implies content, verification, retirement or audit authority. Multiple explicit responsibilities cannot bypass self-verification denial.
+
+All 15 UCs retain their business goals and requirement/rule coverage. Public reads are guarded by D15 eligibility; protected writes need scoped W, independent assessment V, retirement T_C, evidence reading G and bounded assignment execution S. UC-012 handles conflict/incompleteness inside authorized hosts; FR-020 still requires useful external integration even though no standalone enrichment operation is granted. No new mandatory endpoint is inferred from a UC.
+
+Historical Step 2.1 findings F-01–F-03 were corrected (discovery mappings, list/search scope and precondition/guard/rejection distinctions); F-04 retained valid diagrams with disclosed crossing-line limitations. Current sources retain that outcome plus the merged Step 2.3 semantic corrections. No new diagram change is needed for D14–D16: existing associations are conditional participation, actual U01 recipients/scopes remain pending and no classification/grant-approval endpoint or actor is added. Remaining condition: a named human reviews the current semantic guards, matrix and acceptance cases, recording actual scope/authority evidence or an explicitly bounded deferral.
+
+## Step 2.2 findings — conceptual model
+
+The 14 DCs, 16 DRs, 13 DIs and three supporting descriptions/reference roles remain intact. Village continuity is independent of names; population is historical observation with independent provenance, not one permanent total. Affiliation differs from proximity. Overview differs from selected events; economy/facilities remain supporting knowledge. InformationTarget is a reference role, not a universal stored superclass. Verification meaning is adopted without choosing an independent stored verification record.
+
+S22-A01–S22-A03 remain corrected: target granularity uses DR-011/DR-012/DR-013/DR-016 while actor evidence uses DR-014/DR-015; DI-011/BR-010 only govern optional elevation/area; the permanent-total prohibition is a note/invariant, not a population attribute. Proposed cardinalities/decomposition still need human structural review. A documentation merge does not decide sharing, aggregates, physical ownership or cascades.
+
+### Outstanding structural review
+
+Each row is **review pending**, with no accepted deferral recorded. A reviewer must accept/revise the conceptual rationale or explicitly bound a safe deferral before dependent design; this task selects no replacement cardinality or schema.
+
+| Item | Relationships / assumptions | Evidence and decision needed | Dependent work blocked pending review/disposition |
+|---|---|---|---|
+| SR01 | DR-001/DR-002: village-scoped name uses/observations, proposed one-village subject and optional history; no exact-one-current-name or village/year uniqueness. | Reviewed changed-name/same-village, same-name/distinct-village, incomplete/competing/correction examples; confirm continuity/completeness interpretation without changing D01–D03/D08. | Locking identity/name/observation decomposition and cardinalities. |
+| SR02 | DR-003–DR-005: affiliation versus nearby-place target; target can be an external place, not necessarily managed Village. | Reviewed administrative/proximity and unknown geography examples; distinguish conceptual relationship meaning from later CRS/units/provider conventions. | Fixing place ownership/hierarchy/relationship units or unsupported numeric geographic rules. |
+| SR03 | DR-006–DR-010: multiple village contexts and thematic sharing; landmark/facility and heritage/economy overlap. | Representative regional-event/shared-facility examples and rationale for shared versus village-specific descriptions; retain selected/conditional content and no quotas. | Treating displayed bounds as approved sharing/storage or exclusive lifecycle ownership. |
+| SR04 | DR-011/DR-016: claim/citation target granularity, multiple sources and village context. | Reviewed multi-source and oral/archival-origin examples, D08 incomplete population versus D16 important-history admission, D15 source-field disclosure and source disappearance effects. | Fixing citation/target identity, unconditional citation minima or a universal content object. |
+| SR05 | DR-012–DR-015: assessment/audit target and trusted actor context; structural multiplicities intentionally undecided. | Review materiality/current-meaning assessment, trusted delegation, selective change evidence and D14/D15 restricted disclosure; retain DI-005/DI-009/DI-012/DI-013. | Fixing verification/audit storage units, attribution cardinalities or automatic archive/deletion powers. |
+
+## Step 2.3 findings — policy and acceptance coverage
+
+D01–D13 remain authoritative. D09/D11/D10 refine D05/D06/D04; D08 refines D03 and complements D07; D13 supplies trusted attribution. D14 refines independent grant approval versus delegated execution; D15 refines public/protected classification independently of retirement lifecycle; D16 adopts former P01 for important non-population historical admission. No previously approved choice is reopened. QP-01–QP-08 remain intact; S23-F01–F05 are approved refinements and F06/F07 approved follow-up processes with incomplete evidence.
+
+| Policy group | Recorded result | Acceptance evidence specification |
+|---|---|---|
+| D01/D02 | Contextual stable identity and typed/evidence-based naming. | PA-01–PA-03/PA-25/PA-30. |
+| D03/D08 | Historical independent counts, explicit bounded incompleteness and semantic duplicate/correction distinction. | PA-04–PA-13; D08 exceptions unchanged by D16. |
+| D04/D10/D16 | Claim-level multi-source attribution; adequate traceable origin for new/materially revised important history, without automatic truth/publication or legacy cleanup. | PA-19/PA-36/PA-37; PA-07–PA-09 population non-regression. |
+| D05/D09/D13 | Scoped/default-deny responsibilities, independent version/meaning-bound assessment and trusted principal attribution. | PA-14–PA-20/PA-27/PA-28/PA-31; existing W/V/S PM guards. |
+| D06/D11/D14 | Selective audit, independently approved bounded grants, delegated execution and controlled retirement; no permanent deletion/whole-archive privilege. | PA-16/PA-21–PA-23/PA-28/PA-33/PA-34; existing T_C/G/S PM guards. |
+| D07/D15 | Evidence-based geography/absence and human-authorized public/protected treatment; retired visibility separate. | PA-15/PA-22/PA-23/PA-24–PA-26/PA-30/PA-35; existing R/G guards. |
+| D12 | Feasible representative source-attributed sample with reviewed rights, no count quota. | PA-32; S23-F06 actual evidence pending. |
+
+The canonical matrix remains exactly **14 operations × 4 profiles = 56 cells** (12 R, 5 W, 1 V, 1 S, 1 T_C, 3 G, 25 D, 8 N). D14–D16 refine guards, not cell grants or dimensions. There are **37 unique PA scenarios**, preserving PA-01–PA-33 and adding only PA-34–PA-37 for uncovered behaviors; all 56 existing PM IDs/codes remain. Every behavioral case is **NOT EXECUTED — SPECIFICATION ONLY**. Application tests are later-phase evidence, not a prerequisite to claim this conceptual documentation exists.
+
+U03 is **Core Domain Policy Resolved — Implementation and Formal Review Pending**. Do not request another option selection for former P01. D16 accepts suitable identifiable/traceable origin types, including appropriate lawful oral evidence; it does not require a book/academic citation for every description, override D08 population exceptions or authorize automatic purge/retirement of existing content.
+
+Traceability preserves original source catalogs/priorities and all 76 extraction rows. [Domain policy mappings](domain/DOMAIN_TRACEABILITY.md#step-23-policy-and-acceptance-traceability) connect adopted semantics and cases without inventing direct domain entities for search/errors/providers. Mapping coverage is not proof that proposed cardinalities, real data, implementation or gates are accepted.
+
+## Gate criteria assessment
+
+Completed means documented artifact or explicit owner policy is evidenced. Conditionally Ready means a defined artifact awaits particular review. Blocked / Unresolved means the gate lacks required evidence/disposition. No missing application implementation is incorrectly treated as a Phase 2 deliverable.
+
+| Criterion | Evidence | Category / current result | Remaining condition |
+|---|---|---|---|
+| Source requirements and priorities preserved | Original FR26/NFR17/BR14/CON19 catalogs and 76-row matrix; source register. | Completed — documentation preservation. | Later implementation/verification remains required in its scheduled phase. |
+| Step 2.1 actors/goals and permission definition | E02, current actors/UCs and 56-cell matrix. | Conditionally Ready — analysis exists. | Named review of current responsibility/scope/guard examples; actual appointments are separate U01. |
+| Step 2.2 domain meanings/invariants | E03, DC14/DR16/DI13, retained S22 corrections. | Conditionally Ready — conceptual model exists. | Named human semantic review plus SR01–SR05 disposition. |
+| D01–D16/QP/S23 policy selection | Canonical record, E05 and retained original authority. | Completed — core semantic choices recorded. | Formal review/closure evidence is not inferred from selection. |
+| Policy/acceptance traceability | Domain ledger, PA-01–PA-37 and all 56 PM rows. | Conditionally Ready — specifications present. | Human review of expected cases; runtime execution belongs to later implementation/testing. |
+| Grant authority appointments and actual evidence | D14 policy exists; U01 operational records absent. | Blocked / Unresolved — actual evidence. | Appoint valid human approver/executors and record grant scope/evidence, or explicitly review safe bounded deferral before dependent work. |
+| Concrete classification and publication evidence | D15 policy exists; U02 inventory/authority evidence absent. | Blocked / Unresolved — actual evidence. | Named classification authority and concrete/borderline-field accepted decisions; no dependent disclosure by assumption. |
+| Important historical admission | D16/E05; PA-19/PA-36/PA-37. | Completed — U03 core domain policy resolved. | Implementation and formal case/question review pending; no new option selection. |
+| Representative content/provenance/rights | Approved S23-F06 process, no reviewed real inventory. | Blocked / Unresolved — U04 evidence or accepted deferral absent. | Complete source/rights review or obtain explicit bounded Exit deferral; real import remains blocked. |
+| Structural/cardinality review | SR01–SR05; proposed bounds and reference dependencies. | Blocked / Unresolved — human review/disposition absent. | Accept/revise conceptual rationale or explicitly bound safe deferral; no silent physical commitment. |
+| Owners/reviewers and closure evidence | S23-F07 process and ledger below; actual appointments absent. | Blocked / Unresolved — U05. | Record named accountable owners/reviewers, retrievable evidence and actual acceptance outcomes. |
+| Formal Exit acceptance / later authorization | Original roadmap gate, no explicit recorded Exit approval. | Blocked / Unresolved — NOT READY / FAIL. | Authorized human evaluates above and records Exit decision, conditions and accepted deferrals; Phase 3 needs separate authorization. |
+
+Overall **NOT READY / FAIL** applies to formal gate passage, not rejection of adopted D14–D16 or absence of the documentation. A human can review this package now. An unconditional PASS is unsupported while named review, structural disposition and real-source evidence/accepted deferrals remain unavailable.
+
+## U04 source, provenance and rights action plan
+
+The owner approves continuing S23-F06; actual evidence remains incomplete. Proposed accountable responsibility: **content/provenance steward**, actual person **unassigned**. Proposed source/rights review responsibility: a human reviewer confirmed by the owner, actual person **unassigned**. These are work responsibilities, not new authorization roles.
+
+Candidate source categories: population counts/estimates/projections with reference meaning; village/current/historical names and naming origins; geographic/administrative context; significant historical events/changes; applicable landmarks/culture; supporting facilities/economy. Suitable source types can include official/scholarly publications, identifiable historical/archival material and attributable documented oral accounts where appropriate and lawful. No actual provider/source/dataset or rights permission is selected or approved by this plan.
+
+Use the existing [13-field S23-F06 inventory specification](domain/STEP_2_3_POLICY_REVIEW.md#s23-f06--representative-data-and-rights-follow-up): identity/title; author/publisher/origin; location/URL/locator; village/claim scope; period/precision/population basis; claim citation; license/permission/use basis; actual rights evidence/reference/review date; attribution obligations; uncertainty/conflict/privacy limits; proposed use/import dependency; actual reviewer/disposition; rationale/follow-up owner. Unknown evidence stays unknown. Public accessibility is not a license or proof of suitable use; source traceability is not proof of historical truth.
+
+Closure requires an actual feasible representative inventory (no quota), claim-level traceability, known uncertainty/conflict limitations, reviewed usage/license/permission and attribution basis appropriate to intended use, treatment of private/restricted evidence and named human review with accepted disposition. Evaluate evidence against D08/D16 admission and D15 disclosure independently. Synthetic PA fixtures do not meet this real-data requirement.
+
+**Actual import gate:** No real content import until provenance, applicable usage/permission/attribution evidence, required claim admission and human authorization/review are recorded for that intended use. Process approval, this plan, a documentation merge, synthetic examples or an Exit deferral cannot authorize import.
+
+### Proposed bounded U04 deferral — not accepted
+
+| Required field | Proposed disposition / actual status |
+|---|---|
+| What is missing | Reviewed real sample/source inventory, usage/right evidence, actual accountable person/reviewer and accepted selection disposition. |
+| Why limited unaffected work can continue | Documentation consistency and human conceptual/policy review can use clearly synthetic examples without importing real data or making source-specific technical commitments. This rationale is not blanket Phase 3 authorization. |
+| Prohibited dependent activities | Real import/redistribution, assumed source rights, source-specific design commitments or production/publication based on unreviewed content. |
+| Actual owner assignment | Required from human; currently unassigned. Proposed work responsibility above is not an appointment. |
+| Required evidence | Completed inventory and traceable permission/license/attribution/uncertainty review, actual named reviewer and disposition, or a narrowly scoped missing-evidence list with safe dependencies. |
+| Review checkpoint | At Phase 2 Exit; revisit before any authorized Phase 3 source-specific commitment and before any real import. Original OQ-010 gate remains applicable. |
+| Human approval status | **PROPOSED — NOT ACCEPTED.** Continuing the follow-up process approves no deferral. An authorized human must explicitly accept/reject/refine the exact scope and record owner/checkpoint before it can support gate passage. |
+
+## Review and closure ledger
+
+Authority is policy-selection authority, not an appointment of the merger as every decision owner/reviewer. Evidence references E01–E06 and canonical decisions above are identifiable document/PR/request references; original missing timestamps are not invented. All actual owners/reviewers below remain unassigned unless separately recorded by a human. “No accepted deferral” is an evidence status, not permission to proceed by waiting.
+
+| Item / decision | Decision authority / approval evidence | Actual accountable owner / reviewer | Review status | Remaining dependencies and closure requirement | Accepted deferral | Next review gate |
+|---|---|---|---|---|---|---|
+| D01–D13 / QP-01–QP-08 / S23-F01–F05 | Project owner; explicit earlier requests recorded canonically, E04 documentation merge. | Owner: unassigned; reviewer: unassigned. | Policies approved; merged documentation; formal question/model review pending. | Review representative current cases and structural assumptions, attach actual authority/acceptance references and named records; do not reopen settled options. | None recorded. | Phase 2 Exit; affected technical mechanics later. |
+| D14 / U01 | Project owner; E05 §3. | Accountable owner/approver/executor appointments: unassigned; reviewer: unassigned. | Separation policy approved; operational evidence incomplete. | Appoint actual approver/executors, document valid delegation, intended recipients/operation/type/object or evidence/fields and trustworthy approval/assignment evidence location. Provision/revoke mechanisms later. | None recorded. | Phase 2 Exit disposition; before affected grant/design/use. |
+| D15 / U02 | Project owner; E05 §4. | Accountable owner/classification authority: unassigned; reviewer: unassigned. | Classification/lifecycle policy approved; concrete evidence incomplete. | Record actual authority and field/borderline source/identity/privacy inventory with accepted disclosure rules; retired visibility remains separate. | None recorded. | Phase 2 Exit disposition; before dependent disclosure/design. |
+| D16 / U03 / former P01 | Project owner; E05 §5. | Owner: unassigned; reviewer: unassigned. | **Core Domain Policy Resolved — Implementation and Formal Review Pending.** | Review adequate/inadequate evidence, material-update/legacy cases and source-type suitability; record formal question review. Application behavior is later evidence, not missing Phase 2 code. | No policy-selection deferral needed or recorded; formal review still pending. | Phase 2 Exit for case/policy review; later implementation/testing. |
+| D12 / S23-F06 / U04 | Project owner; original D12 and E05 §9 continuing process. | Proposed content/provenance steward: actual person unassigned; source/rights reviewer unassigned. | Process approved; real inventory/rights evidence incomplete. | Complete the plan above and record source suitability/usage/attribution evidence and actual review, or explicitly decide its bounded deferral. | Proposed U04 deferral above **not accepted**. | Phase 2 Exit; before source-specific commitment/import. |
+| S23-F07 / U05 | Project owner; E05 §10 continuing process. | Proposed requirements/domain steward: actual person unassigned; team reviewers unassigned. | Process approved; appointments/evidence/closure pending. | Confirm named owners/reviewers; attach retrievable approval/rationale/case evidence and actual review/closure outcomes; dates remain truthful. | None recorded. | Phase 2 Exit and each original OQ gate. |
+| SR01–SR05 / DC-001–DC-014 / DR-001–DR-016 / DI-001–DI-013 | Authorized human model review; E03 merge plus current model/relationships are evidence, not blanket cardinality approval. | Model owner: unassigned; reviewer: unassigned. | Structural review/disposition pending. | Record conceptual rationale acceptance/revision or explicitly bounded deferral with affected dependencies; no silent physical design. | None recorded. | Phase 2 Exit; before dependent architecture/schema commitments. |
+| Formal Phase 2 Exit | Authorized human Exit decision under original roadmap gate; current E06 is only agent readiness assessment. | Accountable human: unassigned; actual Exit reviewer(s): unassigned. | **NOT READY / FAIL**; no Exit acceptance recorded. | Review all criteria, close/explicitly disposition remaining conditions and record actual gate decision. Later-phase authorization is separate. | None recorded. | Human Phase 2 Exit Review. |
+
+## Explicit technical deferrals and blocked dependencies
+
+The [19-item technical register](domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md#deferred-decision-register) preserves later engineering obligations, not chosen mechanisms. ERD/schema/keys/indexes, ORM/raw SQL, citation/verification/retirement persistence, retention/security/provisioning mechanics, geographic conventions, provider/resilience/API/DTO/errors, transactions, architecture/ADRs, performance measurement and deployment remain deferred. OQ-016 principal/access semantics are approved; protocol/framework/token/session/provisioning/security configuration is Phase 3. OQ-014/018/019 retain their split planning/pilot/setup/delivery gates; OQ-020 retains early submission clarification. Not every later question must close at Phase 2 Exit.
+
+Unreviewed SR assumptions must not be fixed as final model/schema decisions. Unappointed U01 authority cannot issue/exercise real grants by assumption; absent U02 inventory cannot make unknown fields public; absent U04 rights cannot authorize import. U05 missing human acceptance prevents claiming formal closure. Appropriate mechanical decisions can remain in their original phases after authorized review; this document accepts no foundational deferral on the human's behalf and begins no Phase 3 work.
+
+## Actual validation and limitations
+
+Executed follow-up documentation validation on October 27, 2026:
+
+- Temporary Python 3/Markdown-It checks: **PASS — 2,975 assertions**, covering 26 Markdown files, 50 tables and 248 local links/anchors; D01–D16, QP-01–QP-08 and S23-F01–F07 coverage; all 37 PA IDs/Given/When/Then specifications; all 56 PM cells against the canonical target; source catalog counts/priorities and current closure/deferral status.
+- Preservation checks: **PASS** for 13 protected files (six original scope/FR/NFR/BR/CON/trace catalogs, CONTRIBUTING.md, both historical Step 2.1/2.2 reviews, all three UML sources and .gitignore). All original 76 trace rows, 26 FR mappings in both analysis ledgers, 15 UC business goals/FR/BR references, 14 DCs, 16 DRs/cardinalities, 13 DIs and original OQ context/governance fields remain. Mandatory AGENTS workflow text is verbatim; current phase/policy references alone change. All original D01–D13 sections remain verbatim except D10's obsolete P01 status sentence, now linked to adopted D16; historical DP-001–DP-012 alternatives are preserved.
+- Scope, baseline and history checks: **PASS**. Dedicated branch descends from verified approved main; existing local branch tips/commits are preserved. The complete tree contains documentation/UML and .gitignore only. No UML change is necessary: associations already describe scoped participation and no new actor/operation/cardinality is added. All three source fingerprints are unchanged, so no fresh syntax/render execution or visual QA is claimed for this follow-up; prior merged validation is historical evidence only.
+- Git whitespace and complete local diff review: **PASS** (`git diff --check`; staged/committed checks are included in the publication verification). All local Markdown links/anchors resolve, table rows remain rectangular and no workstation-specific Markdown links or new generated artifacts are published. The assignment fingerprint matches the registered edition.
+
+Temporary validation tooling lives outside the repository; these checks are document parsing/comparison, not a new application test suite. The validator compares the actual Markdown and Git baseline, including exact unchanged matrix/PM rows, preserved D08/PA-07–PA-09 population semantics, unchanged proposed cardinalities and truthful policy/evidence states. The complete staged diff is reviewed before committing/publication; the task's final delivery report provides actual commit/push/PR results.
+
+Behavioral PA/PM cases remain **NOT EXECUTED — SPECIFICATION ONLY**. No application, load, integration, security or real-data import test is claimed; no real dataset, rights evidence, appointment or review approval is manufactured. Historical test counts/scores in prior reviews describe their own baselines.
+
+## Smallest next human actions
+
+1. Confirm accountable decision/model/source owners and actual reviewers, plus authorized grant-approval/execution and classification responsibilities; record trustworthy evidence references rather than inferring appointments from merge authorship.
+2. Review the current actors/15 UCs, all 56 permission guards, D01–D16 and PA/PM expected outcomes. Record actual U01 grant/delegation and U02 field/borderline disclosure decisions needed for affected work; confirm D16 case review rather than re-selecting former P01.
+3. Disposition SR01–SR05 and the real-source/rights inventory: complete required review or explicitly accept/reject a precisely bounded deferral with actual owner, evidence, prohibited dependencies and checkpoint. No real import proceeds on deferral alone.
+4. Record the formal Phase 2 Exit decision and remaining conditions against the original gate. Only after sufficient acceptance evidence should the owner separately authorize Phase 3; no automatic transition or merge is performed here.
+
+Documentation is prepared for human review. Formal Exit remains **NOT READY / FAIL** on the evidence currently recorded.
