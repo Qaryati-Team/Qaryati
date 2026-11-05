@@ -36,7 +36,7 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Approved policy:** D01 stable identity/contextual matching. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
 
-**Remaining evidence / technical design deferred:** Reviewed same-name/distinct-place and changed-name/same-place evidence, named owner/reviewer and formal acceptance; physical matching/key mechanism remains Phase 3.
+**Remaining evidence / technical design deferred:** Reviewed same-name/distinct-place and changed-name/same-place evidence, named owner/reviewer and formal acceptance; physical matching/key mechanism remains Phase 3. SR01 approves the conceptual name and observation subject contexts; independent review and physical choices remain pending.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -148,7 +148,7 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Approved policy:** D04/D10/D15/D16 claim-level multi-source attribution, disclosure treatment and rejection of unsupported new/materially revised important non-population historical admission. Authority: explicit owner Step 2.3 and final policy-closure requests; no instructor mandate or actual appointment is inferred.
 
-**Remaining evidence / technical design deferred:** U03 core policy is resolved through D16 (former P01 adopted), with implementation/formal review pending. U02 actual human classification authority/field inventory/disclosure evidence and U04 real-source/rights evidence remain; source/citation representation stays Phase 3.
+**Remaining evidence / technical design deferred:** U03 core policy is resolved through D16 (former P01 adopted), with implementation/formal review pending. U02 actual human classification authority/field inventory/disclosure evidence and U04 real-source/rights evidence remain; source/citation representation stays Phase 3. SR04 approves claim-level association and Village context; U02 initial baseline exists, with field-level review and rights evidence still pending.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -176,7 +176,7 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Approved policy:** D05/D09/D14/D15/S23-F01/F04 scoped RBAC, independent assessment, separated human grant approval/delegated assignment execution and public/protected treatment. Authority: explicit owner Step 2.3 and final policy-closure requests; no instructor mandate or actual appointment is inferred.
 
-**Remaining evidence / technical design deferred:** U01 actual approver/executor appointments, recipients/scopes and approval/assignment evidence; U02 concrete classification inventory/authority evidence; reviewed assignment/verification/disclosure cases. Enforcement/assessment mechanisms remain Phase 3.
+**Remaining evidence / technical design deferred:** U01 actual approver/executor appointments, recipients/scopes and approval/assignment evidence; U02 concrete classification inventory/authority evidence; reviewed assignment/verification/disclosure cases. Enforcement/assessment mechanisms remain Phase 3. U01 responsibility allocation and U02 initial inventory are owner-approved; this does not appoint personnel, issue grants or sign off fields.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -204,7 +204,7 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Approved policy:** D06/D11/D14/D15 selective change evidence, independently approved bounded audit assignments and protected/public treatment. Authority: explicit owner Step 2.3 and final policy-closure requests; no instructor mandate or actual appointment is inferred.
 
-**Remaining evidence / technical design deferred:** U01 actual authority/recipient/scope/evidence records; U02 concrete field inventory; reviewed evidence/retention/privacy rationale. Storage/retention mechanisms remain Phase 3.
+**Remaining evidence / technical design deferred:** U01 actual authority/recipient/scope/evidence records; U02 concrete field inventory; reviewed evidence/retention/privacy rationale. Storage/retention mechanisms remain Phase 3. SR05 approves important-change/actor context and separate disclosure scope; U01 and U02 operational evidence remains pending.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -260,7 +260,7 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Approved policy:** D07 evidence-based geographic meaning, affiliation distinct from proximity and optional reliable elevation/area. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
 
-**Remaining evidence / technical design deferred:** Reviewed real relation/reliability examples; coordinate system, units, precision, provider conventions and unselected relationship rules remain Phase 3.
+**Remaining evidence / technical design deferred:** Reviewed real relation/reliability examples; coordinate system, units, precision, provider conventions and unselected relationship rules remain Phase 3. SR02 approves distinct geographic meanings; CRS, hierarchy implementation, precision, distance and matching remain deferred.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -288,7 +288,7 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Approved policy:** D12 representative feasible source-attributed sample without quota. See the canonical Step 2.3 record; approval authority is the explicit owner request, not an inferred instructor decision.
 
-**Remaining evidence / technical design deferred:** S23-F06 actual real inventory/provenance/usage-rights review and selection evidence; sharing/cardinality alternatives not blanket-approved. No real import authorized by the plan.
+**Remaining evidence / technical design deferred:** S23-F06 actual real inventory/provenance/usage-rights review and selection evidence; sharing/cardinality alternatives not blanket-approved. No real import authorized by the plan. SR03 approves thematic relevance without quotas or storage ownership. The U04 bounded deferral is not accepted.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -316,7 +316,7 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Approved policy:** D06/D11/D14/D15/S23-F05 independently approved scoped controlled retirement, separate classification/visibility, evidence preservation and exceptional deletion boundary. Authority: explicit owner Step 2.3 and final policy-closure requests; no instructor mandate or actual appointment is inferred.
 
-**Remaining evidence / technical design deferred:** U01 actual grant approvers/executors/recipients/scopes and trustworthy approval/assignment evidence; reviewed preservation/privacy/lifecycle cases. Retirement/deletion/retention mechanisms remain Phase 3; D14 approval does not supply permanent deletion authority.
+**Remaining evidence / technical design deferred:** U01 actual grant approvers/executors/recipients/scopes and trustworthy approval/assignment evidence; reviewed preservation/privacy/lifecycle cases. Retirement/deletion/retention mechanisms remain Phase 3; D14 approval does not supply permanent deletion authority. SR05 preserves the boundary between retirement and deletion. U01 allocation is approved; no grant is issued.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -432,7 +432,7 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Approved policy:** D09/D13/D14/D15 managed principals, trusted attribution, scoped access, separated grant approval/execution and human-authorized disclosure classification. Authority: explicit owner Step 2.3 and final policy-closure requests; no instructor mandate or actual appointment is inferred.
 
-**Remaining evidence / technical design deferred:** Actual approver/executor/recipient appointments and evidence (U01), classification authority/inventory (U02) and named review/closure (U05) remain pending. Authentication protocol/framework, token/session strategy, provisioning/revocation mechanisms and security configuration remain Phase 3.
+**Remaining evidence / technical design deferred:** Actual approver/executor/recipient appointments and evidence (U01), classification authority/inventory (U02) and named review/closure (U05) remain pending. Authentication protocol/framework, token/session strategy, provisioning/revocation mechanisms and security configuration remain Phase 3. U01 and U02 baseline approvals do not establish actual personnel, field sign-off or Phase 3 mechanisms.
 
 **Formal closure:** Original required evidence/gate remains applicable. Actual named owner/reviewer and review/acceptance evidence are pending (S23-F07); no original approval timestamp is invented.
 
@@ -546,6 +546,6 @@ Closure requires an assigned owner, a dated decision with rationale, reviewed ev
 
 **Decision status:** Publication/access and human-merge prerequisites evidenced; formal named closure record pending.
 
-**Current evidence:** PR #1 and PR #2 established earlier approved baselines; [PR #3](https://github.com/Qaryati-Team/Qaryati/pull/3) was human-merged at `2026-10-26T16:38:20Z`, producing main `3760d1962eb3979f7338ccb9dfb9e7ab366f9f0a`. [PR #4](https://github.com/Qaryati-Team/Qaryati/pull/4) was human-merged at `2026-10-27T08:19:35Z`, producing verified main `cfb6e303126775e05d963f32ae5091be0c228ed2`. Authenticated ref inspection confirms access and approved ancestry. Original context/next-step wording above records the Phase 1 publication history, not a current access blocker. These merges do not certify all domain choices or formal Phase 2 Exit.
+**Current evidence:** PR #1 and PR #2 established earlier approved baselines; [PR #3](https://github.com/Qaryati-Team/Qaryati/pull/3) was human-merged at `2026-10-26T16:38:20Z`, producing main `3760d1962eb3979f7338ccb9dfb9e7ab366f9f0a`. [PR #4](https://github.com/Qaryati-Team/Qaryati/pull/4) was human-merged at `2026-10-27T08:19:35Z`, producing verified main `cfb6e303126775e05d963f32ae5091be0c228ed2`. [PR #5](https://github.com/Qaryati-Team/Qaryati/pull/5) was human-merged at `2026-10-27T09:42:46Z`, producing verified main `153caee8f3b6fdc24f9e4f1b050995c8f6ac5e1a`. Authenticated ref inspection confirms access and approved ancestry. Original context/next-step wording above records the Phase 1 publication history, not a current access blocker. These merges do not certify all domain choices or formal Phase 2 Exit.
 
 **Remaining evidence:** Named responsible person and recorded closure/review reference under S23-F07; future publication still follows AGENTS/CONTRIBUTING. No reviewer, closure date or gate approval is fabricated.

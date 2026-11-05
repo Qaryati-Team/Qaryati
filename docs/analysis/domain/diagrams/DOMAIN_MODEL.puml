@@ -40,7 +40,8 @@ Village "1" -- "0..*" GeographicRelationship : DR-004 origin
 GeographicRelationship "0..*" -- "1" PlaceReference : DR-005 target
 
 legend bottom
-  PROPOSED — PENDING HUMAN APPROVAL: decomposition and all displayed cardinalities.
+  SR01/SR02: owner-approved conceptual meanings; remaining geography bounds are proposals.
+  DR-001/DR-002: approved subject contexts; admission requires a current/common name use.
   0..* permits absent content; it does not waive required representation capabilities.
   1..* village contexts permit regional relevance without requiring shared storage.
   Attributes denote meaning, not required fields or implementation types.
@@ -85,7 +86,7 @@ Village "1..*" -- "0..*" PublicFacility : DR-010 supporting context
 
 
 legend bottom
-  PROPOSED — PENDING HUMAN APPROVAL: decomposition and all displayed cardinalities.
+  SR03: owner-approved thematic relevance; displayed bounds do not select persistence.
   0..* permits absent content; required capabilities retain their source qualifiers.
   1..* village contexts permit regional relevance without requiring shared storage.
   Overview remains a Village description, distinct from selected historical events.
@@ -132,7 +133,7 @@ ChangeAuditEvidence ..> ActorIdentity : DR-014 trusted actor context
 InformationVerification ..> ActorIdentity : DR-015 independent authority
 
 legend bottom
-  PROPOSED — PENDING HUMAN APPROVAL: decomposition and displayed bounds.
+  SR04/SR05: owner-approved conceptual meanings; no blanket approval of displayed bounds.
   InformationTarget addresses information from views 1 and 2, including overview fragments.
   It is a reference role, not a universal base class or required independent record.
   DR-011 permits multiple sources; a citation does not establish truth.

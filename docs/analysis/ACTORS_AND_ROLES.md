@@ -14,7 +14,7 @@ Step 2.1 identifies external participants and their goals. Step 2.3 adopts scope
 
 **Kind:** External software/API consumer, or human using an API client. Not an authorization role.
 
-**Description:** A participant seeking village knowledge. D15 public/protected treatment and the separate retirement visibility condition are adopted; actual human classification authority, field inventory and accepted disclosure evidence remain U02.
+**Description:** A participant seeking village knowledge. D15 public/protected treatment and the separate retirement visibility condition are adopted; the [U02 inventory baseline](domain/FIELD_CLASSIFICATION_INVENTORY.md) is approved for review; actual classification authority and field sign-off remain pending.
 
 **Responsibilities:** Supply supported query inputs; use the returned village context, source associations and historical observations without treating incomplete data as fabricated certainty.
 
@@ -70,7 +70,7 @@ Step 2.1 identifies external participants and their goals. Step 2.3 adopts scope
 
 **Description:** A responsible operator maintaining permitted access assignments under the adopted bounded operational responsibility. Managed configuration or another reviewed provisioning process are alternatives.
 
-**Responsibilities:** Under D14 execute only independently human-approved grants within separate delegation. Grant Approval Authority and assignment execution are distinct responsibilities; assignment responsibility alone cannot approve arbitrary/self-privileged grants or widen approved scope. Actual approver/executor appointments/evidence remain U01; provisioning/revocation mechanisms remain Phase 3. No new product role, queue or endpoint is introduced.
+**Responsibilities:** Under D14 execute only independently human-approved grants within separate delegation. Grant Approval Authority and assignment execution are distinct responsibilities; assignment responsibility alone cannot approve arbitrary/self-privileged grants or widen approved scope. The [approved U01 allocation](PHASE_2_EXIT_REVIEW.md#u01-responsibility-allocation) assigns approval responsibility to the Project Owner or explicit owner delegate, execution to a delegated Maintainer and escalation review to a designated security reviewer. Actual appointments/evidence remain pending; provisioning/revocation mechanisms remain Phase 3. No new product role, queue or endpoint is introduced.
 
 **Goals:** Keep protected access consistent with accepted policy.
 

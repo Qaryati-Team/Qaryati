@@ -2,7 +2,7 @@
 
 This Step 2.2 model describes village knowledge, its context and its evidence. It is a conceptual analysis, not a persistence design. The approved [FR catalog](../../requirements/FUNCTIONAL_REQUIREMENTS.md) and [business rules](../../requirements/BUSINESS_RULES.md) retain their source classifications; [use cases](../USE_CASES.md) now reflect adopted Step 2.3 policy.
 
-**Current status:** [D01–D16 and S23-F01–F05](STEP_2_3_DOMAIN_POLICY_DECISIONS.md) are owner-approved domain policy. Concept decomposition, entity/value classification and proposed cardinalities are not blanket-approved and remain subject to structural review. “Confirmed” means a source obligation, not implemented behavior. [Historical alternatives](DOMAIN_POLICY_PROPOSALS.md) are retained; [the current review](STEP_2_3_POLICY_REVIEW.md) records remaining evidence/governance.
+**Current status:** [D01–D16 and S23-F01–F05](STEP_2_3_DOMAIN_POLICY_DECISIONS.md) are owner-approved domain policy. The owner approved [SR01–SR05 conceptually](../PHASE_2_EXIT_REVIEW.md#structural-review-dispositions). Independent review remains unevidenced; unlisted bounds, entity/value decomposition, physical ownership and persistence remain undecided. “Confirmed” means a source obligation, not implemented behavior. [Historical alternatives](DOMAIN_POLICY_PROPOSALS.md) are retained; [the current review](STEP_2_3_POLICY_REVIEW.md) records remaining evidence/governance.
 
 ## Interpretation and boundaries
 
@@ -294,7 +294,7 @@ The original candidate Governorate is represented as a role of PlaceReference, w
 
 ## Supporting value descriptions and reference roles
 
-**VR-001 — InformationTarget:** A conceptual reference role identifying the particular information or assertion being cited, verified or changed, plus its village context. It can address a population observation, selected event, historical-overview passage or other relevant information. It is not a universal superclass, master content record, mandatory independent entity or implementation mechanism. Exact target granularity is pending OQ-005/OQ-007. DR-016 relates its context to Village. This explicit role avoids incorrectly attaching every source to a whole village or assuming audit and verification share one storage unit.
+**VR-001 — InformationTarget:** A conceptual reference role identifying the particular information or assertion being cited, verified or changed, plus its village context. It can address a population observation, selected event, historical-overview passage or other relevant information. It is not a universal superclass, master content record, mandatory independent entity or implementation mechanism. SR04 requires identifiable Village context for village-related claims; target identifiers and storage remain deferred under OQ-005/OQ-007. DR-016 relates its context to Village. This explicit role avoids incorrectly attaching every source to a whole village or assuming audit and verification share one storage unit.
 
 **VR-002 — StructuredLocation:** Coordinates and a structured location description within village knowledge. Units, precision, coordinate conventions and validation are pending OQ-009; the model does not prescribe them.
 

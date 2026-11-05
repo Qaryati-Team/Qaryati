@@ -2,7 +2,7 @@
 
 The [concept catalog](DOMAIN_MODEL.md), [relationship/invariant catalog](DOMAIN_RELATIONSHIPS.md), [glossary](DOMAIN_GLOSSARY.md) and [policy proposals](DOMAIN_POLICY_PROPOSALS.md) supplement the approved Phase 1 and Step 2.1 baseline. Their stable IDs remain unchanged. Mapping is analysis evidence, not implementation or a new assignment mandate. Adopted owner policy and acceptance specifications are linked below.
 
-**Current status:** D01–D16/S23 refinements are owner-approved semantics. Decomposition/cardinalities remain subject to review; mechanisms and actual grants remain open. “Direct” means domain information/outcome; “supporting” means a constraint or mechanism operating on that information. A subject used by discovery does not make discovery a Village attribute or a creation invariant. All 26 FRs are accounted for; their original 23 Must, 2 Should and 1 Could priorities are retained.
+**Current status:** D01–D16/S23 refinements are owner-approved semantics. [SR01–SR05](../PHASE_2_EXIT_REVIEW.md#structural-review-dispositions) are owner-approved conceptually; independent review, unlisted bounds and physical choices remain open. The U01 allocation and [U02 inventory baseline](FIELD_CLASSIFICATION_INVENTORY.md) are approved for review; actual grants and field sign-off remain pending. “Direct” means domain information/outcome; “supporting” means a constraint or mechanism operating on that information. A subject used by discovery does not make discovery a Village attribute or a creation invariant. All 26 FRs are accounted for; their original 23 Must, 2 Should and 1 Could priorities are retained.
 
 ## Functional requirements
 
