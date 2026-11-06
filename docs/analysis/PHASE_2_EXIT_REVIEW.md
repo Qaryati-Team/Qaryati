@@ -1,8 +1,8 @@
 # Phase 2 — Exit readiness review
 
-**Result: NOT READY / FAIL for formal Phase 2 Exit.** The analysis and approved D01–D16 documentation are ready for a defensible human Exit Review. The owner approved SR01–SR05 conceptually, the U01 responsibility allocation and the initial U02 inventory. Actual appointments, field-level sign-off, real source/rights evidence or an accepted U04 deferral, named independent review and formal Exit acceptance are still missing. This assessment does not reopen approved policies or authorize Phase 3.
+**Owner approval to advance closure is recorded (E10). Formal Phase 2 Exit remains NOT READY / FAIL.** The owner has approved moving toward the next stage. Formal passage still requires named independent review, U01 appointments and evidence, U02 field-level sign-off, U04 source and rights evidence or an explicitly accepted bounded deferral, U05 closure evidence and an explicit gate disposition against that evidence. Separate Phase 3 authorization and team stack approval remain pending.
 
-Current reassessment recorded November 5, 2026 (Asia/Gaza). This is a local engineering readiness assessment by the implementing agent, not an independent team review or human approval. Approval timestamps/appointments not supplied by the owner remain unknown. Documentation merge, policy selection, team review, formal Exit acceptance and application implementation are separate facts.
+The November 5, 2026 readiness assessment remains the engineering baseline. The November 6, 2026 (Asia/Gaza) follow-up records the owner's direction and verifies the published evidence. The engineering assessment and the owner's statement are separately attributed below.
 
 ## Objectives and official obligations
 
@@ -14,7 +14,7 @@ Keep FR-009 Could; FR-011/FR-018 Should; FR-019/FR-020 and authentication/author
 
 ## Verified baseline and evidence register
 
-The current task started with a clean local tree at PR #5 head `8a5f097adfb8351cd2876e9ccc51bb515ab73bb8`, tree-identical to verified remote main `153caee8f3b6fdc24f9e4f1b050995c8f6ac5e1a` (E07). The dedicated `docs/phase2-human-review` branch starts from that fetched merge. Existing branches and commits are preserved. E08 records the new owner dispositions separately from the merge.
+The earlier human-review follow-up started from the PR #5 merge (E07) and recorded the E08 dispositions. The current approval record branches from verified remote main `febf471a5fded96431cd80c1595d90999d37074e` (E09). E10 records the owner's subsequent direction.
 
 | Evidence | Verified source / meaning | Limit |
 |---|---|---|
@@ -26,6 +26,8 @@ The current task started with a clean local tree at PR #5 head `8a5f097adfb8351c
 | E06 | Prior local documentation validation retained below; prior [Step 2.1](STEP_2_1_REVIEW.md), [Step 2.2](domain/STEP_2_2_REVIEW.md) and [Step 2.3](domain/STEP_2_3_POLICY_REVIEW.md) reviews supply historical reasoning/check evidence. | Agent checks and historical scores are not independent team acceptance or executed behavioral tests. Current push/PR evidence belongs to the delivery report/PR metadata. |
 | E07 | [PR #5](https://github.com/Qaryati-Team/Qaryati/pull/5), human-merged by `alaa452` at `2026-10-27T09:42:46Z`; merge `153caee8f3b6fdc24f9e4f1b050995c8f6ac5e1a`. | Merged documentation. GitHub reported no submitted reviews or checks; no independent review, operational appointment or Exit sign-off is inferred. |
 | E08 | Owner request **“Qaryati — Phase 2 Human Review Decisions, Classification & Governance Closure,”** §§3–8 (SR01–SR05), §9 (U01) and §10 (U02); §§11–13 distinguish outstanding evidence and formal Exit. | Explicit owner direction only. No independent reviewer, final field sign-off, actual appointment, rights clearance, accepted U04 deferral or formal Exit acceptance was supplied. |
+| E09 | [PR #6](https://github.com/Qaryati-Team/Qaryati/pull/6), human-merged by `alaa452` at `2026-11-05T13:16:59Z`; merge `febf471a5fded96431cd80c1595d90999d37074e`. GitHub returned no submitted reviews or status checks for this PR. | Published conceptual and governance documentation. Independent review, operational evidence and formal gate passage remain unevidenced. |
+| E10 | Project Owner direction quoted in **“Qaryati — Record Project Owner Approval and Close Phase 2,”** under **Project Owner Direction**, recorded November 6, 2026 (Asia/Gaza). The owner stated, “This stage should be approved by me, and I approve it. Give the next step.” The request specifies approval to move toward the next stage. | Approval to advance closure. Formal Exit PASS remains evidence-gated. Separate Phase 3 authorization, team stack approval, accepted deferrals and operational decisions remain pending. |
 
 Reviewed materials include every source linked above; [actors](ACTORS_AND_ROLES.md), [15 use cases](USE_CASES.md), [analysis traceability](ANALYSIS_TRACEABILITY.md); [14 domain concepts](domain/DOMAIN_MODEL.md), [16 relationships/13 obligations](domain/DOMAIN_RELATIONSHIPS.md), [glossary](domain/DOMAIN_GLOSSARY.md), [historical alternatives](domain/DOMAIN_POLICY_PROPOSALS.md), [domain traceability](domain/DOMAIN_TRACEABILITY.md), [policies](domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [acceptance specifications](domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md), [question log](../requirements/OPEN_QUESTIONS.md), [agent policy](../../AGENTS.md) and [contribution rules](../../CONTRIBUTING.md). The supplied PDF fingerprint is checked against the registered edition; no new full visual PDF audit is claimed.
 
@@ -92,7 +94,7 @@ Completed means documented artifact or explicit owner policy is evidenced. Condi
 | Representative content/provenance/rights | Approved S23-F06 process, no reviewed real inventory. | Blocked / Unresolved — U04 evidence or accepted deferral absent. | Complete source/rights review or obtain explicit bounded Exit deferral; real import remains blocked. |
 | Structural/cardinality review | E08 and SR01–SR05 record approved conceptual meanings. | Conditionally Ready — no independent review evidenced. | Record named independent findings; unapproved bounds and physical design remain deferred. |
 | Owners/reviewers and closure evidence | S23-F07 process and ledger below; actual appointments absent. | Blocked / Unresolved — U05. | Record named accountable owners/reviewers, retrievable evidence and actual acceptance outcomes. |
-| Formal Exit acceptance / later authorization | Original roadmap gate, no explicit recorded Exit approval. | Blocked / Unresolved — NOT READY / FAIL. | Authorized human evaluates above and records Exit decision, conditions and accepted deferrals; Phase 3 needs separate authorization. |
+| Formal Exit acceptance / later authorization | Original roadmap gate and E10 owner approval to advance closure. | Blocked / Unresolved — NOT READY / FAIL for formal Exit. | Authorized human evaluates the remaining evidence and records the formal decision, conditions and any accepted deferrals. Phase 3 needs separate authorization. |
 
 Overall **NOT READY / FAIL** applies to formal gate passage, not rejection of adopted D14–D16 or absence of the documentation. A human can review this package now. An unconditional PASS is unsupported while named review, appointments, field-level sign-off and real-source evidence or an accepted deferral remain unavailable.
 
@@ -141,13 +143,13 @@ D14 separates approval from execution. A Maintainer cannot approve arbitrary pri
 | Requirements Reviewer | Requirement and case coverage, preservation and open-question dispositions. | Unassigned |
 | Security Reviewer | Grant boundaries, unauthorized escalation and restricted disclosure review. | Unassigned |
 | Content / Provenance Reviewer | Representative source, rights, citation and applicable field restrictions. | Unassigned |
-| Project Owner or authorized Exit approver | Explicit decision under the roadmap gate, with evidence and any accepted bounded deferral. | No operational appointment or acceptance evidenced. |
+| Project Owner or authorized Exit approver | Formal decision under the roadmap gate, with evidence and any accepted bounded deferral. | Project Owner supplied E10 direction. Formal gate disposition against the evidence is pending. |
 
 These are responsibilities, not necessarily five different people or new application roles. Record named assignments and retrievable review outcomes; the owner confirmation and GitHub merge do not supply those records.
 
 ## Review and closure ledger
 
-Authority is policy-selection authority, not an appointment of the merger as every decision owner/reviewer. Evidence references E01–E08 and canonical decisions above are identifiable document/PR/request references; original missing timestamps are not invented. All actual owners/reviewers below remain unassigned unless separately recorded by a human. “No accepted deferral” is an evidence status, not permission to proceed by waiting.
+Authority is policy-selection authority, not an appointment of the merger as every decision owner/reviewer. Evidence references E01–E10 and the canonical decisions above identify the applicable documents, PRs and owner requests. Actual operational appointments and named independent reviewers remain unrecorded. “No accepted deferral” is an evidence status, not permission to proceed by waiting.
 
 | Item / decision | Decision authority / approval evidence | Actual accountable owner / reviewer | Review status | Remaining dependencies and closure requirement | Accepted deferral | Next review gate |
 |---|---|---|---|---|---|---|
@@ -158,7 +160,7 @@ Authority is policy-selection authority, not an appointment of the merger as eve
 | D12 / S23-F06 / U04 | Project owner; original D12 and E05 §9 continuing process. | Proposed content/provenance steward: actual person unassigned; source/rights reviewer unassigned. | Process approved; real inventory/rights evidence incomplete. | Complete the plan above and record source suitability/usage/attribution evidence and actual review, or explicitly decide its bounded deferral. | Proposed U04 deferral above **not accepted**. | Phase 2 Exit; before source-specific commitment/import. |
 | S23-F07 / U05 | Project owner; E05 §10 continuing process. | Proposed requirements/domain steward: actual person unassigned; team reviewers unassigned. | Process approved; appointments/evidence/closure pending. | Confirm named owners/reviewers; attach retrievable approval/rationale/case evidence and actual review/closure outcomes; dates remain truthful. | None recorded. | Phase 2 Exit and each original OQ gate. |
 | SR01–SR05 / DC-001–DC-014 / DR-001–DR-016 / DI-001–DI-013 | Project owner; E08 §§3–8. | Model owner and independent reviewer: unassigned. | **OWNER APPROVED — CONCEPTUAL** for each SR item; independent evidence pending. | Review the item-specific examples and deferred boundaries above; do not infer blanket approval of UML bounds or any physical design. | No operational or Exit deferral recorded. | Phase 2 Exit; technical choices at their later gates. |
-| Formal Phase 2 Exit | Authorized human Exit decision under original roadmap gate; current E06 is only agent readiness assessment. | Accountable human: unassigned; actual Exit reviewer(s): unassigned. | **NOT READY / FAIL**; no Exit acceptance recorded. | Review all criteria, close/explicitly disposition remaining conditions and record actual gate decision. Later-phase authorization is separate. | None recorded. | Human Phase 2 Exit Review. |
+| Formal Phase 2 Exit | Original roadmap gate, E06 engineering assessment and E10 Project Owner direction. | Project Owner supplied E10; actual independent reviewer(s) unassigned. | **Owner approval to advance closure recorded. Formal Exit NOT READY / FAIL.** | Review remaining criteria and record the formal gate decision with supporting evidence and any explicitly accepted bounded deferrals. Later-phase authorization is separate. | None recorded. | Human Phase 2 Exit Review. |
 
 ## Explicit technical deferrals and blocked dependencies
 
@@ -168,7 +170,7 @@ The approved SR concepts do not settle outstanding structural or physical design
 
 ## Actual validation and limitations
 
-Current follow-up validation (November 5, 2026): the Markdown and Git comparison checks passed across 27 Markdown files, 53 tables, 269 local links/anchors and 3,996 explicit catalog references. Verified five SR dispositions, 15 inventory groups, unchanged D01–D16 sections, QP/S23 provisions, 14 × 4 permission matrix, all 37 PA and 56 PM specifications, original requirements and 76 extraction rows, and all UC/DC/DR/DI identifiers. The changed domain UML passed PlantUML syntax checking and rendered in all three views; visual inspection confirmed readable legends and the source comparison confirmed no changes outside the legends. Whitespace and documentation-only scope checks passed. Behavioral specifications remain NOT EXECUTED; no application tests were run.
+Historical PR #6 validation (November 5, 2026): the Markdown and Git comparison checks passed across 27 Markdown files, 53 tables, 269 local links/anchors and 3,996 explicit catalog references. Verified five SR dispositions, 15 inventory groups, unchanged D01–D16 sections, QP/S23 provisions, 14 × 4 permission matrix, all 37 PA and 56 PM specifications, original requirements and 76 extraction rows, and all UC/DC/DR/DI identifiers. The changed domain UML passed PlantUML syntax checking and rendered in all three views; visual inspection confirmed readable legends and the source comparison confirmed no changes outside the legends. Whitespace and documentation-only scope checks passed. Behavioral specifications remain NOT EXECUTED; no application tests were run.
 
 ### Historical PR #5 validation (October 27, 2026)
 
@@ -185,9 +187,23 @@ Behavioral PA/PM cases remain **NOT EXECUTED — SPECIFICATION ONLY**. No applic
 
 ## Smallest next human actions
 
-1. Confirm accountable decision/model/source owners and actual reviewers, plus authorized grant-approval/execution and classification responsibilities; record trustworthy evidence references rather than inferring appointments from merge authorship.
-2. Review the current actors/15 UCs, all 56 permission guards, D01–D16 and PA/PM expected outcomes. Record actual U01 grant/delegation and U02 field/borderline disclosure decisions needed for affected work; confirm D16 case review rather than re-selecting former P01.
-3. Record independent review evidence for the already-approved SR01–SR05 concepts. Complete the real-source/rights review or explicitly decide the precise U04 deferral with an appointed owner, rights reviewer, missing-evidence list, prohibited dependencies and checkpoint. No real import proceeds on deferral alone.
-4. Record the formal Phase 2 Exit decision and remaining conditions against the original gate. Only after sufficient acceptance evidence should the owner separately authorize Phase 3; no automatic transition or merge is performed here.
+Use the existing [review ledger](#review-and-closure-ledger), [representative cases](domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) and [field inventory](domain/FIELD_CLASSIFICATION_INVENTORY.md) to record the following evidence in one closure update.
 
-Documentation is prepared for human review. Formal Exit remains **NOT READY / FAIL** on the evidence currently recorded.
+1. **U05 — name owners and reviewers.** The Project Owner records accountable owners and assigns named independent reviewers for the domain, requirements, security and provenance responsibilities. Attach dated findings and dispositions against the current actors, use cases, permission guards, SR01–SR05 and applicable policy cases, including D16. Reuse the adopted decisions and existing cases.
+2. **U01 and U02 — record operational and field decisions.** For U01, record the approver/delegation, separate assignment executor and security reviewer, plus recipient, scope and approval/execution evidence for any affected grant. For U02, name the classification authority and reviewer, record field-level decisions and restrictions in the inventory, and attach the supporting disclosure evidence. The approved allocation and initial inventory remain the starting points.
+3. **U04 — close or explicitly defer.** Attach the reviewed source inventory and evidence for provenance, usage rights and attribution, or explicitly accept a bounded deferral with a named steward and reviewer, the exact missing evidence, excluded work and a checkpoint. Real data import and redistribution stay blocked until the [actual import gate](#u04-source-provenance-and-rights-action-plan) is satisfied.
+4. **Formal Exit — record the verdict.** The Project Owner or authorized approver records a PASS only when the criteria are supported by evidence and any permissible unresolved dependencies have explicitly accepted bounds. Record the decision, approver, date and evidence references. If those conditions are still unmet, retain NOT READY / FAIL and the specific blockers.
+
+## Phase 3 decisions for owner review
+
+**Status: PROPOSED — PENDING SEPARATE AUTHORIZATION AND TEAM APPROVAL.**
+
+| Decision | Proposal for review | Approval evidence to record |
+|---|---|---|
+| Phase 3 authorization | After formal Phase 2 Exit PASS, separately authorize Phase 3 architecture and design documentation: architecture boundaries, logical/physical data design, versioned REST contracts and a verification plan. Carry forward the recorded restrictions and any accepted deferrals. This draft scope covers design documentation only. | Owner decision, date, approved scope, conditions and reference to the formal Phase 2 Exit record. |
+| Architecture style | Modular monolith with clear module boundaries and internal layers. A single deployment keeps local setup simple; design review should check dependency direction and module ownership. | Explicit team decision and evidence reference, with rationale and trade-offs in an ADR. |
+| Backend and language | NestJS and TypeScript. Review module and validation conventions, team familiarity and maintenance effort. | Explicit team decision and evidence reference, with rationale and trade-offs in an ADR. |
+| Database and ORM | PostgreSQL and TypeORM. Review transaction handling, migrations, and use of native SQL where justified. | Explicit team decision and evidence reference, with rationale and trade-offs in an ADR. |
+| API convention | Versioned REST under `/api/v1`; review resource contracts, errors and authorization before adoption. | Reviewed design disposition with evidence and linkage to the assignment constraints. |
+
+All rows are pending. Backend scaffolding remains gated by recorded Phase 2 Exit PASS, separate authorization covering the work and formal stack approval. Domain tables and migrations also require approved design. The real-data import gate remains in force.
