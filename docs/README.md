@@ -20,6 +20,7 @@ The source catalogs/priorities and original 76-row extraction matrix are preserv
 | [Traceability](requirements/REQUIREMENTS_TRACEABILITY.md) | Complete catalog matrix, page/section coverage ledger and official evaluation weights. |
 | [Open questions](requirements/OPEN_QUESTIONS.md) | OQ-001 through OQ-021; approved policy aspects, remaining evidence and original phase gates. |
 | [Proposed roadmap](planning/PROJECT_ROADMAP.md) | Eight proposed phases through November 29, 2026 and delivery checkpoints. |
+| [ADR-001 — Backend Architecture and Framework](architecture/adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md) | Phase 3 proposal: modular monolith, NestJS/TypeScript alternatives, module boundaries, quality trade-offs and review gate; not yet approved. |
 | [Actors and roles](analysis/ACTORS_AND_ROLES.md) | Five actors, three scoped role responsibilities and the canonical permission reference. |
 | [Use cases](analysis/USE_CASES.md) | UC-001 through UC-015; required outcomes distinguished from candidate workflows. |
 | [Core use-case diagram](analysis/diagrams/CORE_USE_CASE_DIAGRAM.puml) | Core village, history, attribution, authentication and integration goals. |
