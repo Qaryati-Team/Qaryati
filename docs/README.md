@@ -22,6 +22,8 @@ The source catalogs/priorities and original 76-row extraction matrix are preserv
 | [Proposed roadmap](planning/PROJECT_ROADMAP.md) | Eight proposed phases through November 29, 2026 and delivery checkpoints. |
 | [ADR-001 — Backend Architecture and Framework](architecture/adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md) | Phase 3 proposal: modular monolith, NestJS/TypeScript alternatives, module boundaries, quality trade-offs and review gate; not yet approved. |
 | [Phase 3 Component and Module Architecture](architecture/COMPONENT_AND_MODULE_ARCHITECTURE.md) | Step 3.2 design proposal: seven capability boundaries, interfaces, transaction/audit choreography, D15 projections and synthetic testing seams; no code or schema approval. |
+| [ADR-002 — Relational Persistence and Transactions](architecture/adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md) | Step 3.3 proposed PostgreSQL/TypeORM comparison, revision integrity, transaction/audit unit of work and native SQL candidates; not adopted. |
+| [Phase 3 Database ERD and Data Integrity](architecture/DATABASE_ERD_AND_DATA_INTEGRITY.md) | Step 3.3 proposed physical table decomposition, three ER diagrams, integrity/privacy restrictions and concurrency/test checkpoints; no migrations. |
 | [Actors and roles](analysis/ACTORS_AND_ROLES.md) | Five actors, three scoped role responsibilities and the canonical permission reference. |
 | [Use cases](analysis/USE_CASES.md) | UC-001 through UC-015; required outcomes distinguished from candidate workflows. |
 | [Core use-case diagram](analysis/diagrams/CORE_USE_CASE_DIAGRAM.puml) | Core village, history, attribution, authentication and integration goals. |
