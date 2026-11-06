@@ -26,6 +26,18 @@ A change is ready for review only when work is complete, relevant checks have ru
 
 The final report includes branch, commit hashes/messages, changed files, checks/results, push status, PR number/URL, merge status (`NOT MERGED`) and unresolved issues. Distinguish unverified remote state from confirmed absence of publication or a PR.
 
+## E12 — Owner-authorized restricted Phase 3 design exception (2026-11-06)
+
+**A later, explicit Project Owner decision revises the earlier Phase 2 sequencing restriction for a limited scope only.** See [E12 design authorization](docs/planning/PHASE_3_DESIGN_AUTHORIZATION.md) and the [Exit Review](docs/analysis/PHASE_2_EXIT_REVIEW.md). This exception becomes effective for repository tasks only when the authorization PR is **human-reviewed and human-merged**. It is not a Phase 2 Exit PASS or an authorization for code.
+
+- **Allowed after merge:** Phase 3 **design documentation only** — compare architecture/technology candidates; prepare ADRs, module/dependency diagrams, logical/physical ERD **proposals**, REST/API/auth/audit contracts, synthetic design fixtures, provider interface proposals, test/performance plans and a proposed developer backlog. Do not treat candidate NestJS/TypeScript/PostgreSQL/TypeORM stack as team-approved unless separate actual approval is recorded.
+- **Prohibited:** application code, backend scaffolding, migrations, running application infrastructure/Docker, real data import/redistribution/publication, issuing/using privileged access grants, exposing unclassified fields, production provider-specific commitments, and claiming unexecuted tests or signoffs.
+- **Unresolved gate:** formal Phase 2 Exit stays NOT READY/FAIL; U01 real grant appointments/delegation, U02 field-level classification, U04 source-rights evidence or original fully evidenced bounded deferral, and U05 formal independent review/closure remain tracked. The owner accepted the assistant's AI audit for moving into design only; it is not a human reviewer signature.
+- **Before implementation:** Record full formal Exit disposition and evidence, approve the actual architecture/stack/ERD/API design, and obtain separate implementation authorization. A design PR does not satisfy these requirements.
+- **All mandatory Git/PR restrictions above still apply**, including branch from verified latest approved main and stop after opening an unmerged PR.
+
+The historical Phase 2 boundary below describes the earlier default and remains controlling for all activity **outside this narrow owner exception**.
+
 ## Current Phase 2 Step 2.3 boundary
 
 PR #5 was human-merged at `2026-10-27T09:42:46Z`, producing verified main `153caee8f3b6fdc24f9e4f1b050995c8f6ac5e1a`. Step 2.3 records the owner's adopted [D01–D16 and QP/S23 refinements](docs/analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [acceptance specifications](docs/analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) and [review/evidence](docs/analysis/domain/STEP_2_3_POLICY_REVIEW.md). Preserve original assignment catalogs/priorities and stable actor/role/use-case/domain IDs. Historical reviews and unselected policy alternatives remain evidence of earlier stages.
