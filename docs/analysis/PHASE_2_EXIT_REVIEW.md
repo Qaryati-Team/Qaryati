@@ -1,6 +1,6 @@
 # Phase 2 — Exit readiness review
 
-**Owner approvals E10–E11 and E12 restricted Phase 3 design authorization are recorded. Formal Phase 2 Exit remains NOT READY / FAIL.** The owner has approved moving toward the next stage. Formal passage still requires named independent review, U01 appointments and evidence, U02 field-level sign-off, U04 source and rights evidence or an explicitly accepted bounded deferral, U05 closure evidence and an explicit gate disposition against that evidence. Separate Phase 3 authorization and team stack approval remain pending.
+**Owner approvals E10–E11 and E12 restricted Phase 3 design authorization are recorded. Formal Phase 2 Exit remains NOT READY / FAIL.** The owner has approved moving toward the next stage. Formal passage still requires named independent review, U01 appointments and evidence, U02 field-level sign-off, U04 source and rights evidence or an explicitly accepted bounded deferral, U05 closure evidence and an explicit gate disposition against that evidence. E12 permits restricted Phase 3 **design documentation only** after human merge; broader Phase 3 and implementation authorization and team stack approval remain pending.
 
 The November 5, 2026 readiness assessment remains the engineering baseline. The November 6, 2026 (Asia/Gaza) follow-up records the owner's direction and verifies the published evidence. The engineering assessment and the owner's statement are separately attributed below.
 
@@ -96,7 +96,7 @@ Completed means documented artifact or explicit owner policy is evidenced. Condi
 | Representative content/provenance/rights | Approved S23-F06 process, no reviewed real inventory. | Blocked / Unresolved — U04 evidence or accepted deferral absent. | Complete source/rights review or obtain explicit bounded Exit deferral; real import remains blocked. |
 | Structural/cardinality review | E08 and SR01–SR05 record approved conceptual meanings. | Conditionally Ready — no independent review evidenced. | Record named independent findings; unapproved bounds and physical design remain deferred. |
 | Owners/reviewers and closure evidence | S23-F07 process and ledger below; actual appointments absent. | Blocked / Unresolved — U05. | Record named accountable owners/reviewers, retrievable evidence and actual acceptance outcomes. |
-| Formal Exit acceptance / later authorization | Original roadmap gate and E10 owner approval to advance closure. | Blocked / Unresolved — NOT READY / FAIL for formal Exit. | Authorized human evaluates the remaining evidence and records the formal decision, conditions and any accepted deferrals. Phase 3 needs separate authorization. |
+| Formal Exit acceptance / later authorization | Original roadmap gate and E10 owner approval to advance closure. | Blocked / Unresolved — NOT READY / FAIL for formal Exit. | Authorized human evaluates the remaining evidence and records the formal decision, conditions and any accepted deferrals. E12 separately authorizes design documentation only after the governance PR is merged; broader phases and implementation need separate authorization. |
 
 Overall **NOT READY / FAIL** applies to formal gate passage, not rejection of adopted D14–D16 or absence of the documentation. A human can review this package now. An unconditional PASS is unsupported while named review, appointments, field-level sign-off and real-source evidence or an accepted deferral remain unavailable.
 
@@ -202,14 +202,14 @@ The Project Owner explicitly approved **restricted Phase 3 design only** in [E12
 
 ## Phase 3 decisions for owner review
 
-**Status: PROPOSED — PENDING SEPARATE AUTHORIZATION AND TEAM APPROVAL.**
+**Status: E12 RESTRICTED DESIGN-ONLY OWNER AUTHORIZATION RECORDED (effective only after human merge). TECH STACK AND DESIGN DECISIONS PENDING TEAM/OWNER APPROVAL.**
 
 | Decision | Proposal for review | Approval evidence to record |
 |---|---|---|
-| Phase 3 authorization | After formal Phase 2 Exit PASS, separately authorize Phase 3 architecture and design documentation: architecture boundaries, logical/physical data design, versioned REST contracts and a verification plan. Carry forward the recorded restrictions and any accepted deferrals. This draft scope covers design documentation only. | Owner decision, date, approved scope, conditions and reference to the formal Phase 2 Exit record. |
+| Phase 3 restricted authorization | E12 owner-approved **design documentation only** under an explicit limited exception to the previous gate, effective after human merge of its governance PR. Broader Phase 3/implementation authority still requires later separate authorization. All source, grant and disclosure restrictions remain. | E12 decision with owner quote, scope and unchanged formal Exit FAIL; see [authorization](../planning/PHASE_3_DESIGN_AUTHORIZATION.md). |
 | Architecture style | Modular monolith with clear module boundaries and internal layers. A single deployment keeps local setup simple; design review should check dependency direction and module ownership. | Explicit team decision and evidence reference, with rationale and trade-offs in an ADR. |
 | Backend and language | NestJS and TypeScript. Review module and validation conventions, team familiarity and maintenance effort. | Explicit team decision and evidence reference, with rationale and trade-offs in an ADR. |
 | Database and ORM | PostgreSQL and TypeORM. Review transaction handling, migrations, and use of native SQL where justified. | Explicit team decision and evidence reference, with rationale and trade-offs in an ADR. |
 | API convention | Versioned REST under `/api/v1`; review resource contracts, errors and authorization before adoption. | Reviewed design disposition with evidence and linkage to the assignment constraints. |
 
-All rows are pending. Backend scaffolding remains gated by recorded Phase 2 Exit PASS, separate authorization covering the work and formal stack approval. Domain tables and migrations also require approved design. The real-data import gate remains in force.
+Only the E12 design-only authorization is recorded; all technology and design decisions in this table remain pending. Backend scaffolding remains gated by recorded Phase 2 Exit PASS, separate authorization covering the work and formal stack approval. Domain tables and migrations also require approved design. The real-data import gate remains in force.
