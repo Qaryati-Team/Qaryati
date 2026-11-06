@@ -31,6 +31,8 @@ The source catalogs/priorities and original 76-row extraction matrix are preserv
 | [External API Integration and Reliability](architecture/EXTERNAL_API_INTEGRATION_DESIGN.md) | Phase 3.6 provider alternatives, UC-009 bounded host, failure/rate/caching design, source-rights restrictions and eight future stub tests. |
 | [Verification and k6 Performance Plan](architecture/VERIFICATION_AND_PERFORMANCE_PLAN.md) | Phase 3.6 test layers, canonical PA/PM coverage, synthetic fixtures, read/write load metrics and before/after optimization plan; no tests executed. |
 | [Docker, Configuration and Deployment Design](architecture/DEPLOYMENT_CONFIGURATION_DESIGN.md) | Phase 3.6 proposed container topology, secrets/migrations/health and clean-start verification plan; no infrastructure created. |
+| [Phase 3.7 Team Implementation Backlog](planning/PHASE_3_IMPLEMENTATION_BACKLOG.md) | Proposed gated work packages, dependency graph, acceptance tests, module tracks and unassigned team/reviewer placeholders; no code. |
+| [M3 — Phase 3 Design Acceptance Review](planning/PHASE_3_M3_DESIGN_REVIEW.md) | Consolidated architecture/ADR/ERD/API/security/integration acceptance criteria, decision register and Phase 2/implementation blockers; approval not yet recorded. |
 | [Actors and roles](analysis/ACTORS_AND_ROLES.md) | Five actors, three scoped role responsibilities and the canonical permission reference. |
 | [Use cases](analysis/USE_CASES.md) | UC-001 through UC-015; required outcomes distinguished from candidate workflows. |
 | [Core use-case diagram](analysis/diagrams/CORE_USE_CASE_DIAGRAM.puml) | Core village, history, attribution, authentication and integration goals. |
