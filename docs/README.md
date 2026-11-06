@@ -28,6 +28,9 @@ The source catalogs/priorities and original 76-row extraction matrix are preserv
 | [Machine-readable OpenAPI 3.1 Draft](architecture/api/openapi-proposal.json) | Proposed 16-operation OpenAPI document for tool import/review; authentication placeholder and all field/rights/Exit approvals remain pending. |
 | [ADR-003 — Authentication, Authorization and Protected Audit](architecture/adr/ADR-003-AUTHENTICATION-AUTHORIZATION-AND-AUDIT.md) | Step 3.5 proposed auth alternatives, D09/D14 scoped grants, D15 projections and D11 transactional audit; not approved. |
 | [Security Architecture and Threat Model](architecture/SECURITY_ARCHITECTURE_AND_THREAT_MODEL.md) | Step 3.5 proposed trust boundaries, 15 prioritized threats, 17 future security test cases and retained U01/U02/U04/U05 gates. |
+| [External API Integration and Reliability](architecture/EXTERNAL_API_INTEGRATION_DESIGN.md) | Phase 3.6 provider alternatives, UC-009 bounded host, failure/rate/caching design, source-rights restrictions and eight future stub tests. |
+| [Verification and k6 Performance Plan](architecture/VERIFICATION_AND_PERFORMANCE_PLAN.md) | Phase 3.6 test layers, canonical PA/PM coverage, synthetic fixtures, read/write load metrics and before/after optimization plan; no tests executed. |
+| [Docker, Configuration and Deployment Design](architecture/DEPLOYMENT_CONFIGURATION_DESIGN.md) | Phase 3.6 proposed container topology, secrets/migrations/health and clean-start verification plan; no infrastructure created. |
 | [Actors and roles](analysis/ACTORS_AND_ROLES.md) | Five actors, three scoped role responsibilities and the canonical permission reference. |
 | [Use cases](analysis/USE_CASES.md) | UC-001 through UC-015; required outcomes distinguished from candidate workflows. |
 | [Core use-case diagram](analysis/diagrams/CORE_USE_CASE_DIAGRAM.puml) | Core village, history, attribution, authentication and integration goals. |
