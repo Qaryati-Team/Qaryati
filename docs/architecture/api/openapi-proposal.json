@@ -1,0 +1,2891 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Qaryati — REST API Contract (DESIGN PROPOSAL)",
+    "version": "0.0.0-design",
+    "summary": "Step 3.4 proposed API, not a live service or agreed final contract.",
+    "description": "E12 design documents only. Public read schemas are CONDITIONAL on U02 field approval; protected operations are CONDITIONAL on real U01 grants/scopes and later security decision ADR-003. U04 real source rights are unresolved. No backend, migrations, tokens or real data have been issued."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Relative placeholder; no host or deployment selected"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Village",
+      "description": "Identity, discovery and contextual geography"
+    },
+    {
+      "name": "Population",
+      "description": "Independent historical population reports and revisions"
+    },
+    {
+      "name": "Knowledge",
+      "description": "History, landmarks, heritage, economy and facilities"
+    },
+    {
+      "name": "Provenance",
+      "description": "Claim-bound citation operations (candidate)"
+    },
+    {
+      "name": "Verification",
+      "description": "Independent version-bound assessment (candidate)"
+    },
+    {
+      "name": "Retirement",
+      "description": "Restricted retirement design (blocked U01)"
+    }
+  ],
+  "paths": {
+    "/api/v1/villages": {
+      "get": {
+        "tags": [
+          "Village"
+        ],
+        "summary": "Search eligible villages",
+        "operationId": "listVillages",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Name search over approved public fields only"
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "-name"
+              ]
+            },
+            "description": "Candidate stable collation; tie-breaker required"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "description": "Candidate page size limit, subject to NFR verification"
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Opaque cursor bound to normalized authorized query; no protected metadata"
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Hypothetical eligible projection after authorized U02 review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VillagePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "D15 field+record public eligibility before filter/sort/count/pagination; default deny until U02",
+        "x-unresolved-gates": [
+          "U02"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Village"
+        ],
+        "summary": "Create identified village with name uses",
+        "operationId": "createVillage",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "requestBody": {
+          "required": true,
+          "description": "Request data; identity/privileges never accepted from client fields.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VillageCreate"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ProposedBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Accepted content under all applicable guards (hypothetical)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VillageView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "W; D01/D02 required contextual identity and current/common name; D11 atomic audit",
+        "x-unresolved-gates": [
+          "U01 scope evidence",
+          "U02 response projection"
+        ]
+      }
+    },
+    "/api/v1/villages/{villageId}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "villageId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        }
+      ],
+      "get": {
+        "tags": [
+          "Village"
+        ],
+        "summary": "Read an eligible village",
+        "operationId": "getVillage",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Hypothetical eligible projection after authorized U02 review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VillageView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "R: only approved non-sensitive fields, no internal identifiers/protected metadata",
+        "x-unresolved-gates": [
+          "U02"
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Village"
+        ],
+        "summary": "Revise village context within scoped authority",
+        "operationId": "patchVillage",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "requestBody": {
+          "required": true,
+          "description": "Request data; identity/privileges never accepted from client fields.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VillagePatch"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ProposedBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated identified context",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VillageView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale expectedRevision or semantic conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "W; D01/D02/D07 validation; expectedRevision; D11 transactional audit",
+        "x-unresolved-gates": [
+          "U01 scope evidence",
+          "U02 response projection"
+        ]
+      }
+    },
+    "/api/v1/villages/{villageId}/population-observations": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "villageId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        }
+      ],
+      "get": {
+        "tags": [
+          "Population"
+        ],
+        "summary": "List eligible historical population observations",
+        "operationId": "listPopulationObservations",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "referenceYear",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Optional selected known reference year"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "description": "Candidate page size limit, subject to NFR verification"
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Opaque cursor bound to normalized authorized query; no protected metadata"
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Hypothetical eligible projection after authorized U02 review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PopulationPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "D08 uncertainty/independent reports; D15 per-record+field public eligibility prior to count/page",
+        "x-unresolved-gates": [
+          "U02"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Population"
+        ],
+        "summary": "Admit independent historical observation",
+        "operationId": "addPopulationObservation",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "requestBody": {
+          "required": true,
+          "description": "Request data; identity/privileges never accepted from client fields.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PopulationWrite"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ProposedBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exact unchanged semantic resubmission: existing observation returned, no unnecessary new observation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PopulationView"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Accepted content under all applicable guards (hypothetical)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PopulationView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "W; D08 includes known-year/source-unknown Accept incomplete; exact duplicate vs independent evidence; D11 atomic audit",
+        "x-unresolved-gates": [
+          "U01 scope evidence",
+          "U02 response projection",
+          "U04 if real source used"
+        ]
+      }
+    },
+    "/api/v1/villages/{villageId}/population-observations/{observationId}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "villageId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        },
+        {
+          "in": "path",
+          "name": "observationId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        }
+      ],
+      "get": {
+        "tags": [
+          "Population"
+        ],
+        "summary": "Read identified eligible population observation",
+        "operationId": "getPopulationObservation",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Hypothetical eligible projection after authorized U02 review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PopulationView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "D15 non-leaking eligibility; no source contact; no winning village/year claim",
+        "x-unresolved-gates": [
+          "U02"
+        ]
+      }
+    },
+    "/api/v1/villages/{villageId}/population-observations/{observationId}/revisions": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "villageId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        },
+        {
+          "in": "path",
+          "name": "observationId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        }
+      ],
+      "post": {
+        "tags": [
+          "Population"
+        ],
+        "summary": "Correct specified observation without overwriting prior meaning",
+        "operationId": "revisePopulationObservation",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "requestBody": {
+          "required": true,
+          "description": "Request data; identity/privileges never accepted from client fields.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PopulationRevisionWrite"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ProposedBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Accepted content under all applicable guards (hypothetical)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PopulationView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "W; expectedRevision, D08 contextual validation; append-only revision and same-transaction D11 audit",
+        "x-unresolved-gates": [
+          "U01 scope evidence",
+          "U02 response projection",
+          "U04 if real source used"
+        ]
+      }
+    },
+    "/api/v1/villages/{villageId}/knowledge-claims": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "villageId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        }
+      ],
+      "get": {
+        "tags": [
+          "Knowledge"
+        ],
+        "summary": "List eligible history and community claims",
+        "operationId": "listKnowledgeClaims",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "history_overview",
+                "event",
+                "naming_origin",
+                "landmark",
+                "heritage",
+                "economy",
+                "facility",
+                "other"
+              ]
+            },
+            "description": "Knowledge type filter, subject to approved field policy"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            },
+            "description": "Candidate page size limit, subject to NFR verification"
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Opaque cursor bound to normalized authorized query; no protected metadata"
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Hypothetical eligible projection after authorized U02 review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgePage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "D15 eligibility before filter/sort/page; D16 admission is not publication authority",
+        "x-unresolved-gates": [
+          "U02"
+        ]
+      },
+      "post": {
+        "tags": [
+          "Knowledge"
+        ],
+        "summary": "Propose new village-relevant knowledge claim",
+        "operationId": "createKnowledgeClaim",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "requestBody": {
+          "required": true,
+          "description": "Request data; identity/privileges never accepted from client fields.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeWrite"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ProposedBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Accepted content under all applicable guards (hypothetical)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "W; server determines D10 importance, D16 adequate traceable origin for important historical claims, D11 audit",
+        "x-unresolved-gates": [
+          "U01 scope evidence",
+          "U02 response projection",
+          "U04 if real source used"
+        ]
+      }
+    },
+    "/api/v1/villages/{villageId}/knowledge-claims/{claimId}": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "villageId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        },
+        {
+          "in": "path",
+          "name": "claimId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        }
+      ],
+      "get": {
+        "tags": [
+          "Knowledge"
+        ],
+        "summary": "Read specified eligible knowledge claim",
+        "operationId": "getKnowledgeClaim",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Hypothetical eligible projection after authorized U02 review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "R under approved D15 projection, no unreviewed testimonial/source contact",
+        "x-unresolved-gates": [
+          "U02"
+        ]
+      }
+    },
+    "/api/v1/villages/{villageId}/knowledge-claims/{claimId}/revisions": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "villageId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        },
+        {
+          "in": "path",
+          "name": "claimId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        }
+      ],
+      "post": {
+        "tags": [
+          "Knowledge"
+        ],
+        "summary": "Revise knowledge claim with provenance",
+        "operationId": "reviseKnowledgeClaim",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "requestBody": {
+          "required": true,
+          "description": "Request data; identity/privileges never accepted from client fields.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeRevisionWrite"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ProposedBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Accepted content under all applicable guards (hypothetical)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "W; expectedRevision; D16 material important history origin check; D09 old assessment does not transfer; D11 audit",
+        "x-unresolved-gates": [
+          "U01 scope evidence",
+          "U02 response projection",
+          "U04 if real source used"
+        ]
+      }
+    },
+    "/api/v1/villages/{villageId}/population-observations/{observationId}/citations": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "villageId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        },
+        {
+          "in": "path",
+          "name": "observationId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        }
+      ],
+      "post": {
+        "tags": [
+          "Provenance"
+        ],
+        "summary": "Attach corroborating source citation to current observation (candidate)",
+        "operationId": "attachPopulationCitation",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "requestBody": {
+          "required": true,
+          "description": "Request data; identity/privileges never accepted from client fields.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CitationAttach"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ProposedBearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Citation association accepted and audited; no response body"
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "W; check expectedRevision/current meaning; prevent semantic duplicate; D04/D08/D11 audit; representation and citation revision linkage require ADR-002 review",
+        "x-unresolved-gates": [
+          "U01 scope evidence",
+          "U04 if real source used"
+        ]
+      }
+    },
+    "/api/v1/villages/{villageId}/knowledge-claims/{claimId}/citations": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "villageId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        },
+        {
+          "in": "path",
+          "name": "claimId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Opaque technical identity; external disclosure/format approval pending U02."
+        }
+      ],
+      "post": {
+        "tags": [
+          "Provenance"
+        ],
+        "summary": "Attach source citation to current claim (candidate)",
+        "operationId": "attachKnowledgeCitation",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "requestBody": {
+          "required": true,
+          "description": "Request data; identity/privileges never accepted from client fields.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CitationAttach"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ProposedBearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Citation association accepted and audited; no response body"
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "W; D04/D10/D16 suitable origin; D11 audit; do not silently change verification or public eligibility",
+        "x-unresolved-gates": [
+          "U01 scope evidence",
+          "U04 if real source used"
+        ]
+      }
+    },
+    "/api/v1/assessments": {
+      "post": {
+        "tags": [
+          "Verification"
+        ],
+        "summary": "Record independent scoped version-specific assessment (candidate)",
+        "operationId": "recordAssessment",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "requestBody": {
+          "required": true,
+          "description": "Request data; identity/privileges never accepted from client fields.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentWrite"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ProposedBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Accepted content under all applicable guards (hypothetical)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "V; D09 no same-principal author/material editor, actual scope and current target revision, D11 audit",
+        "x-unresolved-gates": [
+          "U01 scoped authorization",
+          "ADR-003 authentication design"
+        ]
+      }
+    },
+    "/api/v1/retirements": {
+      "post": {
+        "tags": [
+          "Retirement"
+        ],
+        "summary": "Record controlled retirement, never destructive delete (blocked until U01)",
+        "operationId": "retireInformation",
+        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "requestBody": {
+          "required": true,
+          "description": "Request data; identity/privileges never accepted from client fields.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetirementWrite"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "ProposedBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Accepted content under all applicable guards (hypothetical)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetirementReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Standardized problem response; safe details only",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-policy-guard": "T_C + independent D14 human approval and delegated execution; D11 audit; D15 retirement excludes ordinary reads",
+        "x-unresolved-gates": [
+          "U01 actual approval/delegation/recipient/scope evidence",
+          "ADR-003 security design"
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "invalidParams": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "name",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "NameUse": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "current",
+                "common",
+                "english",
+                "alternative",
+                "transliterated",
+                "historical"
+              ]
+            }
+          },
+          "language": {
+            "type": "string"
+          },
+          "script": {
+            "type": "string"
+          },
+          "periodContext": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "roles"
+        ],
+        "additionalProperties": false
+      },
+      "VillageCreate": {
+        "type": "object",
+        "properties": {
+          "identityContext": {
+            "type": "string",
+            "minLength": 1
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NameUse"
+            },
+            "minItems": 1
+          },
+          "administrativeAffiliations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "placeLabel": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "context": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "placeLabel"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "geographicRelationships": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "relationType": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "placeLabel": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "context": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "relationType",
+                "placeLabel"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "identityContext",
+          "names",
+          "changeReason"
+        ],
+        "additionalProperties": false,
+        "description": "At least one name role current/common is required at admission. Server checks context and roles transactionally; JSON Schema cannot enforce all cross-row constraints."
+      },
+      "VillagePatch": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NameUse"
+            }
+          },
+          "administrativeAffiliations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "placeLabel": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "context": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "placeLabel"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "geographicRelationships": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "relationType": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "placeLabel": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "context": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "relationType",
+                "placeLabel"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "changeReason"
+        ],
+        "additionalProperties": false
+      },
+      "VillageView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NameUse"
+            }
+          },
+          "administrativeAffiliations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "placeLabel": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "placeLabel"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude"
+            ],
+            "additionalProperties": false
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "uncertainty": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "revision"
+        ],
+        "additionalProperties": false
+      },
+      "PageInfo": {
+        "type": "object",
+        "properties": {
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "nextCursor",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      },
+      "VillagePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VillageView"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "items",
+          "page"
+        ],
+        "additionalProperties": false
+      },
+      "YearPeriod": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "year"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "year"
+        ],
+        "additionalProperties": false
+      },
+      "DatePeriod": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "date"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "date"
+        ],
+        "additionalProperties": false
+      },
+      "UnknownPeriod": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "unknown"
+          },
+          "context": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "ReferencePeriod": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/YearPeriod"
+          },
+          {
+            "$ref": "#/components/schemas/DatePeriod"
+          },
+          {
+            "$ref": "#/components/schemas/UnknownPeriod"
+          }
+        ],
+        "description": "Keep reference time and precision as known; unknown is never replaced by submission date."
+      },
+      "SourceDescriptor": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "originType": {
+            "type": "string",
+            "enum": [
+              "publication",
+              "archive",
+              "oral_testimony",
+              "official_record",
+              "other"
+            ]
+          },
+          "originContext": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "originType",
+          "originContext"
+        ],
+        "additionalProperties": false,
+        "description": "Proposed synthetic source descriptor; real evidence/rights remain blocked by U04."
+      },
+      "CitationInput": {
+        "type": "object",
+        "properties": {
+          "sourceRef": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceDescriptor"
+          },
+          "locator": {
+            "type": "string"
+          },
+          "usageContext": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "sourceRef"
+            ]
+          },
+          {
+            "required": [
+              "source"
+            ]
+          }
+        ],
+        "description": "Exactly one of sourceRef or source is required; sourceRef is not automatically public. Adequacy, rights and provenance remain domain review decisions."
+      },
+      "CitationView": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "locator": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "additionalProperties": false
+      },
+      "PopulationWrite": {
+        "type": "object",
+        "properties": {
+          "populationCount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "description": "Exact non-negative decimal integer. Never parse with unsafe JavaScript Number."
+          },
+          "reference": {
+            "$ref": "#/components/schemas/ReferencePeriod"
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CitationInput"
+            }
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "populationCount",
+          "reference",
+          "changeReason"
+        ],
+        "additionalProperties": false,
+        "description": "D08: reference known + unknown source may accept incomplete; reference unknown requires adequate traceable contextual source; both unknown reject. Schema cannot enforce full evidence sufficiency."
+      },
+      "PopulationRevisionWrite": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "populationCount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "description": "Exact non-negative decimal integer. Never parse with unsafe JavaScript Number."
+          },
+          "reference": {
+            "$ref": "#/components/schemas/ReferencePeriod"
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CitationInput"
+            }
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "populationCount",
+          "reference",
+          "changeReason"
+        ],
+        "additionalProperties": false
+      },
+      "PopulationView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "villageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "populationCount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "description": "Exact non-negative decimal integer. Never parse with unsafe JavaScript Number."
+          },
+          "reference": {
+            "$ref": "#/components/schemas/ReferencePeriod"
+          },
+          "evidenceState": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "incomplete"
+            ]
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CitationView"
+            }
+          },
+          "uncertainty": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "villageId",
+          "revision",
+          "populationCount",
+          "reference",
+          "evidenceState"
+        ],
+        "additionalProperties": false
+      },
+      "PopulationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PopulationView"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "items",
+          "page"
+        ],
+        "additionalProperties": false
+      },
+      "KnowledgeWrite": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "history_overview",
+              "event",
+              "naming_origin",
+              "landmark",
+              "heritage",
+              "economy",
+              "facility",
+              "other"
+            ]
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CitationInput"
+            }
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "statement",
+          "changeReason"
+        ],
+        "additionalProperties": false,
+        "description": "Server determines importance (D10) and applies D16; clients cannot self-declare historical importance to bypass provenance."
+      },
+      "KnowledgeRevisionWrite": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CitationInput"
+            }
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "statement",
+          "changeReason"
+        ],
+        "additionalProperties": false
+      },
+      "KnowledgeView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "villageIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CitationView"
+            }
+          },
+          "uncertainty": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "villageIds",
+          "revision",
+          "kind",
+          "statement"
+        ],
+        "additionalProperties": false
+      },
+      "KnowledgePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeView"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/PageInfo"
+          }
+        },
+        "required": [
+          "items",
+          "page"
+        ],
+        "additionalProperties": false
+      },
+      "CitationAttach": {
+        "type": "object",
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "citation": {
+            "$ref": "#/components/schemas/CitationInput"
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "citation",
+          "changeReason"
+        ],
+        "additionalProperties": false
+      },
+      "AssessmentWrite": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "population_observation",
+                  "knowledge_claim"
+                ]
+              },
+              "villageId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "targetId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "kind",
+              "villageId",
+              "targetId",
+              "revision"
+            ],
+            "additionalProperties": false
+          },
+          "assessment": {
+            "type": "object",
+            "properties": {
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "supported",
+                  "not_supported",
+                  "needs_evidence"
+                ]
+              },
+              "evidenceContext": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "outcome",
+              "evidenceContext"
+            ],
+            "additionalProperties": false
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "target",
+          "assessment",
+          "changeReason"
+        ],
+        "additionalProperties": false,
+        "description": "Server must reject same-principal authored/materially modified claims even if the caller also has a verifier responsibility."
+      },
+      "AssessmentReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "targetId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "kind",
+              "targetId",
+              "revision"
+            ],
+            "additionalProperties": false
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "target",
+          "recordedAt"
+        ],
+        "additionalProperties": false
+      },
+      "RetirementWrite": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "population_observation",
+                  "knowledge_claim",
+                  "village_information"
+                ]
+              },
+              "villageId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "targetId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "kind",
+              "villageId",
+              "targetId",
+              "expectedRevision"
+            ],
+            "additionalProperties": false
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "target",
+          "changeReason"
+        ],
+        "additionalProperties": false
+      },
+      "RetirementReceipt": {
+        "type": "object",
+        "properties": {
+          "retirementId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "retirementId",
+          "recordedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "securitySchemes": {
+      "ProposedBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "ILLUSTRATIVE ONLY: actual identity/token protocol is not selected; requires ADR-003."
+      }
+    }
+  },
+  "x-qaryati-gates": {
+    "scope": "E12 restricted Phase 3 design documentation only",
+    "phase2Exit": "NOT READY/FAIL",
+    "U01": "Privileged real grants/delegations absent; protected actions not operational",
+    "U02": "No field-level public disclosure signoff; public representations hypothetical",
+    "U04": "No real source import/republication or rights-specific commitment",
+    "U05": "AI technical review accepted for limited design only, not independent human review",
+    "adrStatus": "ADR-001, ADR-002, Component Architecture and ERD remain PROPOSED despite merged documentation PRs."
+  }
+}

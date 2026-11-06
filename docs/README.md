@@ -24,6 +24,8 @@ The source catalogs/priorities and original 76-row extraction matrix are preserv
 | [Phase 3 Component and Module Architecture](architecture/COMPONENT_AND_MODULE_ARCHITECTURE.md) | Step 3.2 design proposal: seven capability boundaries, interfaces, transaction/audit choreography, D15 projections and synthetic testing seams; no code or schema approval. |
 | [ADR-002 — Relational Persistence and Transactions](architecture/adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md) | Step 3.3 proposed PostgreSQL/TypeORM comparison, revision integrity, transaction/audit unit of work and native SQL candidates; not adopted. |
 | [Phase 3 Database ERD and Data Integrity](architecture/DATABASE_ERD_AND_DATA_INTEGRITY.md) | Step 3.3 proposed physical table decomposition, three ER diagrams, integrity/privacy restrictions and concurrency/test checkpoints; no migrations. |
+| [REST API Contract — Step 3.4](architecture/api/REST_API_CONTRACT.md) | Proposed resources, DTOs, pagination, D08/D09/D11/D14/D15/D16 security guards, structured errors and review checklist; no live endpoints. |
+| [Machine-readable OpenAPI 3.1 Draft](architecture/api/openapi-proposal.json) | Proposed 16-operation OpenAPI document for tool import/review; authentication placeholder and all field/rights/Exit approvals remain pending. |
 | [Actors and roles](analysis/ACTORS_AND_ROLES.md) | Five actors, three scoped role responsibilities and the canonical permission reference. |
 | [Use cases](analysis/USE_CASES.md) | UC-001 through UC-015; required outcomes distinguished from candidate workflows. |
 | [Core use-case diagram](analysis/diagrams/CORE_USE_CASE_DIAGRAM.puml) | Core village, history, attribution, authentication and integration goals. |

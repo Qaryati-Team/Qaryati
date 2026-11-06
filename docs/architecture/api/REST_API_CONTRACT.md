@@ -1,0 +1,205 @@
+# Phase 3 Step 3.4 — REST API Design and Contract Review
+
+- **Status:** PROPOSED — requires owner/team review. A merged documentation PR is **not** final API or technology approval.
+- **Date:** November 6, 2026
+- **Design artifact:** [OpenAPI 3.1 JSON draft](openapi-proposal.json) (machine-readable, 12 path templates / 16 candidate operations / 27 schema definitions). This is a **design specification**, not application code.
+- **Authority:** [E12 restricted Phase 3 design authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md), already human-merged as PR #10.
+- **Related designs:** [ADR-001](../adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [Component architecture](../COMPONENT_AND_MODULE_ARCHITECTURE.md), [ADR-002](../adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md), [proposed ERD](../DATABASE_ERD_AND_DATA_INTEGRITY.md); **all remain PROPOSED unless an actual adoption decision is separately recorded.**
+- **Domain authority:** [D01–D16](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [37 PA + 56 PM cases](../../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md), [15 UCs](../../analysis/USE_CASES.md). CON-004 mandates `/api/v1`; CON-008 requires **API-Dog or an agreed equivalent**—export/import tooling decision is still pending.
+
+## 1. Architectural boundary and scope
+
+This proposes REST contracts for the existing seven logical modules: village/geography, population, historical/community knowledge, sources/provenance, identity/access/classification, verification/audit, and external integration. No module or table is mechanically translated to a public endpoint. Controllers coordinate validated use cases through published module interfaces; the actual authorization, provenance and transaction rules remain enforced behind the interface.
+
+**Critical constraints:** U01 actual scope/grant appointments are missing; U02 has no field-level public approval; U04 has no real-source rights clearance or accepted fully evidenced deferral; U05/full Phase 2 Exit remain incomplete. **Therefore all operations below describe candidate future behavior with synthetic fixtures only.** None is deployed, and **no field that is merely a Public candidate may be exposed now**. Privileged G/T_C paths and real-content imports remain blocked.
+
+An `R` cell in the canonical permission matrix means a *potentially* eligible public resource, not blanket disclosure. Public list/detail responses require a narrowly approved D15 field-level projection; otherwise fail closed. No login is required **for eligible public R**, while protected `W/V/S/T_C/G` actions require independently authenticated and properly scoped authority. Authentication format is unresolved; the OpenAPI `ProposedBearer` scheme is explicitly a **placeholder**, not a selected JWT/session provider or promise of token issuance. ADR-003 will decide the actual auth flow.
+
+## 2. Proposed endpoint and permission matrix
+
+Every path begins `/api/v1`. The table enumerates **all 16 operations in the OpenAPI draft**; resource scope and U02/U04 rights are additional gates, not inferred permissions.
+
+| Method | Route suffix after /api/v1 | Goal / major guard | Use Case |
+|---|---|---|---|
+| GET | `/villages` | Public-eligible search/filter/sort/cursor; D15 before query execution | UC-001 |
+| POST | `/villages` | `W` village scope; D01/D02 identifiable context + name; D11 audit | UC-004 |
+| GET | `/villages/{villageId}` | Eligible record+fields only; no source/principal leaks | UC-002 |
+| PATCH | `/villages/{villageId}` | `W` and `expectedRevision`; D07 geography/context; D11 audit | UC-005 |
+| GET | `/villages/{villageId}/population-observations` | All eligible independent history, conflicts and incomplete context | UC-003 |
+| POST | `/villages/{villageId}/population-observations` | `W`; D08 admission and duplicate/evidence rule; atomic audit | UC-006/012 |
+| GET | `/villages/{villageId}/population-observations/{observationId}` | Public-eligible single observation and permitted citations | UC-003 |
+| POST | `/villages/{villageId}/population-observations/{observationId}/revisions` | `W`; expected revision; append correction; preserve prior evidence | UC-006 |
+| GET | `/villages/{villageId}/knowledge-claims` | Eligible events, history, heritage, economy and facilities | UC-002/007 |
+| POST | `/villages/{villageId}/knowledge-claims` | `W`; server applies D10 importance/D16 historical origin | UC-007/008 |
+| GET | `/villages/{villageId}/knowledge-claims/{claimId}` | Eligible historical claim, no automatic publication from a citation | UC-002 |
+| POST | `/villages/{villageId}/knowledge-claims/{claimId}/revisions` | `W`; expected revision; D16 material historical change | UC-007 |
+| POST | `/villages/{villageId}/population-observations/{observationId}/citations` | `W`; candidate evidence attachment with revision/concurrency guard | UC-008 |
+| POST | `/villages/{villageId}/knowledge-claims/{claimId}/citations` | `W`; citation context and D16 evidence, no automatic verification | UC-008 |
+| POST | `/assessments` | `V` + exact target/revision + D09 no self-verification | UC-011 |
+| POST | `/retirements` | **BLOCKED U01:** Contributor + separately approved `T_C`, D11 audit | UC-013 |
+
+The two citation-attachment routes are **additional candidate interface choices**, not mandatory separate use cases. Because revisions are immutable, attaching corroborating evidence must not silently alter the referenced historical meaning; ADR-002 and API review must settle revision/evidence-link lifecycle and concurrency before these routes are accepted.
+
+No standalone `/conflict-resolutions` or `/enrichment` route: UC-012 conflict/incompleteness stays inside authorized writes and UC-009 external enrichment stays inside a selected host operation. A future external API adapter must actually improve village information while containing failure, but provider, host and source rights are still unselected. No public registration, mandatory `/login`, broad user CRUD or unapproved admin route is implied by UC-010/015.
+
+**Deferred interface candidates (not in the OpenAPI draft):** bounded `G` audit inspection and D14 scoped `S` access assignment could use API endpoints **or** an authorized operational procedure. Neither requires a standalone public API by policy and neither can execute without U01 real evidence. Their actual interface, recipient scopes and auth design belong to ADR-003.
+
+## 3. Request and response schemas
+
+The [OpenAPI schema catalog](openapi-proposal.json) is the machine-readable starting point. All field names/types below are **technical candidates**. Real public field eligibility, including the use of external/public village identifiers, requires U02 authority.
+
+| Schema | Proposed fields and validation | Required semantic review |
+|---|---|---|
+| `VillageCreate` | `identityContext`, typed `names[]`, `changeReason`, optional affiliation/proximity descriptors | D01 avoids name-only merge; D02 requires at least one `current`/`common` role on new Village. English, coordinates and historical dates may be unknown |
+| `VillageView` | Opaque `id`, `displayName`, optional approved names/geography, `revision` | Every field conditioned on D15/U02; do not return private identifier, sensitive coordinate, internal actor or protected source |
+| `PopulationWrite` | Exact decimal **string** `populationCount`, discriminated `reference` (`year`/`date`/`unknown`), optional `citations[]`, `changeReason` | Count >=0 and integer, zero valid; known date + unknown source accepts **incomplete**; unknown period + sufficient source may accept incomplete; both unknown reject (D08) |
+| `PopulationRevisionWrite` | Same meaning + required `expectedRevision` | Stale correction -> conflict; never overwrite prior meaning or merge same-year independent reports |
+| `KnowledgeWrite` and `KnowledgeRevisionWrite` | `kind`, `statement`, references, `changeReason`, expected version on revision | Server determines importance, not caller; adequate D16 origin for important new/material historical meaning; material change does not inherit verification |
+| `CitationInput` | **Exactly one** of `sourceRef` or `source` descriptor, plus locator/use context | Multiple citations per exact revision; ordinary metadata and U04 rights are independently checked; no source catalog CRUD is required |
+| `AssessmentWrite` | Discriminated target type/ID/village/revision, evidence context and outcome | Actual V scope and independent same-principal history; must be current meaning; no automatic truth/publication |
+| `RetirementWrite` | Typed target, `expectedRevision`, `changeReason` | Valid separately authorized T_C only (U01); preserve provenance/audit, hide retired information; no DELETE shortcut |
+| `Problem` | `type`, `title`, `status`, `detail`, `code`, optional `requestId`/`invalidParams` | Safe details only; no access scope, private provenance, existence or grant evidence disclosure |
+
+**Precision rule:** Population values are transmitted as canonical decimal strings (example `"1200"`), not JavaScript `number`, to avoid loss of exact integer precision. The JSON Schema regex validates syntactic decimal integers; D08's mixed date/source evidence and retry equivalence require application-level domain validation. No arbitrary population maximum, time boundary, one-observation-per-year uniqueness, or mandatory source field for all records is introduced.
+
+The `CitationInput` source descriptor represents **synthetic design**; an apparently supplied citation does not grant real import rights or automatically make it public, adequate, verified or true.
+
+### Synthetic example: incomplete population admission
+
+**Request body** for a hypothetical authorized `POST /api/v1/villages/{villageId}/population-observations`:
+
+```json
+{
+  "populationCount": "1200",
+  "reference": {"kind": "year", "year": 2000},
+  "citations": [],
+  "changeReason": "Synthetic historical observation for policy test"
+}
+```
+
+**Expected domain disposition:** D08 **accept incomplete** when the real actor has valid `W` scope and all applicable guards pass. Unknown source is preserved and the observation is **not** marked verified. A versioned `201 Created` is an API-design proposal, **not** permission to persist this example today. An exact unchanged resubmission can instead return the existing observation as `200 OK`, without creating a duplicate; independently evidenced same-year observations are not deduplicated by year/value.
+
+Change `reference` to `{"kind":"unknown"}` without adequate traceable evidence: **reject under D08** (PA-09). If the period is unknown but a suitable contextual source is provided, conditional incomplete acceptance is possible (PA-08); no fabricated year.
+
+### Synthetic example: important historical claim
+
+```json
+{
+  "kind": "naming_origin",
+  "statement": "Synthetic historical naming explanation for Example Village.",
+  "citations": [
+    {
+      "source": {
+        "originType": "archive",
+        "originContext": "Synthetic archive record A-1"
+      },
+      "locator": "synthetic item 3"
+    }
+  ],
+  "changeReason": "Document hypothetical source evidence"
+}
+```
+
+This is **not real historical content**. D16's adequate-traceable-origin check, object-scope guard, rights review and D15 publication eligibility are still distinct. The presence of a citation object alone does not make the example admissible.
+
+## 4. List/filter/sort/pagination contract
+
+- **Query:** `GET /api/v1/villages?q=...&sort=name&limit=25&cursor=...` is a hypothetical approved-field search. Names may be duplicated across villages. Search locale/collation, transliteration, supported filter fields and stable name tie-breaker still require explicit design review.
+- **Other lists:** `limit` (candidate range 1–100), opaque `cursor`; population can optionally filter by known `referenceYear`, knowledge by `kind`. Unknown-year observations are not silently assigned a fabricated year or dropped from unfiltered history.
+- **Response:** `{ "items": [...], "page": { "nextCursor": null, "hasMore": false } }`. No unconditional `totalCount`; even the presence and count of protected/retired/unclassified records can be sensitive.
+- **Information-flow ordering:** determine caller policy + approved record/field scope **first**; apply the authorized data predicate before query search/filter/sort/count/pagination; then shape the allowed response. Post-pagination redaction is **not** a substitute.
+- **Cursor safety:** bind cursor to query filters, sort, scope and a consistent position/snapshot strategy; sign/validate if the chosen format could be altered. Define stable tie-breaker, invalid cursor handling and concurrent changes later. No public numeric surrogate exposing protected entities.
+- **List edge cases:** no matches -> `200` with empty items; unknown village in a nested request -> privacy-preserving 404; invalid controls -> structured 400/422 as reviewed. Empty history is not an error.
+
+No actual response field becomes publishable simply because it appears in the OpenAPI proposal. Until U02 is satisfied, public fixtures are examples of **future** eligible responses only.
+
+## 5. HTTP statuses and common structured error
+
+| HTTP status | Candidate meaning |
+|---|---|
+| `200 OK` | Eligible read; successful idempotent exact retry may return existing observation |
+| `201 Created` | Guarded new village/observation/claim/revision/assessment or retirement resource |
+| `204 No Content` | Guarded source-citation attachment that does not require a response representation |
+| `400 Bad Request` | Invalid JSON, parameters or unsupported query syntax |
+| `401 Unauthorized` | Missing/unusable identity proof for a protected operation |
+| `403 Forbidden` | Authenticated caller outside allowed operation/type/object/field scope, where disclosing forbidden status is safe |
+| `404 Not Found` | Unknown target **or** privacy-preserving concealment of protected target existence under reviewed policy |
+| `409 Conflict` | Stale `expectedRevision`, concurrent correction, or documented semantic duplicate/conflict where rejection is appropriate |
+| `422 Unprocessable Content` | Domain validation/evidence failure such as negative/fractional count, missing D16 evidence, D08 both-unknown case |
+| `429 Too Many Requests` | Candidate throttling/rate-limit decision (actual policy pending) |
+| `502/503` | Candidate external-provider dependency failures if surfaced by the selected host operation |
+| `500 Internal Server Error` | Unexpected internal failure; no database/query, private scope or protected audit payload leakage |
+
+**Common error model** proposes the Problem Details JSON format with `Content-Type: application/problem+json` (RFC 9457 semantics), augmented by stable machine-readable `code` and optional `invalidParams`/correlation ID. Exact status mapping and which fields are safe per scope require ADR-003 review. For a protected non-existent target, avoid a behavior that reveals record presence or another village's private information.
+
+Example synthetic validation response:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Validation failed",
+  "status": 422,
+  "detail": "Population value must be a non-negative integer.",
+  "code": "POPULATION_INVALID_COUNT",
+  "invalidParams": [
+    {"name": "populationCount", "reason": "Use a non-negative decimal integer string."}
+  ]
+}
+```
+
+This is a proposed response, **not a live API response or measured test**. Avoid returning stack traces, raw SQL constraints, internal principal IDs, private source contacts or privileged grant/evidence details.
+
+## 6. Authentication, scopes and sensitive operations
+
+The actual authentication mechanism, identity proof, session/token lifecycle and provisioning are **unselected** (UC-010/OQ-016; ADR-003). Do not create a public sign-up/login/recovery requirement without a decision. The OpenAPI bearer placeholder is for documentation tools only.
+
+At minimum, future protected operations will need:
+
+1. A trusted authenticated principal resolved by the selected mechanism.
+2. D09 canonical **operation, information-type, village/object** grant validation and default denial, independent of route/controller role labels.
+3. D14 independent human approval and separately delegated assignment execution for any privileged `T_C` retirement or `G` protected evidence access; **U01 evidence missing**.
+4. D15 **field-level and record-level** eligibility prior to read selection/serialization; **U02 sign-off missing**.
+5. D09 author/material-editor independence for version-specific verification, even if the principal holds several responsibilities.
+6. D11 trusted actor/time/action/target/reason audit in the same DB transaction as an accepted important write; do not trust `principalId`, `verified` or `grant` values from the request body.
+7. D16 adequate source on important newly admitted/materially changed non-population history. D08 population exceptions remain intact.
+
+An otherwise valid authentication credential **grants zero protected permissions** without actual scoped authorizations. On U01-dependent routes no actual privileged execution is permitted.
+
+## 7. Contract verification matrix (future tests, not executed)
+
+| Contract test / condition | Source of truth | Expected outcome |
+|---|---|---|
+| Same village name, different identities | D01/PA-01–PA-03 | No name-only merge, ambiguous matching rejected or clarified |
+| Create without current/common name role | D02/PA-30 | Reject even if English or other name supplied without required role |
+| Zero count; negative/fractional/missing count | D08/PA-04/06/10 | Zero valid, other listed invalid values rejected |
+| Same-year conflicting and corroborating sources | D03/D08/PA-05/11/12 | Preserve independent reports; no auto-winner, no unnecessary exact duplicate |
+| Known year + unknown source; both unknown | D08/PA-07–09 | Conditional accept incomplete versus reject, exactly as adopted |
+| Important history with vague vs adequate origin | D16/PA-19/36/37 | New/material inadequately sourced claim rejected, adequate eligible, no old-content purge |
+| Self-verification and stale revision | D09/PA-17/18/20 | Deny same principal / stale meaning, maintain version-specific assessment |
+| W/V/S/T_C/G matrix outcomes | 56 PM test specs | Scoped guards, no inherited privileges or arbitrary grant escalation |
+| Protected/unclassified fields and retirement | D15/PA-15/35 | No disclosure, including through list totals, filters, cursors or source citation fields |
+| Audit insert failure, concurrent writes | D11/ADR-002 | Transaction rollback, no last-write-wins or committed unaudited change |
+| Invalid query and structured errors | FR-006/025/026 | Stable parameters/error format, no private-data leakage |
+| External integration errors | FR-020/NFR-001–005 | Host behavior remains useful/controlled; no rights-blind automatic import |
+
+All cases currently remain **NOT EXECUTED — SPECIFICATION ONLY**. The implementation phase will turn approved contract examples into unit, HTTP/integration and security tests; actual measurements/k6 are later work.
+
+## 8. Open decisions and M3 acceptance questions
+
+- **ADR-001/ADR-002:** approve actual architecture/framework, relational database/ORM and proposed ERD; PR merges alone have not changed their `PROPOSED` status.
+- **ADR-003:** approve real authentication strategy, how the API derives trusted principal/grants, protected audit and `T_C` interfaces, review independence and field classification enforcement.
+- **Resource contract:** approve opaque IDs, claim kinds, optional citation-attachment routes, a revision representation, public-safe DTOs and whether `POST /assessments` / `POST /retirements` should remain concrete routes or alternative guarded hosts.
+- **Data types:** accept exact decimal strings for count, a precise reference period union, version conflict behavior, validation/error semantics and safe cursor format.
+- **API documentation tooling:** choose API-Dog or separately **agree an equivalent**; this OpenAPI draft can be imported by tools that support OpenAPI 3.1, but generating it does not itself satisfy a documented tool agreement.
+- **External provider:** choose a genuinely useful provider, host workflow, rate/retry/fallback design and actual U04 source-rights clearance before use.
+- **Governance:** formal Phase 2 Exit still **NOT READY/FAIL**; U01/U02/U04/U05 operational evidence unresolved. E12 allows **design docs only**; later implementation needs its own authorization.
+
+**Decision gate:** A reviewer checks all 16 proposed operations against the adopted UCs/policies, confirms no new mandatory workflow or accidental disclosure, and explicitly accepts or revises the contract. **Do not implement from this draft until the required separate decisions are recorded.**
+
+## References
+
+- [Machine-readable proposed OpenAPI contract](openapi-proposal.json)
+- [Phase 3 architecture](../COMPONENT_AND_MODULE_ARCHITECTURE.md), [database ERD](../DATABASE_ERD_AND_DATA_INTEGRITY.md)
+- [Phase 2 domain policy decisions](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [acceptance cases](../../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md)
+- [Requirements](../../requirements/FUNCTIONAL_REQUIREMENTS.md), [constraints](../../requirements/CONSTRAINTS.md), [15 use cases](../../analysis/USE_CASES.md)
+- [Phase 2 formal Exit](../../analysis/PHASE_2_EXIT_REVIEW.md), [E12 limited design authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md)
