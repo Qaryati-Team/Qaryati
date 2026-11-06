@@ -129,6 +129,7 @@ These are rejected **design patterns**, not claims that the unimplemented applic
 - [ ] Complete U01 human grant authority/executor/recipient/scope evidence before live privilege use; U04 real content rights before import.
 - [ ] Review [threat model](../SECURITY_ARCHITECTURE_AND_THREAT_MODEL.md), security tests, secrets handling and incident response plan; no security tests executed yet.
 - [ ] Record real owner/team acceptance, date and selected alternatives; until then this ADR stays **PROPOSED**.
+- [ ] Track U05 independent human findings and closure evidence truthfully; the owner's acceptance of the AI engineering review permits design progression but is **not** a human-independent signoff. Formal Phase 2 Exit remains **NOT READY / FAIL**.
 - [ ] Keep formal Phase 2 Exit **NOT READY/FAIL** and separate implementation gate; E12 permits **design only**.
 
 ## External reference guidance (not a certification claim)
