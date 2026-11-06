@@ -616,6 +616,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "Exact unchanged semantic resubmission: existing observation returned, no unnecessary new observation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PopulationView"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Accepted content under all applicable guards (hypothetical)",
             "content": {
@@ -2066,7 +2076,8 @@
           "names",
           "changeReason"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "At least one name role current/common is required at admission. Server checks context and roles transactionally; JSON Schema cannot enforce all cross-row constraints."
       },
       "VillagePatch": {
         "type": "object",
@@ -2342,7 +2353,8 @@
           "originType",
           "originContext"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Proposed synthetic source descriptor; real evidence/rights remain blocked by U04."
       },
       "CitationInput": {
         "type": "object",
@@ -2362,7 +2374,20 @@
           }
         },
         "required": [],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "sourceRef"
+            ]
+          },
+          {
+            "required": [
+              "source"
+            ]
+          }
+        ],
+        "description": "Exactly one of sourceRef or source is required; sourceRef is not automatically public. Adequacy, rights and provenance remain domain review decisions."
       },
       "CitationView": {
         "type": "object",
@@ -2410,7 +2435,8 @@
           "reference",
           "changeReason"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "D08: reference known + unknown source may accept incomplete; reference unknown requires adequate traceable contextual source; both unknown reject. Schema cannot enforce full evidence sufficiency."
       },
       "PopulationRevisionWrite": {
         "type": "object",
@@ -2551,7 +2577,8 @@
           "statement",
           "changeReason"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Server determines importance (D10) and applies D16; clients cannot self-declare historical importance to bypass provenance."
       },
       "KnowledgeRevisionWrite": {
         "type": "object",
@@ -2734,7 +2761,8 @@
           "assessment",
           "changeReason"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "description": "Server must reject same-principal authored/materially modified claims even if the caller also has a verifier responsibility."
       },
       "AssessmentReceipt": {
         "type": "object",
@@ -2857,6 +2885,7 @@
     "U01": "Privileged real grants/delegations absent; protected actions not operational",
     "U02": "No field-level public disclosure signoff; public representations hypothetical",
     "U04": "No real source import/republication or rights-specific commitment",
-    "U05": "AI technical review accepted for limited design only, not independent human review"
+    "U05": "AI technical review accepted for limited design only, not independent human review",
+    "adrStatus": "ADR-001, ADR-002, Component Architecture and ERD remain PROPOSED despite merged documentation PRs."
   }
 }
