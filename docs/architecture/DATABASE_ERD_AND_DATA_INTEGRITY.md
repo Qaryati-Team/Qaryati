@@ -62,6 +62,11 @@ erDiagram
     POPULATION_REVISION o|--o{ VERIFICATION_ASSESSMENT : possible_target
     KNOWLEDGE_REVISION o|--o{ VERIFICATION_ASSESSMENT : possible_target
     PRINCIPAL ||--o{ CHANGE_AUDIT_EVENT : trusted_actor
+    CHANGE_AUDIT_EVENT ||--|| CHANGE_AUDIT_EVENT_TARGET : identifies
+    VILLAGE o|--o{ CHANGE_AUDIT_EVENT_TARGET : optional_village_target
+    POPULATION_REVISION o|--o{ CHANGE_AUDIT_EVENT_TARGET : optional_population_target
+    KNOWLEDGE_REVISION o|--o{ CHANGE_AUDIT_EVENT_TARGET : optional_knowledge_target
+    INFORMATION_SOURCE o|--o{ CHANGE_AUDIT_EVENT_TARGET : optional_source_target
     PRINCIPAL ||--o{ GRANT_APPROVAL : proposed_approver
     GRANT_APPROVAL ||--o{ GRANT_EXECUTION : executed_under
     PRINCIPAL ||--o{ GRANT_EXECUTION : proposed_executor
@@ -70,9 +75,11 @@ erDiagram
 
 **Assessment target:** only one of `population_revision_id` or `knowledge_revision_id` may be present in a proposed assessment row. The other is NULL; the ERD uses two optional links because each assessment must have **exactly one** typed target. Future assessment of other content types needs an explicit design extension, not a magically enforced polymorphic FK. D09 independence is verified using the full relevant authored/materially edited history, not a `verifier_id != last_editor_id` shortcut.
 
-**Audit target:** `change_audit_event` proposes an immutable `(target_kind, target_id, target_revision_id)` context. Such an open-ended pair **does not have a foreign key to arbitrary target tables**. Before approval, compare this approach with typed event-target association tables; if the generic form is retained, enforce target lookup and immutable context in the same transaction and test integrity extensively. Do not cascade-delete protected evidence.
+**Audit target (M3-F03 refinement, PROPOSED):** Prefer a protected `change_audit_event_target` typed association with exactly one supported target FK per audit event, an explicit mutually exclusive target constraint and same-transaction target validation. The diagram shows **only examples**; name/geography/source/assessment/retirement and grant-related important changes must receive explicit typed coverage and human review before adoption. Preserve server-trusted immutable target context and deny cascade deletion of required audit/source history. An open-ended `(target_kind, target_id)` pair **alone has no database FK** and is not the recommended default. See [focused M3 refinements](M3_CONTRACT_INTEGRITY_REFINEMENT.md).
 
 **All U01 grants are hypothetical**; there are no appointed actual approvers/executors/recipients. The two grant tables illustrate D14 separation, not an authorization to issue or use privileges. Classification decisions likewise remain unapproved under U02.
+
+**Focused M3-F02/F03 design refinement (PROPOSED, November 7):** [review the append-only citation evidence and typed audit-target proposal](M3_CONTRACT_INTEGRITY_REFINEMENT.md). The original 22-table candidate is amended with an optional typed audit-target association (23 candidate tables if chosen); the final schema and target types remain under human review. Citation event revisions are **evidence history**, not mutable claim-meaning revisions.
 
 ## 5. Candidate table catalog — primary/foreign fields
 
@@ -92,11 +99,12 @@ erDiagram
 | `knowledge_revision` | `id UUID PK`, `claim_id FK`, `revision_no`, claim meaning/context, `changed_by_principal_id FK`, materiality, created time | `UNIQUE(claim_id, revision_no)`; retain original+material editors for self-verification test; D16 applies to important new/material revision |
 | `information_source` | `id UUID PK`, available title/issuer/date/URL/origin descriptors, uncertainty/rights-review references | No automatic trust, clearance, publication, globally public source metadata or standalone CRUD requirement |
 | `source_private_contact` | `id UUID PK`, `source_id FK`, restricted contact details | **Protected** in all public projections; separate protection scope |
-| `population_citation` | `(population_revision_id FK, source_id FK, locator)` candidate uniqueness or surrogate PK | Citation context belongs to exact revision; multiple sources and distinct locators allowed; nullable evidence association for D08 incomplete |
-| `knowledge_citation` | `(knowledge_revision_id FK, source_id FK, locator)` candidate uniqueness or surrogate PK | D16 important new/material meaning requires *suitable traceable origin*, not just a populated FK |
+| `population_citation` | `event_id UUID PK`, `population_revision_id FK`, `source_id FK`, locator/context, per-observation `evidence_version`, trusted actor/time, reason | **Proposed append-only citation evidence event** tied to exact meaning revision; parent observation evidence head advances independently of content revision; multiple sources allowed and D08 incomplete remains valid |
+| `knowledge_citation` | `event_id UUID PK`, `knowledge_revision_id FK`, `source_id FK`, locator/context, per-claim `evidence_version`, trusted actor/time, reason | **Proposed append-only citation evidence event**; preserve evidence as-of each revision and D16 initial important-source adequacy; no automatic verification |
 | `principal` | `id UUID PK`, external identity subject/reference, minimal protected state | No token/password scheme selected, principal account fields non-public; recognized identity grants nothing |
 | `verification_assessment` | `id UUID PK`, verifier FK, one typed revision FK, outcome/context/time | CHECK exactly one revision FK; verify current meaning, actual scope and all relevant authors/material editors; a revision does not inherit old assessment |
-| `change_audit_event` | `id UUID PK`, trusted actor FK, event time/action/reason, target kind/id/revision context | Protected append-only evidence in same transaction as important change; polymorphic target FK limitation explicitly open; no auto public access |
+| `change_audit_event` | `id UUID PK`, trusted actor FK, server time/action/reason and protected immutable target context | Protected append-only evidence, same transaction as important change; never public by default, no cascading erase |
+| `change_audit_event_target` (candidate) | `event_id UNIQUE FK`, exactly one typed target FK (village/population revision/knowledge revision/source or separately specified important type) | **PROPOSED** FK integrity alternative to unsafe generic target ID, review completeness for all D11 important changes and no-cascade retention |
 | `grant_approval` | `id UUID PK`, approver FK, intended recipient FK, operation/type/object/evidence/field scope, decision/evidence/period | **U01 not appointed**; approval/issuer evidence must be actual before any privileged grant |
 | `grant_execution` | `id UUID PK`, `grant_approval_id FK`, executor FK, recipient/scope snapshot, time/evidence | Only within separately delegated S authority and matching exact approval; deny self-approved or enlarged assignments |
 | `field_classification_decision` | `id UUID PK`, field group, classification/allowed projection, authority/reviewer FK, evidence/scope/date | **U02 sign-off pending**; absent decision means **non-public**; retirement still a separate visibility condition |
@@ -111,7 +119,7 @@ All identifiers/columns are candidate storage details. No real people, grants, r
 
 **History/heritage (D16):** important new/materially revised historical meaning is only admitted with sufficiently traceable lawful origin; do not falsely apply D08 exceptions to history, do not force books-only evidence, and do not automatically purge previously accepted claims.
 
-**Provenance (D04/D10):** citations are many-to-many **per revision** with locator/context; source contacts remain Protected. Provenance is not a verification result. The source metadata/public citation projection is subject to U02/U04 approvals.
+**Provenance (D04/D10):** citations are many-to-many **per revision** with locator/context; **supplemental evidence is proposed as append-only event history** with separate `evidence_version` per observation/claim and unchanged immutable content meaning. Source contacts remain Protected. Provenance is not a verification result. The source metadata/public citation projection is subject to U02/U04 approvals.
 
 **Verification (D09):** a principal with a scoped Verifier grant cannot verify their own authored or materially modified information, even if holding multiple responsibilities. Evaluate the actual revision plus relevant history; store a version-specific assessment rather than a claim-level always-true `verified` flag.
 
@@ -148,6 +156,8 @@ Cross-table rules **cannot** be guaranteed by a simple row-local CHECK: at-least
 | Accepted important write but audit insert fails | Entire transaction rollback, not content-committed/audit-missing partial success |
 | Material edit and verifier racing | Assessment targets an exact revision and compares current version/history at commit; stale verification denied or remains attached only to old version |
 | Source record later marked restricted | Never widen public source fields; preserve citation traceability internally and recompute public projection by U02/U04 policy |
+| Two concurrent citation-only attachments to current meaning | Both supply `expectedRevision` and `expectedEvidenceVersion`; at most one succeeds for the same evidence head; surviving event receives server-trusted actor/time, citation source, and atomic D11 audit; stale request gets safe 409 |
+| Audit typed target not found or wrong target kind | Reject and roll back the entire important change; never commit detached protected audit evidence |
 | Retirement | Tombstone/visibility status excludes public results and search counts without cascading source/claim/audit deletion |
 | External provider failure | No provider call during write transaction; normalize candidate separately, do not import or publish without U04 rights evidence |
 
