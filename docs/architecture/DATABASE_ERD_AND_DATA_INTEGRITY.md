@@ -67,6 +67,8 @@ erDiagram
     POPULATION_REVISION o|--o{ CHANGE_AUDIT_EVENT_TARGET : optional_population_target
     KNOWLEDGE_REVISION o|--o{ CHANGE_AUDIT_EVENT_TARGET : optional_knowledge_target
     INFORMATION_SOURCE o|--o{ CHANGE_AUDIT_EVENT_TARGET : optional_source_target
+    POPULATION_CITATION o|--o{ CHANGE_AUDIT_EVENT_TARGET : optional_population_evidence_event
+    KNOWLEDGE_CITATION o|--o{ CHANGE_AUDIT_EVENT_TARGET : optional_knowledge_evidence_event
     PRINCIPAL ||--o{ GRANT_APPROVAL : proposed_approver
     GRANT_APPROVAL ||--o{ GRANT_EXECUTION : executed_under
     PRINCIPAL ||--o{ GRANT_EXECUTION : proposed_executor
