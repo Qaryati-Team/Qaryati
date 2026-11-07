@@ -2,7 +2,7 @@
 
 - **Status:** PROPOSED — requires owner/team review. A merged documentation PR is **not** final API or technology approval.
 - **Date:** November 6, 2026
-- **Design artifact:** [OpenAPI 3.1 JSON draft](openapi-proposal.json) (machine-readable, 12 path templates / 16 candidate operations / 27 schema definitions). This is a **design specification**, not application code.
+- **Design artifact:** [OpenAPI 3.1 JSON draft](openapi-proposal.json) (machine-readable, 12 path templates / 16 candidate operations / 28 schema definitions after M3-F02/F05 refinement). This is a **design specification**, not application code.
 - **Authority:** [E12 restricted Phase 3 design authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md), already human-merged as PR #10.
 - **Related designs:** [ADR-001](../adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [Component architecture](../COMPONENT_AND_MODULE_ARCHITECTURE.md), [ADR-002](../adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md), [proposed ERD](../DATABASE_ERD_AND_DATA_INTEGRITY.md); **all remain PROPOSED unless an actual adoption decision is separately recorded.**
 - **Domain authority:** [D01–D16](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [37 PA + 56 PM cases](../../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md), [15 UCs](../../analysis/USE_CASES.md). CON-004 mandates `/api/v1`; CON-008 requires **API-Dog or an agreed equivalent**—export/import tooling decision is still pending.
@@ -38,7 +38,7 @@ Every path begins `/api/v1`. The table enumerates **all 16 operations in the Ope
 | POST | `/assessments` | `V` + exact target/revision + D09 no self-verification | UC-011 |
 | POST | `/retirements` | **BLOCKED U01:** Contributor + separately approved `T_C`, D11 audit | UC-013 |
 
-The two citation-attachment routes are **additional candidate interface choices**, not mandatory separate use cases. Because revisions are immutable, attaching corroborating evidence must not silently alter the referenced historical meaning; ADR-002 and API review must settle revision/evidence-link lifecycle and concurrency before these routes are accepted.
+The two citation-attachment routes remain **optional candidate hosts** rather than mandatory separate use cases. **M3-F02/F05 refinement (PROPOSED):** an attachment appends an immutable source-evidence event tied to the current content revision. It requires **both** `expectedRevision` and `expectedEvidenceVersion`, commits trusted actor/time and D11 protected audit atomically, and returns **201 Created** with an `EvidenceEventReceipt`. It does not mutate the claim's meaning or automatically re-verify/publish it. Stale meaning/evidence heads produce 409, with no successful partial write. The candidate details and alternate new-revision model still require actual owner/team approval; see [focused M3 contract refinement](../M3_CONTRACT_INTEGRITY_REFINEMENT.md).
 
 No standalone `/conflict-resolutions` or `/enrichment` route: UC-012 conflict/incompleteness stays inside authorized writes and UC-009 external enrichment stays inside a selected host operation. A future external API adapter must actually improve village information while containing failure, but provider, host and source rights are still unselected. No public registration, mandatory `/login`, broad user CRUD or unapproved admin route is implied by UC-010/015.
 
@@ -56,6 +56,8 @@ The [OpenAPI schema catalog](openapi-proposal.json) is the machine-readable star
 | `PopulationRevisionWrite` | Same meaning + required `expectedRevision` | Stale correction -> conflict; never overwrite prior meaning or merge same-year independent reports |
 | `KnowledgeWrite` and `KnowledgeRevisionWrite` | `kind`, `statement`, references, `changeReason`, expected version on revision | Server determines importance, not caller; adequate D16 origin for important new/material historical meaning; material change does not inherit verification |
 | `CitationInput` | **Exactly one** of `sourceRef` or `source` descriptor, plus locator/use context | Multiple citations per exact revision; ordinary metadata and U04 rights are independently checked; no source catalog CRUD is required |
+| `CitationAttach` | `expectedRevision`, **`expectedEvidenceVersion`**, `citation`, `changeReason` | Proposal: two concurrency guards, exact revision target, append-only evidence history plus D11 audit; source/actor rights and current scope required |
+| `EvidenceEventReceipt` | `eventId`, `subjectRevision`, `evidenceVersion`, `recordedAt` | Proposed **protected writer-facing** 201 receipt, not a public disclosure authorization; original content revision does not change |
 | `AssessmentWrite` | Discriminated target type/ID/village/revision, evidence context and outcome | Actual V scope and independent same-principal history; must be current meaning; no automatic truth/publication |
 | `RetirementWrite` | Typed target, `expectedRevision`, `changeReason` | Valid separately authorized T_C only (U01); preserve provenance/audit, hide retired information; no DELETE shortcut |
 | `Problem` | `type`, `title`, `status`, `detail`, `code`, optional `requestId`/`invalidParams` | Safe details only; no access scope, private provenance, existence or grant evidence disclosure |
@@ -118,8 +120,8 @@ No actual response field becomes publishable simply because it appears in the Op
 | HTTP status | Candidate meaning |
 |---|---|
 | `200 OK` | Eligible read; successful idempotent exact retry may return existing observation |
-| `201 Created` | Guarded new village/observation/claim/revision/assessment or retirement resource |
-| `204 No Content` | Guarded source-citation attachment that does not require a response representation |
+| `201 Created` | Guarded new village/observation/claim/revision/assessment/retirement resource, or **proposed append-only citation evidence event** |
+| `204 No Content` | Reserved for a future agreed no-body operation, **not** the proposed new citation event (which returns 201 receipt) |
 | `400 Bad Request` | Invalid JSON, parameters or unsupported query syntax |
 | `401 Unauthorized` | Missing/unusable identity proof for a protected operation |
 | `403 Forbidden` | Authenticated caller outside allowed operation/type/object/field scope, where disclosing forbidden status is safe |
@@ -148,6 +150,15 @@ Example synthetic validation response:
 ```
 
 This is a proposed response, **not a live API response or measured test**. Avoid returning stack traces, raw SQL constraints, internal principal IDs, private source contacts or privileged grant/evidence details.
+
+### F05 — Operation-specific responses, cursors and claim scoping (PROPOSED)
+
+- List **GET** paths now document 200/400/429/500 and, for nested village-scoped lists, 404 when a parent cannot be revealed/found; no meaningless write-conflict 409 on simple reads. Detail GET paths document 200/400/404/429/500. Mutation routes retain appropriate 400/401/403/404/409/422/429/500. These response sets remain subject to API acceptance and eventual automated OpenAPI validation.
+- **429** means candidate inbound API throttling, not blanket forwarding of a provider's 429. A 502/503 is only appropriate on a specifically chosen host that exposes dependency failure; no such host is silently selected today.
+- Cursor must be bound to the approved query, scope, stable tie-breaker and the selected consistency strategy. An invalid cursor has a safe validation failure; a protected item's existence is not disclosed through 403/404 distinctions.
+- For a claim associated with several villages, any nested village route validates that the claim belongs to the selected village **and** that the caller is authorized for that exact context. No implication that rights granted for one village expose other village contexts.
+- A writer who submits `expectedEvidenceVersion` must obtain it from an **authorized** operation/receipt; the optional field in a proposed view is not publicly eligible absent U02 sign-off.
+- The OpenAPI `ProposedBearer` remains a placeholder while ADR-003's candidate opaque bearer/revocable-session path versus managed OIDC is evaluated. No credentials or scopes are issued by documentation.
 
 ## 6. Authentication, scopes and sensitive operations
 
