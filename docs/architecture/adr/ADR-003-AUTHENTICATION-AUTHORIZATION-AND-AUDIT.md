@@ -40,6 +40,18 @@ Design boundaries:
 
 No public signup, password reset, separate editorial approval queue, universal grant API, mandatory frontend or new product actor is introduced.
 
+### M3-F04 proposed authentication refinement — not yet selected
+
+**Status remains PROPOSED.** The [M3 focused contract review](../M3_CONTRACT_INTEGRITY_REFINEMENT.md) recommends retaining opaque bearer + revocable server-side sessions as the local credential option and approved managed OIDC as an alternative, **without** claiming either is adopted. Before ADR-003 acceptance, the owner/team must explicitly decide:
+
+- Principal provisioning and disabling, independently of content roles; no implied public registration.
+- Credential trust/issuer, access-token format, optional cookie vs bearer, issuance and validation, storage, active/expired/revoked session checks, credential lifecycle and incident handling. No credential is created by this document.
+- Exact operation/type/village and evidence/field scope checks **after** trusted identity resolution, plus D14 real independently approved grants (U01 still missing).
+- The compatibility update to the [OpenAPI draft](../api/openapi-proposal.json): its `ProposedBearer` declaration is a **placeholder** with no selected login endpoint, token TTL or issuer.
+- Synthetic contract tests for missing/revoked token, forged actor/role headers, privilege escalation and same-principal verification prohibition, without treating synthetic principals as real authorization.
+
+No independent human signoff, U01 appointment, U02 field approval, U04 rights or Phase 4/5 code authorization is inferred from this recommendation.
+
 ## 3. Authentication alternatives and trade-offs
 
 | Option | Benefits | Risks / costs | Proposed disposition |
