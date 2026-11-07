@@ -7,6 +7,8 @@
 - **Planning output:** [Team implementation backlog](PHASE_3_IMPLEMENTATION_BACKLOG.md) (**proposed; all package leads/reviewers unassigned**).
 - **Decision owner:** Project Owner (actual decision must be explicitly given and recorded); actual independent technical reviewers are **UNASSIGNED**. An AI document audit cannot be characterized as human signoff.
 
+**November 7 technical assessment:** The assistant independently evaluated the merged Phase 3 *design documents* in the [M3 engineering assessment](PHASE_3_M3_ENGINEERING_ASSESSMENT.md), with a [precise owner decision slate](PHASE_3_M3_OWNER_DECISION_SLATE.md). Static design coverage is substantial, but F02 citation-evidence immutability, F03 audit-target integrity, F04 authentication selection and F05 REST details still require explicit decisions/changes. **This does not mark any formal M3 review item PASS** or fulfill U05 independent human signoff; M3 remains **NOT ACCEPTED / REVIEW REQUIRED**.
+
 ## 1. Purpose and interpretation
 
 M3 is an **architecture design acceptance**, not simply the presence of documents in the Git repository. Pull requests #11–#16 merged proposed Phase 3 materials, but ADR-001/002/003 and the component/ERD/API/security/integration/testing/deployment artifacts still say **PROPOSED**. A human merge of a proposal does **not** automatically make its design decision ACCEPTED.
