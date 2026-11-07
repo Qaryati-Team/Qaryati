@@ -56,6 +56,17 @@ Proposed abstract interface: `UnitOfWork.run<T>(work: (tx: TxContext) => Promise
 - Historical counts use PostgreSQL `NUMERIC` with an integer-value CHECK and nonnegative CHECK **without an arbitrary business upper bound**. Convert to/from lossless decimal **strings** in JavaScript API contracts; never coerce large counts through unsafe JS `number`.
 - Verification points to a **specific meaning/revision**. Verify against all relevant authors/material editors of that meaning; any material revision requires reassessment, without transferring old verification.
 
+### M3-F02/F03 refinement candidate — citation history and audit references
+
+This is a **PROPOSED design refinement, not a selected ORM/schema**. See the [focused M3 contract review](../M3_CONTRACT_INTEGRITY_REFINEMENT.md).
+
+- Keep the claim's content revision immutable; record *supplementary* citations as append-only evidence events with typed revision/source FKs, trusted actor/time, source locator and the observation/claim's monotonically increasing **evidenceVersion**. The current meaning revision and current evidence head are separate concurrency controls.
+- Require both `expectedRevision` and `expectedEvidenceVersion` on a candidate citation-only request; in the same transaction, check current head, append evidence, advance head and append required D11 protected audit. Preserve as-of source history; do not transfer an old verification to material new meaning.
+- Treat a material factual change as a **new content revision**, not as citation-only supplementation. D16 admission sufficiency is not retroactively bypassed by later source additions; D08 remains independently applicable to population.
+- Prefer an explicitly typed `change_audit_event_target` association with FKs and exactly one supported target per event, while retaining immutable audit context; review coverage across village, geography, revision, sources, assessments and other important targets. No general `target_kind + target_id` pair should be described as enforcing foreign-key integrity.
+- Typed association adds a candidate physical table to the earlier 22-table outline; table count and exact constraints are **not final**. Application checks alone do not replace the requirement to review typed target consistency for each supported operation.
+- Test stale evidence-head 409, concurrent source attachments, idempotent equivalence, source/citation append failure, audit rollback, old as-of evidence and unchanged verifier independence before schema acceptance.
+
 ## 6. Database integrity strategy
 
 | Rule / risk | Database enforcement candidate | Application policy enforcement |
@@ -71,7 +82,7 @@ Proposed abstract interface: `UnitOfWork.run<T>(work: (tx: TxContext) => Promise
 | Public visibility | No blanket DB boolean grants public access by default | D15 approved field+record projection **before** filter/sort/count/pagination; retired excluded |
 | Real sources | Protected source metadata; no cascading delete | U04 rights and use clearance before importing/releasing any real content |
 
-Foreign keys protect only their exact typed relationships. If audit records use `(subject_kind, subject_id)` across heterogeneous target tables, there is **no automatic FK** for that pair; the team must explicitly test transaction-time target validation and immutable event context, or select typed audit target links before implementation. Do not misrepresent polymorphic references as referentially safe.
+Foreign keys protect only their exact typed relationships. **M3-F03 recommends typed audit-target associations**, but this is not yet an accepted physical model. If a generic `(subject_kind, subject_id)` is selected instead, it has **no automatic target FK**, and must be justified with immutable context and same-transaction target validation tests. Do not misrepresent polymorphic references as referentially safe.
 
 ## 7. Candidate indexes and native SQL
 
