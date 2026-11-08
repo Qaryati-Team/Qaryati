@@ -43,7 +43,7 @@ No public signup, password reset, separate editorial approval queue, universal g
 
 ### M3-F04 E13-selected authentication direction — implementation trust path pending
 
-**Direction accepted in E13; concrete provisioning remains pending.** The [M3 focused contract review](../M3_CONTRACT_INTEGRITY_REFINEMENT.md) proposed opaque bearer + revocable server-side sessions, which the owner has now selected. Managed OIDC remains a documented alternative, **not** the selected implementation. Before ADR-003 acceptance, the owner/team must explicitly decide:
+**Direction accepted in E13; concrete provisioning remains pending.** The [M3 focused contract review](../M3_CONTRACT_INTEGRITY_REFINEMENT.md) proposed opaque bearer + revocable server-side sessions, which the owner has now selected. Managed OIDC remains a documented alternative, **not** the selected implementation. Before **final detailed ADR-003/M3 security acceptance**, the owner/team must explicitly decide:
 
 - Principal provisioning and disabling, independently of content roles; no implied public registration.
 - Credential trust/issuer, access-token format, optional cookie vs bearer, issuance and validation, storage, active/expired/revoked session checks, credential lifecycle and incident handling. No credential is created by this document.
@@ -57,13 +57,15 @@ No independent human signoff, U01 appointment, U02 field approval, U04 rights or
 
 | Option | Benefits | Risks / costs | Proposed disposition |
 |---|---|---|---|
-| **A. Short-lived opaque bearer + server-side session** | Simple API clients, server-side revoke and current active-principal checks, avoids trusted role claims in token | Session persistence and safe issuance/revocation/secret handling required; stolen bearer remains powerful until revoked/expired | **Recommended candidate for locally controlled backend** |
-| **B. Managed OIDC with validated access token** | Outsourced identity verification and potentially mature multifactor support | Approved provider and deployment availability needed; issuer/audience/signature/key-rotation checks and local scopes still required | **Prefer if a trusted provider and team agreement actually exist** |
+| **A. Short-lived opaque bearer + server-side session** | Simple API clients, server-side revoke and current active-principal checks, avoids trusted role claims in token | Session persistence and safe issuance/revocation/secret handling required; stolen bearer remains powerful until revoked/expired | **E13-selected direction; actual provisioning, TTL, revocation and credential implementation pending** |
+| **B. Managed OIDC with validated access token** | Outsourced identity verification and potentially mature multifactor support | Approved provider and deployment availability needed; issuer/audience/signature/key-rotation checks and local scopes still required | **Documented alternative, not E13-selected** |
 | **C. Local stateless JWT** | Easy distributed signature verification | Revocation and stale scopes, key rotation, alg/issuer/audience handling; still requires DB authorization lookup | Viable, not unconditional default |
 | **D. Server-managed secure browser cookie session** | Browser workflow with revocation | Needs CSRF defenses, cookie security and a browser-client decision not mandated by the assignment | Conditional alternative |
 | **E. Shared permanent API key for human operations** | Little setup | Cannot reliably attribute separate humans and enforce bounded grant scopes | Reject |
 
 These trade-offs are qualitative, not benchmark results. **No token TTL, identity provider, encryption key, MFA requirement or password policy is selected here.** If local credentials are later chosen, apply an established password hashing design, login throttling and secure credential storage; use OWASP/NIST guidance during implementation review. If opaque bearer is selected, generate credentials using a CSPRNG, store a suitably protected token digest/server session, send over TLS in authorization headers rather than URLs, expire/revoke them, and never log raw credentials.
+
+**Detailed review checkpoints:** [M3 contract conformance specification](../M3_DETAILED_CONTRACT_REVIEW.md) AUTH-01–07 defines future negative-test oracles. E13 technology acceptance does **not** approve an operational token issuer, default principal, token storage implementation or U01 grants.
 
 ## 4. Authentication is not authorization
 
