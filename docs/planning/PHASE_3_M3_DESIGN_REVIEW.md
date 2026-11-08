@@ -1,21 +1,23 @@
 # M3 — Phase 3 Architecture and Design Acceptance Review
 
-- **Review packet status:** PREPARED / **M3 APPROVAL NOT YET RECORDED**. No team/owner acceptance, reviewer name or approval date is invented.
+- **Review packet status:** **E13 OWNER TECHNICAL DIRECTIONS APPROVED (November 8, 2026); FINAL M3 NOT ACCEPTED / REVIEW REQUIRED**. No independent human reviewer or final M3 approval is invented.
 - **Prepared:** November 6, 2026
 - **Authorization:** [E12 — restricted Phase 3 design documentation](PHASE_3_DESIGN_AUTHORIZATION.md), already human-merged in [PR #10](https://github.com/Qaryati-Team/Qaryati/pull/10).
 - **Formal Phase 2 Exit:** [NOT READY / FAIL](../analysis/PHASE_2_EXIT_REVIEW.md); remaining U01/U02/U04/U05 tracked by [Issue #8](https://github.com/Qaryati-Team/Qaryati/issues/8).
 - **Planning output:** [Team implementation backlog](PHASE_3_IMPLEMENTATION_BACKLOG.md) (**proposed; all package leads/reviewers unassigned**).
 - **Decision owner:** Project Owner (actual decision must be explicitly given and recorded); actual independent technical reviewers are **UNASSIGNED**. An AI document audit cannot be characterized as human signoff.
 
-**November 7 technical assessment:** The assistant independently evaluated the merged Phase 3 *design documents* in the [M3 engineering assessment](PHASE_3_M3_ENGINEERING_ASSESSMENT.md), with a [precise owner decision slate](PHASE_3_M3_OWNER_DECISION_SLATE.md). Static design coverage is substantial, but F02 citation-evidence immutability, F03 audit-target integrity, F04 authentication selection and F05 REST details still require explicit decisions/changes. **This does not mark any formal M3 review item PASS** or fulfill U05 independent human signoff; M3 remains **NOT ACCEPTED / REVIEW REQUIRED**.
+**November 7 technical assessment:** The assistant evaluated the merged Phase 3 *design documents* in the [M3 engineering assessment](PHASE_3_M3_ENGINEERING_ASSESSMENT.md), with a [precise owner decision slate](PHASE_3_M3_OWNER_DECISION_SLATE.md). Static design coverage is substantial, but F02 citation-evidence immutability, F03 audit-target integrity, F04 authentication selection and F05 REST details still require explicit decisions/changes. **This does not mark any formal M3 review item PASS** or fulfill U05 independent human signoff; M3 remains **NOT ACCEPTED / REVIEW REQUIRED**.
 
 **Focused follow-up (November 7, PROPOSED):** The [M3 contract-integrity refinement](../architecture/M3_CONTRACT_INTEGRITY_REFINEMENT.md) and its proposed ERD/ADR-002/REST/OpenAPI/ADR-003 amendments address the *design description* of F02–F05. They do **not** resolve those findings as ACCEPTED: citation evidence lifecycle, typed audit FK coverage, actual auth/provisioning selection, and final route semantics still require a real team/owner decision and relevant contract review. Final M3 is **NOT ACCEPTED / REVIEW REQUIRED**; Phase 2 formal Exit remains **NOT READY / FAIL** and E12 remains design-only.
 
+**November 8 E13 owner decision:** The Project Owner explicitly approved [technical directions M3-D01–M3-D10](PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md). ADR-001, ADR-002 and ADR-003 now record **ACCEPTED — TECHNICAL DIRECTION ONLY**. This resolves the prior *owner technical-choice* gap without supplying actual human-independent review, completed contract tests, provider rights, full M3 signoff or implementation authorization. The external provider remains unselected; **U04 is not deferred or closed by E13**. Detailed M3 checks remain NOT REVIEWED or unresolved until actually reviewed.
+
 ## 1. Purpose and interpretation
 
-M3 is an **architecture design acceptance**, not simply the presence of documents in the Git repository. Pull requests #11–#16 merged proposed Phase 3 materials, but ADR-001/002/003 and the component/ERD/API/security/integration/testing/deployment artifacts still say **PROPOSED**. A human merge of a proposal does **not** automatically make its design decision ACCEPTED.
+M3 is an **architecture design acceptance**, not simply the presence of documents in the Git repository. Pull requests #11–#19 merged the Phase 3 design proposals. After actual owner E13 approval, ADR-001/002/003 have **ACCEPTED — TECHNICAL DIRECTION ONLY** statuses; specific component/ERD/API/security/integration/testing/deployment details still require final M3 review. A human merge of a proposal does **not** automatically make its design decision ACCEPTED.
 
-The owner has authorized design work under E12 **despite incomplete formal Phase 2 Exit**, but has **not** approved any specific final stack or wider implementation. Therefore:
+The owner has authorized design work under E12 **despite incomplete formal Phase 2 Exit**, and has now **approved the technical architecture/stack direction in E13**, but **not** final M3 acceptance or implementation. Therefore:
 
 1. This document gathers existing design decisions and open review questions into **one M3 review**.
 2. Every technical acceptance needs the real owner/team decision, considered alternatives, selected option, reviewer(s), date and recorded evidence.
@@ -26,19 +28,19 @@ The owner has authorized design work under E12 **despite incomplete formal Phase
 
 | Design reference | Current recorded status | M3 reviewer must verify |
 |---|---|---|
-| [ADR-001 — Backend Architecture & Framework](../architecture/adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md) | **PROPOSED** | Choose among allowed backend options; evaluate modular monolith vs alternatives for maintainability/security/testability/scalability/development efficiency; record NestJS/TypeScript choice only if accepted |
+| [ADR-001 — Backend Architecture & Framework](../architecture/adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md) | **E13 ACCEPTED — DIRECTION ONLY** | Choose among allowed backend options; evaluate modular monolith vs alternatives for maintainability/security/testability/scalability/development efficiency; record NestJS/TypeScript choice only if accepted |
 | [Module and Component Architecture](../architecture/COMPONENT_AND_MODULE_ARCHITECTURE.md) | **PROPOSED** | Seven candidate capability boundaries, dependency direction, application ports, data/transaction ownership, no direct cross-module repositories |
-| [ADR-002 — Persistence, ORM & Transactions](../architecture/adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md) | **PROPOSED** | Decide relational DB and ORM (PostgreSQL + TypeORM are candidates), raw SQL, append-only revisions, transaction-scoped manager, migration policy |
-| [ERD & Data Integrity Design](../architecture/DATABASE_ERD_AND_DATA_INTEGRITY.md) | **PROPOSED** | Candidate 22-table physical decomposition, 3 ERDs, village/name cardinality, independent population observations, claim-level citations, exact counts, audit references |
-| [REST API Contract](../architecture/api/REST_API_CONTRACT.md) and [OpenAPI draft](../architecture/api/openapi-proposal.json) | **PROPOSED** | Evaluate 12 path templates/16 operations/27 schemas, /api/v1, request validation/error model, U02-safe read DTOs, expected revision, cursor and authentication placeholder |
-| [ADR-003 — Authentication, RBAC & Protected Audit](../architecture/adr/ADR-003-AUTHENTICATION-AUTHORIZATION-AND-AUDIT.md) | **PROPOSED** | Actually choose auth method/provisioning and validate D09/D14 default-deny scoped grants, D15 projection, D11 audit |
+| [ADR-002 — Persistence, ORM & Transactions](../architecture/adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md) | **E13 ACCEPTED — DIRECTION ONLY** | Decide relational DB and ORM (PostgreSQL + TypeORM are candidates), raw SQL, append-only revisions, transaction-scoped manager, migration policy |
+| [ERD & Data Integrity Design](../architecture/DATABASE_ERD_AND_DATA_INTEGRITY.md) | **PROPOSED** | Candidate 22-table decomposition plus proposed typed audit-target association, 3 ERDs, village/name cardinality, independent population observations, claim-level citations, exact counts, audit references |
+| [REST API Contract](../architecture/api/REST_API_CONTRACT.md) and [OpenAPI draft](../architecture/api/openapi-proposal.json) | **PROPOSED** | Evaluate 12 path templates/16 operations/28 schemas, /api/v1, request validation/error model, U02-safe read DTOs, expected revision, cursor and authentication placeholder |
+| [ADR-003 — Authentication, RBAC & Protected Audit](../architecture/adr/ADR-003-AUTHENTICATION-AUTHORIZATION-AND-AUDIT.md) | **E13 ACCEPTED — DIRECTION ONLY** | Actually choose auth method/provisioning and validate D09/D14 default-deny scoped grants, D15 projection, D11 audit |
 | [Threat Model & Security Test Design](../architecture/SECURITY_ARCHITECTURE_AND_THREAT_MODEL.md) | **PROPOSED** | Review 15 qualitative threats and 17 planned tests; all 56 PM outcomes; U01/U02/U04 restrictions and safe logs |
 | [External API Integration](../architecture/EXTERNAL_API_INTEGRATION_DESIGN.md) | **PROPOSED** | Select one genuinely useful provider and host, licensing/rights before real use, timeout/rate/retry/cache/no-cache, safe candidate normalization |
 | [Verification & Performance Plan](../architecture/VERIFICATION_AND_PERFORMANCE_PLAN.md) | **PROPOSED** | Define unit/integration/HTTP/security/provider synthetic tests, 37 PA and 56 PM oracles, k6 or approved equivalent, mandatory read/write workloads and measured optimization |
 | [Docker, Configuration & Deployment](../architecture/DEPLOYMENT_CONFIGURATION_DESIGN.md) | **PROPOSED** | Future Docker clean start, secrets, safe migration/health/backup/logging, no invented deployment host |
 | [Team Backlog and Dependencies](PHASE_3_IMPLEMENTATION_BACKLOG.md) | **PROPOSED** | Work package sequencing, acceptance, owners/reviewers, blocked dependencies and realistic schedule after gate |
 
-**Traceability note:** The design documents were created/reviewed as Markdown and JSON, not runtime artifacts. The security test matrix, k6 plan, Docker steps and provider examples are **NOT EXECUTED**. Actual endpoint/tooling/version choices are not approved just because they appear in a proposed OpenAPI or ADR.
+**Traceability note:** The design documents were created/reviewed as Markdown and JSON, not runtime artifacts. The security test matrix, k6 plan, Docker steps and provider examples are **NOT EXECUTED**. E13 explicitly selects **API-Dog and k6** as tools, but does **not** approve executable endpoints, versions, thresholds, measurements or provider rights.
 
 ## 3. Review findings and verification checklist
 
@@ -58,21 +60,21 @@ For each item record **PASS / CHANGES NEEDED / NOT REVIEWED** and link human rev
 | M3-10 Team readiness | Actual roster with package lead and independent reviewer, defined API/DB interface ownership, coherent dependencies and milestone replan | NOT REVIEWED |
 | M3-11 Governance boundaries | Full Phase 2 Exit and operational U01/U02/U04/U05 status truthfully recognized; actual authorizations/deferrals recorded before affected implementation | NOT REVIEWED |
 
-**M3 current disposition:** **NOT ACCEPTED / REVIEW REQUIRED** (no actual review signatures, ADR selections or final decision). This is not a negative technical finding; it is a factual statement of unrecorded review and approvals.
+**M3 current disposition after E13:** **NOT ACCEPTED / REVIEW REQUIRED**. Owner **technology directions are selected**. Independent technical review, detailed design acceptance, U01/U02/U04/U05 and formal gate evidence are still outstanding; this is not a technical test failure.
 
 ## 4. Technical choices still requiring actual selection
 
 | Topic | Proposed candidate/default | Open review question and acceptable evidence |
 |---|---|---|
-| Architecture | Modular monolith with layered business modules | Does the owner/team explicitly choose this over microservices/minimal-framework options? ADR-001 decision record |
-| Backend | NestJS + TypeScript | Does the team accept onboarding and governance of imports, testing framework/version? ADR-001 |
-| DB and ORM | PostgreSQL + TypeORM | Does the team choose this combination instead of Prisma/another relational option, plus revision and transaction strategy? ADR-002 |
-| Identity/authentication | Opaque short-lived bearer + server-side session; managed OIDC alternative | Who owns credentials? Selected client model, provisioning, revocation, issuer/session configuration and safe storage? ADR-003 |
+| Architecture | **E13-selected Modular Monolith + layers** | Does the owner/team explicitly choose this over microservices/minimal-framework options? ADR-001 decision record |
+| Backend | **E13-selected NestJS + TypeScript** | Does the team accept onboarding and governance of imports, testing framework/version? ADR-001 |
+| DB and ORM | **E13-selected PostgreSQL + TypeORM** | Does the team choose this combination instead of Prisma/another relational option, plus revision and transaction strategy? ADR-002 |
+| Identity/authentication | **E13-selected opaque bearer + revocable session**; OIDC alternative documented | Who owns credentials? Selected client model, provisioning, revocation, issuer/session configuration and safe storage? ADR-003 |
 | Audit-target integrity | Open typed-FK vs validated immutable polymorphic context | Must demonstrate reference integrity rather than assuming a universal InformationTarget table |
 | Public projections | U02's 15 field groups are initial candidates | Who is actual authorized classification decision authority/reviewer? Exact field-level signoff is needed before publication |
 | Source/provider | Candidate geography lookup; no provider chosen | Which provider and legal/rights/attribution/quotas, and does the host actually improve village information? U04 and integration review |
-| Documentation tool | API-Dog or explicitly agreed equivalent | Actual tool agreement and import check to satisfy CON-008 |
-| Load-test tool | k6 recommended; equivalent needs approval | Owner/team selection, actual workload, data sizes, numeric target/thresholds and evidence capture |
+| Documentation tool | **E13-selected API-Dog** | Actual tool agreement and import check to satisfy CON-008 |
+| Load-test tool | **E13-selected k6** | Owner/team selection, actual workload, data sizes, numeric target/thresholds and evidence capture |
 | Deployment | One API + relational DB Docker setup candidate | How will instructor review it, and which host/network (if any) is required? CON-006/016 |
 | Schedule/team | Backlog workstreams, no assigned contributors | Actual GitHub roster/availability and critical-path replan; cannot assume earlier Nov 1–4 target was met |
 
@@ -87,7 +89,7 @@ A reviewer may request changes or **explicitly bounded technical deferrals** wit
 | **B-03 / U02** | Actual field-by-field public/protected decisions across 15 groups and authorized decision maker/reviewer | No real public field/data exposure; proposed R DTO is not permission | Signed/recorded field decisions, rights/sensitivity exceptions and safe projection review |
 | **B-04 / U04** | Real source ownership, provenance and rights evidence or owner-accepted fully bounded deferral | No real provider data import, republication or source-specific commitments | Actual inventory/rights validation or strictly scoped approved deferral with steward, reviewer, missing evidence, exclusions and checkpoint |
 | **B-05 / Phase 2 Exit** | Evidence-backed formal PASS record | No broad progression to Phase 4/5 implementation | Owner reviews B-01–04 dispositions and records formal Exit PASS with evidence, or retains FAIL |
-| **B-06 / M3 design approval** | Signed choice/acceptance of ADRs, interface, ERD/API/security/integration/test/deployment decisions | Documents are present but still PROPOSED | Complete M3 review and human decision record, update ADR status explicitly |
+| **B-06 / M3 final acceptance** | E13 approved technical direction, but independent review and detailed component/ERD/API/security/integration/test/deployment decisions remain | **Direction approved / final M3 still pending** | Complete detailed M3 review and actual human reviewer evidence; do not infer final PASS from ADR status |
 | **B-07 / Implementation authority** | Separate scoped Phase 4/5 written approval | No code, migrations, Docker, real test runners or runtime integrations | After B-05 and B-06 PASS, owner authorizes exact implementation scope and restrictions |
 | **B-08 / Team allocation** | Actual team usernames/availability and independent reviewers | Work packages remain UNASSIGNED; cannot assign issues responsibly | Team/owner supplies roster and records package ownership |
 
@@ -99,23 +101,23 @@ The following is a review template, **not an approval**:
 
 | Field | Required actual entry |
 |---|---|
-| Decision date | **PENDING — actual recorded date** |
-| Decision authority | **PENDING — Project Owner identity/evidence** |
+| Direction decision date | **November 8, 2026 (E13)**; final M3 date **PENDING** |
+| Owner technical direction authority | **Project Owner — actual [E13 decision](PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md)**; independent review still pending |
 | Independent technical reviewers | **UNASSIGNED — actual names/handles and findings** |
-| ADR-001 architecture/framework | **PROPOSED — ACCEPT / REQUEST CHANGES / REJECT** |
-| ADR-002 DB/ORM/transaction strategy | **PROPOSED — ACCEPT / REQUEST CHANGES / REJECT** |
-| ADR-003 auth/authorization/audit | **PROPOSED — ACCEPT / REQUEST CHANGES / REJECT** |
+| ADR-001 architecture/framework | **E13 ACCEPTED — DIRECTION ONLY**; detailed signoff pending |
+| ADR-002 DB/ORM/transaction strategy | **E13 ACCEPTED — DIRECTION ONLY**; detailed signoff pending |
+| ADR-003 auth/authorization/audit | **E13 ACCEPTED — DIRECTION ONLY**; actual credential/provisioning signoff pending |
 | Component, ERD and API review outcome | **NOT REVIEWED — cite final revisions** |
 | Integration, verification, Docker and backlog review outcome | **NOT REVIEWED — cite final revisions** |
 | Accepted limitations and named checkpoint owners | **PENDING — exact bounded conditions** |
 | M3 outcome | **NOT ACCEPTED / REVIEW REQUIRED** |
 | Implementation authorization | **NOT GRANTED under E12** |
 
-**Proposed signoff procedure:** Human reviewers check the packet, record issue-linked findings and resolutions, and the Project Owner separately accepts the exact technical choices and M3 outcome. Then update each selected ADR status to ACCEPTED in a **separate human-reviewed PR** with decision date and evidence, and record a separately scoped implementation authorization **only after the full Phase 2 Exit**. Do not retroactively backdate acceptance to a documentation merge.
+**Proposed signoff procedure:** Owner E13 technical directions have been recorded and ADR statuses updated in a **human-reviewable PR**. Named human reviewers still must check detailed contract/ERD/security questions and findings; the Project Owner must separately accept the **final M3 outcome**, and issue scoped implementation authorization **only after full Phase 2 Exit PASS**. Do not retroactively backdate acceptance to a documentation merge.
 
 ## 7. Prioritized next actions after this documentation PR
 
-1. Owner/team conducts **one consolidated M3 review** of the packet rather than another requirements-analysis cycle. Decide ADR-001/002/003, review component/API/ERD/security and record comments/approvals with evidence.
+1. **E13 has selected the architecture/stack directions.** Conduct remaining focused M3 review of component/API/ERD/security details, contract-integrity F02–F05 and actual reviewer evidence; do not redo requirements analysis.
 2. Identify actual developer GitHub handles and availability. Assign backlog package owners and distinct reviewers; prioritize gates, foundation, identity, provenance, village and audit dependencies.
 3. Complete [Phase 2 Issue #8](https://github.com/Qaryati-Team/Qaryati/issues/8) U01/U02/U04/U05 evidence or separately approved bounded changes where permitted; record formal Phase 2 Exit outcome truthfully.
 4. Obtain actual full M3 decision and **separate implementation authorization**. Confirm which modules can start and which data/public/privileged operations remain blocked.
@@ -124,7 +126,7 @@ The following is a review template, **not an approval**:
 ## 8. Design phase status summary
 
 - **Present / draft complete:** three substantive ADR proposals, seven proposed logical modules, ERD with three diagrams, OpenAPI with 16 candidate operations, threat model, integration/testing/performance/deployment designs and structured backlog.
-- **Review status:** substantive design decisions and future tool/host options **NOT ACCEPTED** yet.
+- **Review status:** E13 technical architecture/database/auth directions and API-Dog/k6 **APPROVED**, external provider selection **DEFERRED ONLY**; final M3 detailed design and independent review **NOT ACCEPTED** yet.
 - **Implementation status:** no backend code, ORM migration, Docker infrastructure, real source import, issued grant, runtime security test, k6 result or live deployment.
 - **Current gate:** Phase 3 **design documentation authorized**; M3 **REVIEW REQUIRED**; full Phase 2 Exit **NOT READY / FAIL**; Phase 4/5 implementation **NOT AUTHORIZED**.
 
