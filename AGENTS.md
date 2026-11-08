@@ -38,6 +38,15 @@ The final report includes branch, commit hashes/messages, changed files, checks/
 
 The historical Phase 2 boundary below describes the earlier default and remains controlling for all activity **outside this narrow owner exception**.
 
+## E13 — Owner approval of M3 technical directions (2026-11-08)
+
+The Project Owner **explicitly approved M3-D01–M3-D10 technical directions** in the project conversation. This owner decision is recorded in [E13 design approval](docs/planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md) and becomes effective as repository documentation **after the E13 PR is human-merged**. E13 selects **Modular Monolith, NestJS + TypeScript, PostgreSQL + TypeORM, opaque bearer + revocable server-side sessions, scoped access, append-only citation evidence, typed audit-target references, API-Dog, k6, and future single-API-plus-DB Docker direction**. External provider **selection alone** remains deferred pending source rights and host selection; this is **not** U04 rights approval or evidence-backed rights deferral.
+
+- ADR-001/002/003 may be marked **ACCEPTED — TECHNICAL DIRECTION ONLY**, while detailed physical schema, credential provisioning, REST/OpenAPI, audit FK coverage, test evidence, actual reviewer decisions and full M3 gate remain under review.
+- **NO EXPANSION OF E12:** This owner technical decision **does not authorize backend scaffolding, application code, tests/scripts, migrations, Docker infrastructure/deployment, real data import/publication, operational privileged access grants, unclassified field disclosure or provider-specific production commitments**.
+- Formal Phase 2 Exit remains **NOT READY/FAIL**. U01/U02/U04/U05 and actual independent human review remain unresolved; final M3 acceptance and **separate implementation authorization** are still required before implementation.
+- The mandatory Git/PR workflow, human-only merge and **stop all repository work after PR creation** remain binding.
+
 ## Current Phase 2 Step 2.3 boundary
 
 PR #5 was human-merged at `2026-10-27T09:42:46Z`, producing verified main `153caee8f3b6fdc24f9e4f1b050995c8f6ac5e1a`. Step 2.3 records the owner's adopted [D01–D16 and QP/S23 refinements](docs/analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [acceptance specifications](docs/analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) and [review/evidence](docs/analysis/domain/STEP_2_3_POLICY_REVIEW.md). Preserve original assignment catalogs/priorities and stable actor/role/use-case/domain IDs. Historical reviews and unselected policy alternatives remain evidence of earlier stages.
