@@ -4,7 +4,7 @@
     "title": "Qaryati — REST API Contract (DESIGN PROPOSAL)",
     "version": "0.0.0-design",
     "summary": "Step 3.4 proposed API, not a live service or agreed final contract.",
-    "description": "E12 design documents only. Public read schemas are CONDITIONAL on U02 field approval; protected operations are CONDITIONAL on real U01 grants/scopes and later security decision ADR-003. U04 real source rights are unresolved. No backend, migrations, tokens or real data have been issued. M3-F02/F03/F05 proposed refinement: append-only citation evidence with separate head concurrency, typed audit-target integrity and operation-specific status sets. This is still not approved for implementation. E13 accepted technical directions, but final detailed M3/OpenAPI review pending. Public GET schemas deliberately exclude authenticated writer evidenceVersion; create/revise responses use authenticated receipt schemas."
+    "description": "E12 design documents only. Public read schemas are CONDITIONAL on U02 field approval; protected operations are CONDITIONAL on real U01 grants/scopes and later security decision ADR-003. U04 real source rights are unresolved. No backend, migrations, tokens or real data have been issued. M3-F02/F03/F05 proposed refinement: append-only citation evidence with separate head concurrency, typed audit-target integrity and operation-specific status sets. This is still not approved for implementation. E13 accepted technical directions, but final detailed M3/OpenAPI review pending. Public GET schemas deliberately exclude authenticated writer evidenceVersion; create/revise responses use authenticated receipt schemas. Two optional protected citation-head GET helpers provide concurrency read after lost writer receipt; require explicit W Maintain Source Attribution scope and are not public, operational or accepted final API."
   },
   "servers": [
     {
@@ -1973,6 +1973,254 @@
         ],
         "x-policy-gate": "Requires real D09 scoped authority; pending U01 where operational grants apply and U04 for any real sources."
       }
+    },
+    "/api/v1/villages/{villageId}/population-observations/{observationId}/citation-state": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "villageId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Scoped target identity, not an authority proof."
+        },
+        {
+          "in": "path",
+          "name": "observationId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Scoped target identity, not an authority proof."
+        }
+      ],
+      "get": {
+        "tags": [
+          "Provenance"
+        ],
+        "operationId": "getPopulationCitationState",
+        "summary": "Retrieve current population citation concurrency state for explicitly scoped source attribution",
+        "description": "PROPOSED optional auxiliary read inside existing UC-008 Maintain Source Attribution W host; NOT a new permission-matrix operation, G audit inspection, or public R endpoint. Caller must have active and exact Contributor W operation/type/village/object scope. Return only meaning revision and evidence head; no public eligibility or source metadata implied. No app implemented.",
+        "security": [
+          {
+            "ProposedBearer": []
+          }
+        ],
+        "x-policy-guard": "D09 exact Maintain Source Attribution W grant for actual Contributor identity and exact type/village/object. R/V/S/G profile alone never grants access. Privacy-preserving 403/404; D15 no public exposure; no protected audit or private source data.",
+        "x-unresolved-gates": [
+          "U01 active legitimate grant scope evidence; no operational grants presently issued",
+          "Final ADR-003 provisioning and security review",
+          "Final M3 API review / implementation authorization"
+        ],
+        "responses": {
+          "200": {
+            "description": "Guarded metadata only (NOT public field projection), proposed.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Proposed no-store safeguard for scoped metadata.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CitationHeadView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Safe scoped Problem response; 403 vs concealed 404 by reviewed privacy policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe scoped Problem response; 403 vs concealed 404 by reviewed privacy policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe scoped Problem response; 403 vs concealed 404 by reviewed privacy policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe scoped Problem response; 403 vs concealed 404 by reviewed privacy policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Safe scoped Problem response; 403 vs concealed 404 by reviewed privacy policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Safe scoped Problem response; 403 vs concealed 404 by reviewed privacy policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/villages/{villageId}/knowledge-claims/{claimId}/citation-state": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "villageId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Scoped target identity, not an authority proof."
+        },
+        {
+          "in": "path",
+          "name": "claimId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": "Scoped target identity, not an authority proof."
+        }
+      ],
+      "get": {
+        "tags": [
+          "Provenance"
+        ],
+        "operationId": "getKnowledgeCitationState",
+        "summary": "Retrieve current knowledge citation concurrency state for explicitly scoped source attribution",
+        "description": "PROPOSED optional auxiliary read inside existing UC-008 Maintain Source Attribution W host; NOT a new permission-matrix operation, G audit inspection, or public R endpoint. Caller must have active and exact Contributor W operation/type/village/object scope. Return only meaning revision and evidence head; no public eligibility or source metadata implied. No app implemented.",
+        "security": [
+          {
+            "ProposedBearer": []
+          }
+        ],
+        "x-policy-guard": "D09 exact Maintain Source Attribution W grant for actual Contributor identity and exact type/village/object. R/V/S/G profile alone never grants access. Privacy-preserving 403/404; D15 no public exposure; no protected audit or private source data.",
+        "x-unresolved-gates": [
+          "U01 active legitimate grant scope evidence; no operational grants presently issued",
+          "Final ADR-003 provisioning and security review",
+          "Final M3 API review / implementation authorization"
+        ],
+        "responses": {
+          "200": {
+            "description": "Guarded metadata only (NOT public field projection), proposed.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Proposed no-store safeguard for scoped metadata.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CitationHeadView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Safe scoped Problem response; 403 vs concealed 404 by reviewed privacy policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Safe scoped Problem response; 403 vs concealed 404 by reviewed privacy policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Safe scoped Problem response; 403 vs concealed 404 by reviewed privacy policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Safe scoped Problem response; 403 vs concealed 404 by reviewed privacy policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Safe scoped Problem response; 403 vs concealed 404 by reviewed privacy policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Safe scoped Problem response; 403 vs concealed 404 by reviewed privacy policy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3046,6 +3294,27 @@
         ],
         "additionalProperties": false,
         "description": "PROPOSED authenticated W-scoped knowledge create/revision receipt, not a public GET response. Cross-village association must be checked and not leak protected contexts."
+      },
+      "CitationHeadView": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Current immutable meaning revision; not a public disclosure entitlement."
+          },
+          "evidenceVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Current source-evidence stream head; not a source count or verified status."
+          }
+        },
+        "required": [
+          "revision",
+          "evidenceVersion"
+        ],
+        "description": "PROPOSED authenticated source-attribution W-scoped concurrency read only. Not public R or G audit inspection; no citations, private source contacts, principal or audit records."
       }
     },
     "securitySchemes": {
@@ -3065,5 +3334,5 @@
     "U05": "AI technical review accepted for limited design only, not independent human review",
     "adrStatus": "ADR-001, ADR-002, Component Architecture and ERD remain PROPOSED despite merged documentation PRs."
   },
-  "x-m3-review": "E13 approved technology and citation/audit design directions; final detailed M3 acceptance remains pending. Proposed response split: public U02-gated views vs authenticated W write receipts; provider and U04 rights unapproved."
+  "x-m3-review": "E13 direction approved. Protected citation-head GETs are proposed UC-008 W suboperations, not new permission-matrix entries or public audit access. Formal M3/Phase 2 and implementation remain blocked."
 }
