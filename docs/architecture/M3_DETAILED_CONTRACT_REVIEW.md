@@ -97,8 +97,14 @@ The E13 selection supports OpenAPI HTTP bearer **transport description**, but th
 | **API-06** | Multi-village claim nested route checks actual claim-village association and object scope; another village's protected context is not returned |
 | **API-07** | Owner-selected **API-Dog** imports final reviewed OpenAPI contract in an authorized stage; lint/import status is **NOT EXECUTED** here |
 | **API-08** | External provider unavailable/429/timeout is handled in a selected host, but no 502/503 is advertised on unrelated routes; provider selection and U04 rights remain blocked |
+| **API-09 (NEW PROPOSAL)** | Scoped contributor with exact *Maintain Source Attribution W* on the target may read only `revision` and `evidenceVersion` at the optional `.../citation-state` host; no private source contacts/actor/audit content, and cache must not store response | 
+| **API-10 (NEW PROPOSAL)** | Anonymous consumer, out-of-village Contributor, V-only Verifier or S/G-only Maintainer cannot read the protected citation-state head by profile alone; use privacy-safe 401/403/404 without existence leakage |
 
-**Contract clarification included in this design PR:** The updated [OpenAPI draft](api/openapi-proposal.json) now **removes `evidenceVersion` from `PopulationView` and `KnowledgeView` public GET schemas** and uses separate `PopulationWriteReceipt` and `KnowledgeWriteReceipt` schemas for protected create/revision responses. This is a **proposed** schema separation, not a U02 authorization or executed API test. How an existing authorized writer securely reads the current evidence head (if their earlier receipt was lost) still requires a reviewed interface choice; no new protected endpoint is silently added. The E13-selected bearer-session direction is reflected in OpenAPI's transport description while provisioning remains unselected.
+**Concrete proposed contract refinement:** [OpenAPI](api/openapi-proposal.json) preserves the prior public-vs-writer schema split: `PopulationView` and `KnowledgeView` never include `evidenceVersion`; authorized write receipts do. This design now additionally proposes **two OPTIONAL authenticated GET citation-state helpers**, one for population and one for knowledge, for an existing UC-008 `Maintain Source Attribution` W use case. They return only `CitationHeadView` (`revision`, `evidenceVersion`), require exact operation/type/village/object scope, and return neither private source citations nor G-protected audit evidence. This is an explicit contract option for safely recovering a lost/stale writer receipt, **not** a newly adopted product permission, approved credential mechanism or public field classification. E13's bearer transport direction is selected; actual provisioning remains pending.
+
+### F05 option decision required before final M3 signoff
+
+**Accept the proposed protected W-scoped citation-state read** (two optional GETs, not new matrix rows), **request changes**, or **reject and specify an equally safe concurrency-head recovery mechanism**. Reviewer must verify no extension of W beyond the canonical operation/type/village/object scope, no public `evidenceVersion`, no G/audit inspection leakage and no unapproved provider/source rights. The two new contracts are **design candidates**, not accepted APIs or implementation authorization.
 
 ## 6. Reviewer disposition sheet — no invented approvals
 
@@ -108,7 +114,7 @@ The E13 selection supports OpenAPI HTTP bearer **transport description**, but th
 | M3-F02 citation history/concurrency | **E13 ACCEPTED** | CV-01–07 proposal; finalize snapshot/head and retry semantics | **UNASSIGNED / NOT REVIEWED** |
 | M3-F03 audit typed targets | **E13 ACCEPTED** | Typed target matrix; final FK coverage/retirement semantics pending | **UNASSIGNED / NOT REVIEWED** |
 | M3-F04 auth | **E13 ACCEPTED** | Opaque revocable-session direction; provisioning and exact lifecycle pending | **UNASSIGNED / NOT REVIEWED** |
-| M3-F05 REST/API | **E13 ACCEPTED** | Public-vs-writer receipt schema split **drafted**; secure evidence-head retrieval, U02 fields, cursor strategy and final contract review pending | **UNASSIGNED / NOT REVIEWED** |
+| M3-F05 REST/API | **E13 ACCEPTED** | Public-vs-writer receipt schema split **drafted**; two optional guarded citation-head read hosts **proposed**, not signed off; U02 fields, cursor and final contract review pending | **UNASSIGNED / NOT REVIEWED** |
 | M3-F06 provider/tools | **API-Dog + k6 E13 SELECTED; provider choice deferred** | Real rights U04, host choice and provider-specific settings unapproved | **UNASSIGNED / NOT REVIEWED** |
 
 **Required human outcome:** reviewer records the exact document revision, unresolved questions, permitted deferrals, risks and own identity/date; Project Owner separately records the **final M3 verdict** after review. A PR merge is publication of this plan, not a reviewer signature or final design acceptance.

@@ -3,7 +3,7 @@
 - **Status:** PROPOSED — requires owner/team review. A merged documentation PR is **not** final API or technology approval.
 - **Date:** November 6, 2026
 - **E13 tool decision (November 8, 2026):** Project Owner explicitly selected **API-Dog** for documentation and approved the focused API-refinement direction M3-D10. The **exact 16-operation contract, schema fields and client credential flow remain PROPOSED**, and no API-Dog import or endpoint test has been performed. [E13 decision](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
-- **Design artifact:** [OpenAPI 3.1 JSON draft](openapi-proposal.json) (machine-readable, 12 path templates / 16 candidate operations / 30 schema definitions after M3 public-vs-writer DTO refinement). This is a **design specification**, not application code.
+- **Design artifact:** [OpenAPI 3.1 JSON draft](openapi-proposal.json) (machine-readable, 14 path templates / 18 candidate operations / 31 schema definitions after optional W-scoped citation-state read refinement). This is a **design specification**, not application code.
 - **Authority:** [E12 restricted Phase 3 design authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md), already human-merged as PR #10.
 - **Related designs:** [ADR-001](../adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [Component architecture](../COMPONENT_AND_MODULE_ARCHITECTURE.md), [ADR-002](../adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md), [proposed ERD](../DATABASE_ERD_AND_DATA_INTEGRITY.md); **all remain PROPOSED unless an actual adoption decision is separately recorded.**
 - **Domain authority:** [D01–D16](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [37 PA + 56 PM cases](../../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md), [15 UCs](../../analysis/USE_CASES.md). CON-004 mandates `/api/v1`; CON-008 requires **API-Dog or an agreed equivalent**—export/import tooling decision is still pending.
@@ -18,7 +18,7 @@ An `R` cell in the canonical permission matrix means a *potentially* eligible pu
 
 ## 2. Proposed endpoint and permission matrix
 
-Every path begins `/api/v1`. The table enumerates **all 16 operations in the OpenAPI draft**; resource scope and U02/U04 rights are additional gates, not inferred permissions.
+Every path begins `/api/v1`. The table enumerates **all 18 operations in the OpenAPI draft** (including 2 optional protected citation-state reads); resource scope and U02/U04 rights are additional gates, not inferred permissions.
 
 | Method | Route suffix after /api/v1 | Goal / major guard | Use Case |
 |---|---|---|---|
@@ -36,6 +36,8 @@ Every path begins `/api/v1`. The table enumerates **all 16 operations in the Ope
 | POST | `/villages/{villageId}/knowledge-claims/{claimId}/revisions` | `W`; expected revision; D16 material historical change | UC-007 |
 | POST | `/villages/{villageId}/population-observations/{observationId}/citations` | `W`; candidate evidence attachment with revision/concurrency guard | UC-008 |
 | POST | `/villages/{villageId}/knowledge-claims/{claimId}/citations` | `W`; citation context and D16 evidence, no automatic verification | UC-008 |
+| GET | `/villages/{villageId}/population-observations/{observationId}/citation-state` | **PROPOSED auxiliary UC-008 W read**: current meaning revision + evidence head, exact Maintain Source Attribution W scope, no G audit/source data | UC-008 (scoped W host) |
+| GET | `/villages/{villageId}/knowledge-claims/{claimId}/citation-state` | **PROPOSED auxiliary UC-008 W read**: current meaning revision + evidence head, exact claim/village/type W scope, no protected evidence inspection | UC-008 (scoped W host) |
 | POST | `/assessments` | `V` + exact target/revision + D09 no self-verification | UC-011 |
 | POST | `/retirements` | **BLOCKED U01:** Contributor + separately approved `T_C`, D11 audit | UC-013 |
 
@@ -59,6 +61,7 @@ The [OpenAPI schema catalog](openapi-proposal.json) is the machine-readable star
 | `CitationInput` | **Exactly one** of `sourceRef` or `source` descriptor, plus locator/use context | Multiple citations per exact revision; ordinary metadata and U04 rights are independently checked; no source catalog CRUD is required |
 | `CitationAttach` | `expectedRevision`, **`expectedEvidenceVersion`**, `citation`, `changeReason` | Proposal: two concurrency guards, exact revision target, append-only evidence history plus D11 audit; source/actor rights and current scope required |
 | `EvidenceEventReceipt` | `eventId`, `subjectRevision`, `evidenceVersion`, `recordedAt` | Proposed **protected writer-facing** 201 receipt, not a public disclosure authorization; original content revision does not change |
+| `CitationHeadView` | `revision`, `evidenceVersion` | **PROPOSED authenticated Maintain Source Attribution W-only** current concurrency head. Does not reveal source citations/contacts, audit/verification, actor or private field data; HTTP caching disabled under reviewed policy |
 | `PopulationWriteReceipt` | `observationId`, `villageId`, `revision`, **`evidenceVersion`**, `result` | **Proposed authenticated W-only** receipt for population admission/correction/unchanged resubmission; a public `PopulationView` excludes evidenceVersion |
 | `KnowledgeWriteReceipt` | `claimId`, `villageId`, `revision`, **`evidenceVersion`**, `result` | **Proposed authenticated W-only** receipt for knowledge create/material revision; a public `KnowledgeView` excludes evidenceVersion |
 | `AssessmentWrite` | Discriminated target type/ID/village/revision, evidence context and outcome | Actual V scope and independent same-principal history; must be current meaning; no automatic truth/publication |
@@ -160,8 +163,10 @@ This is a proposed response, **not a live API response or measured test**. Avoid
 - **429** means candidate inbound API throttling, not blanket forwarding of a provider's 429. A 502/503 is only appropriate on a specifically chosen host that exposes dependency failure; no such host is silently selected today.
 - Cursor must be bound to the approved query, scope, stable tie-breaker and the selected consistency strategy. An invalid cursor has a safe validation failure; a protected item's existence is not disclosed through 403/404 distinctions.
 - For a claim associated with several villages, any nested village route validates that the claim belongs to the selected village **and** that the caller is authorized for that exact context. No implication that rights granted for one village expose other village contexts.
-- A writer who submits `expectedEvidenceVersion` must obtain it from an **authorized** operation/receipt; it is now modeled in separate **authenticated W-scoped `PopulationWriteReceipt`/`KnowledgeWriteReceipt` schemas**, and **removed from public `PopulationView`/`KnowledgeView`**. Secure retrieval of an existing evidence head without a prior writer receipt remains a **design-review item**; no new endpoint is silently added.
+- A writer who submits `expectedEvidenceVersion` must obtain it from an **authorized** operation/receipt. Existing `PopulationWriteReceipt`/`KnowledgeWriteReceipt` schemas carry heads after an accepted write, while public `PopulationView`/`KnowledgeView` never expose them. This refinement **proposes two OPTIONAL** authenticated `GET .../citation-state` helpers for a contributor who lost the prior receipt; both require the canonical **Maintain Source Attribution W** operation plus exact type/village/object scope. They return only `revision` and `evidenceVersion` with proposed `Cache-Control: no-store`, and **do not** implement G inspection of protected audit/evidence. No new mandatory domain role, standalone source-catalog workflow or real grant is created.
 - **E13 selected opaque bearer + revocable server-side session as the technical direction.** The OpenAPI `ProposedBearer` remains a **transport placeholder** while actual principal provisioning, issuance, revocation, credentials and security mapping undergo detailed review. No credentials or scopes are issued by documentation.
+
+**Access nuance:** These two candidate citation-state GETs are **not anonymous R**. Route method alone does not imply public access: their OpenAPI security requires the E13-selected (still unimplemented) authentication transport and an actual exact D09 **W Maintain Source Attribution** grant. The protected metadata is not citation content and never bypasses U01/U02/U04 restrictions. 401/403/404 should be privacy-safe and 200 must not expose existence across village boundaries. Any human M3 rejection of these optional GET hosts should be recorded before final API approval.
 
 ## 6. Authentication, scopes and sensitive operations
 
