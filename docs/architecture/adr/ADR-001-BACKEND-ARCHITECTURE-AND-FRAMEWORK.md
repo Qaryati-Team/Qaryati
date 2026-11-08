@@ -1,10 +1,10 @@
 # ADR-001 — Backend Architecture and Framework Selection
 
-- **Status:** PROPOSED — awaiting real Project Owner/team review; **not an adopted technology decision**.
+- **Status:** **ACCEPTED — TECHNICAL DIRECTION ONLY (E13, November 8, 2026)**. Modular Monolith + NestJS + TypeScript selected; detailed architecture/M3 signoff and implementation remain pending.
 - **Date proposed:** November 6, 2026
 - **Phase:** Phase 3 — Architecture and Database Design (design documents only)
 - **Authority:** [E12 restricted Phase 3 authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md), human-merged as [PR #10](https://github.com/Qaryati-Team/Qaryati/pull/10)
-- **Decision owner:** Project Owner / team (approval not yet supplied)
+- **Decision authority:** Project Owner's actual [E13 direction approval](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md); separate human independent review and final M3 acceptance not yet supplied.
 - **Related:** CON-001/002/003/004/005/006/007/014; NFR-005–NFR-015/017; OQ-015/OQ-016/OQ-017; D01–D16.
 
 ## 1. Context and decision drivers
@@ -13,20 +13,20 @@ Qaryati needs one versioned REST backend for village identity, names and geograp
 
 The assignment permits **Spring Boot (Java), Express.js or NestJS (Node.js), Django REST Framework or FastAPI (Python)** (CON-001), and requires relational persistence, an ORM with some justified native SQL, `/api/v1`, authentication/authorization, Docker, at least one external API and at least three ADRs. Framework selection must be justified by **maintainability, security, testability, scalability and development efficiency**.
 
-The team has expressed a JavaScript preference in the project discussion. **This is a language preference, not a signed stack approval.** Time to a working, testable university backend and clear parallel team ownership are important. The conceptual domain model is not a physical table inventory, and policy decisions D01–D16 must not be diluted by technical convenience.
+The team has expressed a JavaScript preference in the project discussion. **This was originally a preference; the Project Owner subsequently selected NestJS + TypeScript as the technical direction in E13.** Time to a working, testable university backend and clear parallel team ownership are important. The conceptual domain model is not a physical table inventory, and policy decisions D01–D16 must not be diluted by technical convenience.
 
-## 2. Proposed decision (for review)
+## 2. E13-accepted technical direction; detailed design for review
 
-**Recommend a modular monolith in a single NestJS + TypeScript Node.js backend**, organized by business capability and internal layers. Deploy the HTTP API as one application initially; keep module interfaces explicit and keep persistence and external services behind application-owned ports.
+**E13 selects a modular monolith in a single NestJS + TypeScript Node.js backend as the technical design direction**, organized by business capability and internal layers. Deploy the HTTP API as one application initially; keep module interfaces explicit and keep persistence and external services behind application-owned ports.
 
 - **Architectural style:** modular monolith with layers inside modules (HTTP/interface → application/use cases → domain rules; infrastructure implements declared ports).
 - **HTTP contract:** REST with base path `/api/v1`; contract-first resource/DTO/error design. HTTP handlers do not implement policy or database transactions themselves.
-- **Persistence:** PostgreSQL **candidate** due to relational model and transactions. **ORM choice, schema, keys, indexes and migrations are not selected by this ADR**; compare TypeORM with alternatives in ADR-002. CON-003 still requires ORM use and appropriate selected native SQL.
+- **Persistence:** E13 separately selects PostgreSQL + TypeORM direction in ADR-002. This ADR does **not** approve exact table schema, indexes, migrations or version pins; those remain under detailed design review. CON-003 still requires ORM use and appropriate selected native SQL.
 - **Security:** design central authenticated-principal resolution and authorization-policy interfaces, but enforce permissions in each protected use case. Scope by operation, information type and object/village context; default deny.
 - **External API:** one replaceable outbound adapter and timeout/failure boundary; provider and rate/retry/cache rules remain a later reviewed decision.
 - **Deployment:** one API container and a relational database planned for Phase 4 only. No Docker/application files are authorized by this design ADR.
 
-This recommendation is **not** an approval to scaffold the application. Do not mark the stack `ACCEPTED` before the authorized team/owner explicitly decides.
+**E13 owner acceptance has now occurred for the architecture/framework direction only.** It is **not** an approval to scaffold the application, deploy, use operational grants or mark full M3 PASS; E12 prohibits implementation.
 
 ## 3. Alternatives evaluated
 
@@ -104,16 +104,16 @@ Do not infer exact throughput, latency, cache TTL, deployment platform, token pr
 - **Publication/rights:** U04 source-rights work remains unresolved. Design only with synthetic fixtures and do not commit to importing external content.
 - **Governance:** [Phase 2 formal Exit is NOT READY/FAIL](../../analysis/PHASE_2_EXIT_REVIEW.md), while E12 allows **only Phase 3 design documentation**. Full Exit closure, actual reviewer decisions and distinct implementation authorization remain required before application work.
 
-## 8. Acceptance questions for Project Owner/team
+## 8. Confirmed owner selections and remaining detailed-review questions
 
-Before changing status to `ACCEPTED`, record a human decision and evidence for:
+**E13 records the owner's actual Modular Monolith + NestJS/TypeScript direction selection**. Remaining technical design and human-review questions include:
 
-1. Do we adopt the **modular monolith** instead of microservices for the first release?
-2. Does the team approve **NestJS + TypeScript** (as opposed to Express or another permitted framework), with a clear onboarding plan?
+1. **E13 selected Modular Monolith.** Confirm its exact module contracts, import boundaries and future review/test ownership.
+2. **E13 selected NestJS + TypeScript.** Choose pinned versions and a practical team onboarding/test plan before implementation.
 3. Are the proposed module boundaries and layered dependency rule acceptable for the component design, without prematurely selecting physical schemas?
 4. Are the unresolved source, classification, operational grant and implementation gates acknowledged?
 
-**If accepted:** Use this ADR as the architecture input to the component design; open ADR-002 for PostgreSQL/ORM and revision/transaction strategy, ADR-003 for authentication/scopes/field disclosure/audit, and contract design after review. **No code is authorized by acceptance of this ADR alone.**
+**Direction accepted by E13:** ADR-002 and ADR-003 now likewise record direction-only acceptance. The component/ERD/API/security *details* still require final M3 review. **No code is authorized by these ADR decisions alone.**
 
 ## 9. References
 

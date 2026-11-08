@@ -2,6 +2,7 @@
 
 - **Status: PROPOSED — PLANNED / NOT EXECUTED.** No passing application tests, metrics, coverage or performance results are claimed.
 - **Date:** November 6, 2026
+- **E13 tool decision (November 8, 2026):** The Project Owner selected **k6** for future read/write performance testing. This is a tool selection, **not an executed test or threshold decision**; see [E13](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
 - **Scope:** E12 design documentation only; code, test runners, infrastructure and real data remain prohibited until separate implementation authorization.
 - **Requirement anchors:** FR-001–FR-026; NFR-001–017 (especially 009, 010, 014, 016); CON-008/009/015; D01–D16 and 37 PA / 56 PM behavior specifications.
 - **Inputs:** [REST and OpenAPI design](api/REST_API_CONTRACT.md), [component architecture](COMPONENT_AND_MODULE_ARCHITECTURE.md), [ERD and transactions](DATABASE_ERD_AND_DATA_INTEGRITY.md), [security threat model](SECURITY_ARCHITECTURE_AND_THREAT_MODEL.md), [external integration design](EXTERNAL_API_INTEGRATION_DESIGN.md), [deployment design](DEPLOYMENT_CONFIGURATION_DESIGN.md).
@@ -73,7 +74,7 @@ Suggested review checkpoints:
 
 ## 6. k6 performance evaluation — design only
 
-**Recommended tool:** k6, which is already named as an allowed assignment tool by CON-009. This document does not record a formal project selection or run a script. The team may approve k6 with no equivalent-tool exception; a different tool needs evidence of approval.
+**E13-selected tool: k6**, named by the assignment in CON-009. Selection is recorded; **no scripts, workload runs, numeric performance targets or measured optimization results exist**. Any later tool change would require a new owner/team decision.
 
 Two **required** workloads under NFR-016:
 - **Read-heavy:** eligible village discovery/search and population-history GETs, with the same synthetic dataset, approved public projection and meaningful query/index coverage. Until U02 sign-offs, **do not simulate ordinary public availability using real records**; synthetic allowed in an authorized isolated test environment only.
@@ -118,7 +119,7 @@ No tests, k6 command, SQL EXPLAIN or performance measurement have been run for t
 
 - [ ] Approve unit/integration/API/security test layers and deterministic synthetic fixture policy.
 - [ ] Approve test ownership, acceptance-case coverage tracking and future evidence/defect format.
-- [ ] Select k6 or approved alternative, decide measurable read/write scenarios and **later numeric thresholds**; do not claim targets/results now.
+- [ ] Use E13-selected k6, decide measurable read/write scenarios and **later numeric thresholds**; do not claim targets/results now.
 - [ ] Approve provider substitute, failure matrix and whether cache/no-cache strategy fits provider rights/limits.
 - [ ] Approve planned Docker clean-start and protected configuration strategy separately.
 - [ ] Confirm real U01/U02/U04/U05 evidence and Phase 2 Exit are **still unresolved**; no implementation under E12.

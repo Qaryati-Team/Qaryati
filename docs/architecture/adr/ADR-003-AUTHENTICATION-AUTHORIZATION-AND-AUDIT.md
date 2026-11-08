@@ -1,7 +1,8 @@
 # ADR-003 — Authentication, Scoped Authorization and Protected Audit
 
-- **Status: PROPOSED.** Owner/team decision not yet recorded; merging design documents does not approve a security stack or grant privileges.
-- **Date:** November 6, 2026
+- **Status: ACCEPTED — TECHNICAL DIRECTION ONLY (E13, November 8, 2026).** Owner selected trusted identity adapter, opaque bearer credentials + revocable server-side sessions, scoped default-deny access and protected atomic audit. Provisioning details, operational grants and final M3 review remain pending.
+- **Originally proposed:** November 6, 2026
+- **Actual owner decision:** [E13 approved technical direction](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md) on November 8, 2026. Not Phase 2 Exit PASS or code authorization.
 - **Authority:** [E12 limited Phase 3 design authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md), design documentation only.
 - **Internal inputs:** [D01–D16 and canonical 56-cell permission matrix](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [37 PA/56 PM acceptance specifications](../../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md), [15-group initial field inventory](../../analysis/domain/FIELD_CLASSIFICATION_INVENTORY.md), [API design](../api/REST_API_CONTRACT.md) and [security threat model](../SECURITY_ARCHITECTURE_AND_THREAT_MODEL.md).
 - **Requirements:** FR-021–026; BR-006/007/013/014; CON-005; NFR-007/011/012/013; UC-010/011/013/014/015; D09/D11/D13/D14/D15/D16.
@@ -26,9 +27,9 @@ D14 U01 approval authority/executor/recipient evidence is **not recorded**, U02 
 
 **Recommend a replaceable trusted identity adapter plus a single application-policy decision contract, enforced inside each protected use case.**
 
-Authentication candidate for this API-centric university backend: **opaque, short-lived bearer credential backed by a server-side revocable session**, with explicitly provisioned principals, no mandatory public registration, and no automatic scope from credentials. This is a **proposal**, not an adopted token format, credential protocol or production token endpoint.
+E13-selected authentication direction for this API-centric university backend: **opaque, short-lived bearer credential backed by a server-side revocable session**, with explicitly provisioned principals, no mandatory public registration, and no automatic scope from credentials. **The technical design direction is approved; exact credential format, enrollment/issuance, protocol settings and operational token endpoint remain unapproved.**
 
-A managed **OIDC** issuer is also suitable if the team has a reliable, approved provider; it may avoid maintaining passwords. Only after actual approval should the team choose an issuer, enrollment/recovery, credential verification, bearer/cookie format, lifecycle, revocation, key rotation, timeout and safe client storage. The OpenAPI ProposedBearer scheme is a **placeholder**, not a token already implemented or issued.
+A managed **OIDC** issuer is also suitable if the team has a reliable, approved provider; it may avoid maintaining passwords. E13 selects the opaque bearer/session direction, but the team still must decide an actual issuer/enrollment/recovery, credential verification, protocol settings, lifecycle, revocation, key rotation, timeout and safe client storage. The OpenAPI ProposedBearer scheme is a **placeholder**, not a token already implemented or issued.
 
 Design boundaries:
 1. **TrustedPrincipalResolver:** validate proof; resolve the stable trusted principal, active state and kind (human/client), never a caller-supplied actor ID.
@@ -40,9 +41,9 @@ Design boundaries:
 
 No public signup, password reset, separate editorial approval queue, universal grant API, mandatory frontend or new product actor is introduced.
 
-### M3-F04 proposed authentication refinement — not yet selected
+### M3-F04 E13-selected authentication direction — implementation trust path pending
 
-**Status remains PROPOSED.** The [M3 focused contract review](../M3_CONTRACT_INTEGRITY_REFINEMENT.md) recommends retaining opaque bearer + revocable server-side sessions as the local credential option and approved managed OIDC as an alternative, **without** claiming either is adopted. Before ADR-003 acceptance, the owner/team must explicitly decide:
+**Direction accepted in E13; concrete provisioning remains pending.** The [M3 focused contract review](../M3_CONTRACT_INTEGRITY_REFINEMENT.md) proposed opaque bearer + revocable server-side sessions, which the owner has now selected. Managed OIDC remains a documented alternative, **not** the selected implementation. Before ADR-003 acceptance, the owner/team must explicitly decide:
 
 - Principal provisioning and disabling, independently of content roles; no implied public registration.
 - Credential trust/issuer, access-token format, optional cookie vs bearer, issuance and validation, storage, active/expired/revoked session checks, credential lifecycle and incident handling. No credential is created by this document.
@@ -140,7 +141,7 @@ These are rejected **design patterns**, not claims that the unimplemented applic
 - [ ] Decide any actual G/S operational route versus an authorized operational procedure, without inventing new mandatory admin workflows.
 - [ ] Complete U01 human grant authority/executor/recipient/scope evidence before live privilege use; U04 real content rights before import.
 - [ ] Review [threat model](../SECURITY_ARCHITECTURE_AND_THREAT_MODEL.md), security tests, secrets handling and incident response plan; no security tests executed yet.
-- [ ] Record real owner/team acceptance, date and selected alternatives; until then this ADR stays **PROPOSED**.
+- [x] Project Owner selected opaque bearer + revocable server-side sessions as E13 technical direction on November 8, 2026. Actual credential-flow details, independent human technical review and final M3 signoff remain open.
 - [ ] Track U05 independent human findings and closure evidence truthfully; the owner's acceptance of the AI engineering review permits design progression but is **not** a human-independent signoff. Formal Phase 2 Exit remains **NOT READY / FAIL**.
 - [ ] Keep formal Phase 2 Exit **NOT READY/FAIL** and separate implementation gate; E12 permits **design only**.
 

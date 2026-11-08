@@ -1,6 +1,7 @@
 # Phase 3.6 — Docker, Configuration and Deployment Design
 
-- **Status: PROPOSED — future implementation plan only.** No Dockerfiles, Compose files, infrastructure, deployment, domain, cloud account or working service have been created.
+- **Status: PROPOSED — future implementation plan only.**
+- **E13 owner direction:** A single API service + relational database with a future Docker-based reproducible topology is approved **as technical direction only**. Host/image versions, secrets and actual infrastructure remain unapproved; [E13](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md). No Dockerfiles, Compose files, infrastructure, deployment, domain, cloud account or working service have been created.
 - **Date:** November 6, 2026
 - **Authority:** [E12 restricted Phase 3 design permission](../planning/PHASE_3_DESIGN_AUTHORIZATION.md), not Phase 4 implementation authorization.
 - **Requirement trace:** CON-006/013/015/016, NFR-009/011/012/013/014/016; [proposed ADR-001](adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [ADR-002](adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md) and [ADR-003](adr/ADR-003-AUTHENTICATION-AUTHORIZATION-AND-AUDIT.md).

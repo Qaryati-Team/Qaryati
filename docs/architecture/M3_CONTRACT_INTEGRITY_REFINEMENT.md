@@ -1,13 +1,13 @@
 # M3 — Focused Contract-Integrity Refinement (F02–F05)
 
-- **Status:** PROPOSED — design choices are recommendations for owner/team review, not approved implementation decisions.
+- **Status:** **E13 ACCEPTED — TECHNICAL DIRECTION ONLY (November 8, 2026)** for append-only citation evidence, typed audit references, opaque revocable-session direction and focused REST amendments. Exact implementation contracts, tests and final M3 signoff remain pending.
 - **Reviewed:** November 7, 2026.
 - **Basis:** [M3 engineering assessment](../planning/PHASE_3_M3_ENGINEERING_ASSESSMENT.md), [owner decision slate](../planning/PHASE_3_M3_OWNER_DECISION_SLATE.md), [ADR-002](adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md), [ERD](DATABASE_ERD_AND_DATA_INTEGRITY.md), [REST contract](api/REST_API_CONTRACT.md), [OpenAPI proposal](api/openapi-proposal.json), [ADR-003](adr/ADR-003-AUTHENTICATION-AUTHORIZATION-AND-AUDIT.md).
-- **Gate:** [E12](../planning/PHASE_3_DESIGN_AUTHORIZATION.md) authorizes design documentation **only**; [Phase 2 Exit](../analysis/PHASE_2_EXIT_REVIEW.md) remains NOT READY / FAIL. U01, U02, U04 and U05 are still unresolved. This addendum does **not** approve the stack, schema, release or code.
+- **Gate:** [E12](../planning/PHASE_3_DESIGN_AUTHORIZATION.md) authorizes design documentation **only**; [Phase 2 Exit](../analysis/PHASE_2_EXIT_REVIEW.md) remains NOT READY / FAIL. U01, U02, U04 and U05 are still unresolved. The owner now selected the **technical direction in E13**, but the addendum does **not** approve final physical schema, runtime, release or code.
 
 ## 1. F02 — Immutable claim meaning and supplemental source evidence
 
-**Recommended design (not yet adopted):** Keep population and knowledge `revision` rows immutable and keep source citations as **append-only, versioned evidence events** related to an exact subject and revision. This separates *meaning revision* from *evidence history* without inventing a new product workflow.
+**E13-accepted design direction (not final physical implementation):** Keep population and knowledge `revision` rows immutable and keep source citations as **append-only, versioned evidence events** related to an exact subject and revision. This separates *meaning revision* from *evidence history* without inventing a new product workflow.
 
 - On initial claim admission, persist any admitted citation evidence and its provenance under the accepted revision in the **same** transaction. D08 permits specifically incomplete population cases; D16 still rejects an important new/material historical assertion without adequate traceable origin at admission.
 - Additional supporting citations do **not** retroactively change the meaning or overwrite the original evidence set. Each new event records its source reference, locator/context, `subject_revision_id`, server-trusted actor/time, reason and monotonically increasing **evidenceVersion** for that observation/claim.
@@ -23,7 +23,7 @@
 
 ## 2. F03 — Audit subject reference integrity
 
-**Recommended design (not yet adopted):** For supported domain subject types, use a **typed audit-target association** with actual FKs from protected audit events to the correct subject table, plus server-trusted immutable context. The conceptual InformationTarget remains a reference role; it does **not** force a universal content supertable.
+**E13-accepted design direction (not final physical implementation):** For supported domain subject types, use a **typed audit-target association** with actual FKs from protected audit events to the correct subject table, plus server-trusted immutable context. The conceptual InformationTarget remains a reference role; it does **not** force a universal content supertable.
 
 - A candidate `change_audit_event_target` association references `change_audit_event` and **exactly one** typed target FK (e.g., village, population revision, knowledge revision, source, verification assessment, **population/knowledge citation evidence events**, or other explicitly supported important change subject). Each type must have an applicable column/association definition before it can be audited under that type.
 - Validate the typed target and relevant revision in the same transaction as the important change and audit append; prohibit missing targets and misleading cross-type IDs; use protected RESTRICT/no-cascade historical retention.
@@ -32,7 +32,7 @@
 
 ## 3. F04 — Authentication trust and authorization boundary
 
-**Recommendation remains a proposal:** A trusted principal resolver and **opaque bearer + revocable server-side session** for an API-oriented university backend, subject to actual owner/team approval. Managed OIDC is an evaluated alternative, not silently discarded.
+**E13-accepted technical direction, with provisioning unresolved:** A trusted principal resolver and **opaque bearer + revocable server-side session** for an API-oriented university backend, selected by the Project Owner under E13. Managed OIDC remains an evaluated alternative, not the selected direction.
 
 - Future enrollment/provisioning is **controlled**, with no mandatory public self-registration. The owner/team must choose actual credential issuance and proof validation, session expiry/revocation, abuse controls, transport, secrets and recovery before any API/security acceptance.
 - A recognized principal has **zero W/V/S/T_C/G permissions by default**. Each protected use case applies D09 exact operation/type/target scope. D14 privileged grant approval is independent human authorization and delegated S execution; **U01 appointments/evidence are absent**.
@@ -53,9 +53,9 @@
 
 | Finding | Current technical action | Still needed for closure |
 |---|---|---|
-| F02 | Proposed append-only citation events, independent evidence head and 201 receipt documented | Human/team accepts semantics; final ORM/ERD/API details and tests reviewed |
-| F03 | Proposed typed audit-target association and reference constraints documented | Select and test exact association/FKs across all important target kinds |
-| F04 | Proposed principal/session trust boundaries detailed; OpenAPI placeholder retained | Owner/team selects auth technology/provisioning, then update ADR-003 and OpenAPI |
-| F05 | Candidate status-code and citation response refinements specified | Human/team accepts revised contract; complete lint/API tool import and future tests |
+| F02 | **E13 accepted append-only evidence-event direction**; evidence head and 201 receipt documented | Final ORM/ERD/API and concurrency/test details still need independent review |
+| F03 | **E13 accepted typed audit-reference direction** | Verify exact target association/FKs across all important kinds and preserve audit history |
+| F04 | **E13 selected opaque bearer + revocable sessions**; OpenAPI placeholder retained | Actual credential provisioning/lifecycle, security configs and API acceptance still pending |
+| F05 | **E13 accepted focused API-refinement direction** | Final route semantics, API-Dog review and later tests still pending |
 
-**M3 remains NOT ACCEPTED / REVIEW REQUIRED** until real owner/team decisions, specific design selection and verification of revised contracts. U01/U02/U04/U05, full Phase 2 Exit and separate implementation authorization remain open. No code, migrations, Docker infrastructure, credentials, privileges, publication or real-source operations are authorized by this proposal.
+**Final M3 remains NOT ACCEPTED / REVIEW REQUIRED** despite E13 owner direction acceptance, until real independent technical reviewers and final detailed contract approval are recorded. U01/U02/U04/U05, full Phase 2 Exit and separate implementation authorization remain open. No code, migrations, Docker infrastructure, credentials, privileges, publication or real-source operations are authorized by this proposal.

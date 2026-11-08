@@ -2,6 +2,7 @@
 
 - **Status:** PROPOSED — requires owner/team review. A merged documentation PR is **not** final API or technology approval.
 - **Date:** November 6, 2026
+- **E13 tool decision (November 8, 2026):** Project Owner explicitly selected **API-Dog** for documentation and approved the focused API-refinement direction M3-D10. The **exact 16-operation contract, schema fields and client credential flow remain PROPOSED**, and no API-Dog import or endpoint test has been performed. [E13 decision](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
 - **Design artifact:** [OpenAPI 3.1 JSON draft](openapi-proposal.json) (machine-readable, 12 path templates / 16 candidate operations / 28 schema definitions after M3-F02/F05 refinement). This is a **design specification**, not application code.
 - **Authority:** [E12 restricted Phase 3 design authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md), already human-merged as PR #10.
 - **Related designs:** [ADR-001](../adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [Component architecture](../COMPONENT_AND_MODULE_ARCHITECTURE.md), [ADR-002](../adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md), [proposed ERD](../DATABASE_ERD_AND_DATA_INTEGRITY.md); **all remain PROPOSED unless an actual adoption decision is separately recorded.**
@@ -201,7 +202,7 @@ All cases currently remain **NOT EXECUTED — SPECIFICATION ONLY**. The implemen
 - **ADR-003:** approve real authentication strategy, how the API derives trusted principal/grants, protected audit and `T_C` interfaces, review independence and field classification enforcement.
 - **Resource contract:** approve opaque IDs, claim kinds, optional citation-attachment routes, a revision representation, public-safe DTOs and whether `POST /assessments` / `POST /retirements` should remain concrete routes or alternative guarded hosts.
 - **Data types:** accept exact decimal strings for count, a precise reference period union, version conflict behavior, validation/error semantics and safe cursor format.
-- **API documentation tooling:** choose API-Dog or separately **agree an equivalent**; this OpenAPI draft can be imported by tools that support OpenAPI 3.1, but generating it does not itself satisfy a documented tool agreement.
+- **API documentation tooling:** use **E13-selected API-Dog** for eventual approved OpenAPI import and review; this OpenAPI draft can be imported by tools that support OpenAPI 3.1, but generating it does not itself satisfy a documented tool agreement.
 - **External provider:** choose a genuinely useful provider, host workflow, rate/retry/fallback design and actual U04 source-rights clearance before use.
 - **Governance:** formal Phase 2 Exit still **NOT READY/FAIL**; U01/U02/U04/U05 operational evidence unresolved. E12 allows **design docs only**; later implementation needs its own authorization.
 
