@@ -1,17 +1,18 @@
 # ADR-002 — Relational Persistence, ORM, Revisions and Transaction Strategy
 
-- **Status:** PROPOSED — pending actual team/Project Owner decision; a merged PR does not by itself approve the stack.
-- **Proposed:** November 6, 2026
+- **Status:** **ACCEPTED — TECHNICAL DIRECTION ONLY (E13, November 8, 2026)**. PostgreSQL + TypeORM, append-only citation evidence, typed audit-reference direction and atomic transactions selected; final physical schema, versions and M3 signoff pending.
+- **Originally proposed:** November 6, 2026
+- **Owner decision:** [E13 technical-direction approval](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md) on November 8, 2026. **No migrations/code authorized**.
 - **Scope:** E12 restricted Phase 3 design documentation only; **not implementation authorization**.
 - **Related:** [Component architecture](../COMPONENT_AND_MODULE_ARCHITECTURE.md), [ADR-001](ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [ERD proposal](../DATABASE_ERD_AND_DATA_INTEGRITY.md), [Phase 2 policies](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [constraints](../../requirements/CONSTRAINTS.md).
 
 ## 1. Decision drivers
 
-Qaryati needs relational identity/relationships, historical competing population observations, claim-level multiple citations, traceable revisions and independent assessment, strict scoped grants and important-change audit (D01–D16). NFR-009/010 require consistency and query design; CON-002 requires a relational database; CON-003 requires an ORM **and** justified selected native/raw SQL use. The team prefers JavaScript/TypeScript, while ADR-001's NestJS choice is still **PROPOSED**.
+Qaryati needs relational identity/relationships, historical competing population observations, claim-level multiple citations, traceable revisions and independent assessment, strict scoped grants and important-change audit (D01–D16). NFR-009/010 require consistency and query design; CON-002 requires a relational database; CON-003 requires an ORM **and** justified selected native/raw SQL use. The team prefers JavaScript/TypeScript; E13 now selects ADR-001's NestJS direction.
 
-## 2. Proposed decision — for review, not yet selected
+## 2. E13-selected persistence direction — detailed design still under review
 
-**Recommend PostgreSQL + TypeORM (Data Mapper / repositories) with application-owned transaction boundaries** for the proposed NestJS/TypeScript modular monolith.
+**E13 selects PostgreSQL + TypeORM (Data Mapper / repositories) with application-owned transaction boundaries as the technical direction** for the proposed NestJS/TypeScript modular monolith.
 
 - Use PostgreSQL's relational foreign keys, CHECK/UNIQUE constraints and indexes for *local* invariants, while retaining domain guards for cross-table meaning, rights, scope and source sufficiency. Do not claim a CHECK constraint can validate foreign-table evidence.
 - Prefer application-owned ports; TypeORM entities remain inside persistence adapters. No module directly imports another module's repository, EntityManager or entity types.
@@ -19,7 +20,7 @@ Qaryati needs relational identity/relationships, historical competing population
 - Default to stable UUID primary keys as technical IDs **without deciding public identifier exposure**. Public IDs and disclosure remain U02-reviewed. No cross-village name uniqueness, no village-year population uniqueness, no cascade deletion of sources/history.
 - Store historical observation and knowledge changes as **append-only revision rows**. A current state can be derived by a strictly versioned current-revision query. Correction never overwrites the previous meaning. Material revision invalidates inherited assessment for the new version.
 - Use a fixed, version-reviewed migration process in **future authorized implementation**; do not use automatic schema sync in shared environments, and do not introduce migration files under E12.
-- Keep PostgreSQL and TypeORM **candidates** until the team/owner explicitly approves this ADR and selects supported versions. TypeORM's transaction and migrations features are documented officially; feature availability and APIs should be checked against the eventual pinned release.
+- **PostgreSQL + TypeORM are now E13-selected directions**; select compatible supported versions, final schema, migrations and the exact transaction/adapter mechanics during detailed M3 review before code. Version-specific behavior requires rechecking against pinned releases.
 
 ## 3. Alternatives and trade-offs
 
@@ -58,7 +59,7 @@ Proposed abstract interface: `UnitOfWork.run<T>(work: (tx: TxContext) => Promise
 
 ### M3-F02/F03 refinement candidate — citation history and audit references
 
-This is a **PROPOSED design refinement, not a selected ORM/schema**. See the [focused M3 contract review](../M3_CONTRACT_INTEGRITY_REFINEMENT.md).
+This is a **E13-accepted design direction, not a final ORM/schema implementation**. See the [focused M3 contract review](../M3_CONTRACT_INTEGRITY_REFINEMENT.md).
 
 - Keep the claim's content revision immutable; record *supplementary* citations as append-only evidence events with typed revision/source FKs, trusted actor/time, source locator and the observation/claim's monotonically increasing **evidenceVersion**. The current meaning revision and current evidence head are separate concurrency controls.
 - Require both `expectedRevision` and `expectedEvidenceVersion` on a candidate citation-only request; in the same transaction, check current head, append evidence, advance head and append required D11 protected audit. Preserve as-of source history; do not transfer an old verification to material new meaning.
@@ -82,7 +83,7 @@ This is a **PROPOSED design refinement, not a selected ORM/schema**. See the [fo
 | Public visibility | No blanket DB boolean grants public access by default | D15 approved field+record projection **before** filter/sort/count/pagination; retired excluded |
 | Real sources | Protected source metadata; no cascading delete | U04 rights and use clearance before importing/releasing any real content |
 
-Foreign keys protect only their exact typed relationships. **M3-F03 recommends typed audit-target associations**, but this is not yet an accepted physical model. If a generic `(subject_kind, subject_id)` is selected instead, it has **no automatic target FK**, and must be justified with immutable context and same-transaction target validation tests. Do not misrepresent polymorphic references as referentially safe.
+Foreign keys protect only their exact typed relationships. **E13 selects typed audit-target associations as the direction**, but not yet a final physical model or full target-FK coverage. If a generic `(subject_kind, subject_id)` is selected instead, it has **no automatic target FK**, and must be justified with immutable context and same-transaction target validation tests. Do not misrepresent polymorphic references as referentially safe.
 
 ## 7. Candidate indexes and native SQL
 
@@ -103,9 +104,9 @@ Index choices and query patterns are hypotheses, to be confirmed with representa
 - Avoid unapproved cascading deletes; retirement is lifecycle/visibility, not data erasure. Exceptional permanent deletion needs separate human decision under D11.
 - No real-data import, publication, operational privileged grant, Docker environment, migration execution or generated ORM code under E12.
 
-## 9. Acceptance checklist — to turn this ADR from PROPOSED to ACCEPTED
+## 9. Remaining detailed-design and implementation prerequisites after E13 direction acceptance
 
-- [ ] Owner/team explicitly select PostgreSQL and the ORM, after reviewing the alternatives; record reviewers and date. Confirm the permitted NestJS choice separately in ADR-001.
+- [x] Project Owner explicitly selected **PostgreSQL + TypeORM** and the **NestJS + TypeScript** direction in E13, November 8, 2026; actual independent human reviewers and final detailed signoff remain unassigned.
 - [ ] Review data/transaction boundaries and demonstrate how the same transaction manager reaches cross-module adapters.
 - [ ] Approve a safe revision model, exact count transport, and error/concurrency choices; verify all D08 and D16 cases remain intact.
 - [ ] Review the [ERD proposal](../DATABASE_ERD_AND_DATA_INTEGRITY.md), including identity/name context, many-to-many citation, protected fields and honest FK limits.
