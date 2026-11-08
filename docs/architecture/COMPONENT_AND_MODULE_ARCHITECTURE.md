@@ -1,6 +1,6 @@
 # Phase 3 — Component and Module Architecture
 
-- **Status:** PROPOSED — design review required; no framework, schema, security mechanism or implementation approved by publication.
+- **Status:** DETAILED MODULE CONTRACTS PROPOSED; **E13-approved architecture direction (November 8, 2026)** is Modular Monolith + NestJS/TypeScript. Detailed interfaces, final M3 review and implementation still require separate approval. [E13](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
 - **Date:** November 6, 2026
 - **Scope:** Design documentation permitted under [E12](../planning/PHASE_3_DESIGN_AUTHORIZATION.md), merged in [PR #10](https://github.com/Qaryati-Team/Qaryati/pull/10).
 - **Preceding decision:** [ADR-001 — Architecture and Framework](adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md) (**still marked PROPOSED**, despite the documentation merge in [PR #11](https://github.com/Qaryati-Team/Qaryati/pull/11)).
