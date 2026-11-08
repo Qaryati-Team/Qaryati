@@ -1,6 +1,7 @@
 # Phase 3 — Proposed Relational ERD and Data Integrity Design
 
 - **Status:** PROPOSED, not an adopted database schema or approved migration plan.
+- **E13 approved technical direction (November 8, 2026):** PostgreSQL + TypeORM, **append-only citation evidence and typed audit target FKs**. The precise table definitions, FK coverage, migrations and constraints remain **PROPOSED** pending final review; [E13](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
 - **Date:** November 6, 2026
 - **Scope:** E12 restricted Phase 3 **design documentation only**; no real-data import, backend code or migrations.
 - **Technology candidates:** PostgreSQL + TypeORM, **pending ADR-002 approval**.
