@@ -39,6 +39,7 @@ The source catalogs/priorities and original 76-row extraction matrix are preserv
 | [E13 — Owner M3 Technical Approval](planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md) | Verbatim owner approval of M3-D01–D10 technical directions, selected ADR stack and tools, deferred provider, and unchanged Phase 2/M3/implementation blockers. |
 | [M3 Owner Technical Decision Slate](planning/PHASE_3_M3_OWNER_DECISION_SLATE.md) | Owner-approved design directions E13 with focused implementation details still pending; no full M3 PASS or code authorization. |
 | [M3 Contract-Integrity Refinement](architecture/M3_CONTRACT_INTEGRITY_REFINEMENT.md) | E13-accepted direction for F02–F05 refinements; detailed FK/credential/contract validation and implementation still pending. |
+| [M3 Detailed Contract Conformance Review](architecture/M3_DETAILED_CONTRACT_REVIEW.md) | Candidate citation/evidence concurrency, typed audit target review matrix, E13 bearer session trust oracles, public-versus-writer API schema separation, and pending human signoff. |
 | [Actors and roles](analysis/ACTORS_AND_ROLES.md) | Five actors, three scoped role responsibilities and the canonical permission reference. |
 | [Use cases](analysis/USE_CASES.md) | UC-001 through UC-015; required outcomes distinguished from candidate workflows. |
 | [Core use-case diagram](analysis/diagrams/CORE_USE_CASE_DIAGRAM.puml) | Core village, history, attribution, authentication and integration goals. |
