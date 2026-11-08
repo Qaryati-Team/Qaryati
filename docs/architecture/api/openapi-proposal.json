@@ -4,7 +4,7 @@
     "title": "Qaryati — REST API Contract (DESIGN PROPOSAL)",
     "version": "0.0.0-design",
     "summary": "Step 3.4 proposed API, not a live service or agreed final contract.",
-    "description": "E12 design documents only. Public read schemas are CONDITIONAL on U02 field approval; protected operations are CONDITIONAL on real U01 grants/scopes and later security decision ADR-003. U04 real source rights are unresolved. No backend, migrations, tokens or real data have been issued. M3-F02/F03/F05 proposed refinement: append-only citation evidence with separate head concurrency, typed audit-target integrity and operation-specific status sets. This is still not approved for implementation."
+    "description": "E12 design documents only. Public read schemas are CONDITIONAL on U02 field approval; protected operations are CONDITIONAL on real U01 grants/scopes and later security decision ADR-003. U04 real source rights are unresolved. No backend, migrations, tokens or real data have been issued. M3-F02/F03/F05 proposed refinement: append-only citation evidence with separate head concurrency, typed audit-target integrity and operation-specific status sets. This is still not approved for implementation. E13 accepted technical directions, but final detailed M3/OpenAPI review pending. Public GET schemas deliberately exclude authenticated writer evidenceVersion; create/revise responses use authenticated receipt schemas."
   },
   "servers": [
     {
@@ -602,21 +602,21 @@
         ],
         "responses": {
           "200": {
-            "description": "Exact unchanged semantic resubmission: existing observation returned, no unnecessary new observation",
+            "description": "Unchanged exact semantic resubmission; authenticated writer-scoped receipt only",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PopulationView"
+                  "$ref": "#/components/schemas/PopulationWriteReceipt"
                 }
               }
             }
           },
           "201": {
-            "description": "Accepted content under all applicable guards (hypothetical)",
+            "description": "PROPOSED: accepted write with authenticated writer-scoped revision/evidence head receipt (not public projection)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PopulationView"
+                  "$ref": "#/components/schemas/PopulationWriteReceipt"
                 }
               }
             }
@@ -708,7 +708,8 @@
           "U02 response projection",
           "U04 if real source used"
         ],
-        "x-policy-gate": "Requires real D09 scoped authority; pending U01 where operational grants apply and U04 for any real sources."
+        "x-policy-gate": "Requires real D09 scoped authority; pending U01 where operational grants apply and U04 for any real sources.",
+        "x-evidence-version-boundary": "Writer receipt contains evidenceVersion; U02-conditional public GET schemas do not. Subsequent evidence attachments need valid W scope and both expected heads."
       }
     },
     "/api/v1/villages/{villageId}/population-observations/{observationId}": {
@@ -849,11 +850,11 @@
         ],
         "responses": {
           "201": {
-            "description": "Accepted content under all applicable guards (hypothetical)",
+            "description": "PROPOSED: accepted write with authenticated writer-scoped revision/evidence head receipt (not public projection)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PopulationView"
+                  "$ref": "#/components/schemas/PopulationWriteReceipt"
                 }
               }
             }
@@ -945,7 +946,8 @@
           "U02 response projection",
           "U04 if real source used"
         ],
-        "x-policy-gate": "Requires real D09 scoped authority; pending U01 where operational grants apply and U04 for any real sources."
+        "x-policy-gate": "Requires real D09 scoped authority; pending U01 where operational grants apply and U04 for any real sources.",
+        "x-evidence-version-boundary": "Writer receipt contains evidenceVersion; U02-conditional public GET schemas do not. Subsequent evidence attachments need valid W scope and both expected heads."
       }
     },
     "/api/v1/villages/{villageId}/knowledge-claims": {
@@ -1094,11 +1096,11 @@
         ],
         "responses": {
           "201": {
-            "description": "Accepted content under all applicable guards (hypothetical)",
+            "description": "PROPOSED: accepted write with authenticated writer-scoped revision/evidence head receipt (not public projection)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/KnowledgeView"
+                  "$ref": "#/components/schemas/KnowledgeWriteReceipt"
                 }
               }
             }
@@ -1190,7 +1192,8 @@
           "U02 response projection",
           "U04 if real source used"
         ],
-        "x-policy-gate": "Requires real D09 scoped authority; pending U01 where operational grants apply and U04 for any real sources."
+        "x-policy-gate": "Requires real D09 scoped authority; pending U01 where operational grants apply and U04 for any real sources.",
+        "x-evidence-version-boundary": "Writer receipt contains evidenceVersion; U02-conditional public GET schemas do not. Subsequent evidence attachments need valid W scope and both expected heads."
       }
     },
     "/api/v1/villages/{villageId}/knowledge-claims/{claimId}": {
@@ -1331,11 +1334,11 @@
         ],
         "responses": {
           "201": {
-            "description": "Accepted content under all applicable guards (hypothetical)",
+            "description": "PROPOSED: accepted write with authenticated writer-scoped revision/evidence head receipt (not public projection)",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/KnowledgeView"
+                  "$ref": "#/components/schemas/KnowledgeWriteReceipt"
                 }
               }
             }
@@ -1427,7 +1430,8 @@
           "U02 response projection",
           "U04 if real source used"
         ],
-        "x-policy-gate": "Requires real D09 scoped authority; pending U01 where operational grants apply and U04 for any real sources."
+        "x-policy-gate": "Requires real D09 scoped authority; pending U01 where operational grants apply and U04 for any real sources.",
+        "x-evidence-version-boundary": "Writer receipt contains evidenceVersion; U02-conditional public GET schemas do not. Subsequent evidence attachments need valid W scope and both expected heads."
       }
     },
     "/api/v1/villages/{villageId}/population-observations/{observationId}/citations": {
@@ -2570,11 +2574,6 @@
           },
           "uncertainty": {
             "type": "string"
-          },
-          "evidenceVersion": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Candidate protected concurrency token; not available to public R without U02 approval. An authorized writer must receive this via approved scoped view/receipt."
           }
         },
         "required": [
@@ -2586,7 +2585,7 @@
           "evidenceState"
         ],
         "additionalProperties": false,
-        "description": "PROPOSED field set; actual field-level public projection requires U02. evidenceVersion is not public by default."
+        "description": "PROPOSED future U02-approved public field projection only. No privileged evidenceVersion/actor/source contact is in this public response schema. U02 signoff and applicable U04 source rights are required before any real public data is returned."
       },
       "PopulationPage": {
         "type": "object",
@@ -2709,11 +2708,6 @@
           },
           "uncertainty": {
             "type": "string"
-          },
-          "evidenceVersion": {
-            "type": "integer",
-            "minimum": 0,
-            "description": "Candidate protected concurrency token; not available to public R without U02 approval. An authorized writer must receive this via approved scoped view/receipt."
           }
         },
         "required": [
@@ -2724,7 +2718,7 @@
           "statement"
         ],
         "additionalProperties": false,
-        "description": "PROPOSED field set; actual field-level public projection requires U02. evidenceVersion is not public by default."
+        "description": "PROPOSED future U02-approved public field projection only. Does not include evidenceVersion or protected provenance/grant/audit fields. Multi-village relevance must not expose a protected village context."
       },
       "KnowledgePage": {
         "type": "object",
@@ -2977,13 +2971,88 @@
         ],
         "additionalProperties": false,
         "description": "Proposed protected writer-facing receipt for an append-only evidence event. No private source contact or actor exposed."
+      },
+      "PopulationWriteReceipt": {
+        "type": "object",
+        "properties": {
+          "observationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "villageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "evidenceVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "created",
+              "revised",
+              "unchanged"
+            ]
+          }
+        },
+        "required": [
+          "observationId",
+          "villageId",
+          "revision",
+          "evidenceVersion",
+          "result"
+        ],
+        "additionalProperties": false,
+        "description": "PROPOSED authenticated W-scoped create/correction receipt. evidenceVersion is never a public GET field. Returning an existing unchanged observation may use HTTP 200 with result=unchanged."
+      },
+      "KnowledgeWriteReceipt": {
+        "type": "object",
+        "properties": {
+          "claimId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "villageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "evidenceVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "created",
+              "revised"
+            ]
+          }
+        },
+        "required": [
+          "claimId",
+          "villageId",
+          "revision",
+          "evidenceVersion",
+          "result"
+        ],
+        "additionalProperties": false,
+        "description": "PROPOSED authenticated W-scoped knowledge create/revision receipt, not a public GET response. Cross-village association must be checked and not leak protected contexts."
       }
     },
     "securitySchemes": {
       "ProposedBearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "ILLUSTRATIVE ONLY: actual identity/token protocol is not selected; requires ADR-003."
+        "description": "E13 (November 8, 2026) selects **opaque bearer credentials with revocable server-side sessions**. This is an OpenAPI transport placeholder only: no token endpoint, provider, actual account, TTL, operational grant or executable auth has been selected or implemented."
       }
     }
   },
@@ -2996,5 +3065,5 @@
     "U05": "AI technical review accepted for limited design only, not independent human review",
     "adrStatus": "ADR-001, ADR-002, Component Architecture and ERD remain PROPOSED despite merged documentation PRs."
   },
-  "x-m3-review": "F02/F03/F04/F05 are proposed focused corrections only; no actual owner/team acceptance, source rights or runtime authorization. Authentication scheme is placeholder."
+  "x-m3-review": "E13 approved technology and citation/audit design directions; final detailed M3 acceptance remains pending. Proposed response split: public U02-gated views vs authenticated W write receipts; provider and U04 rights unapproved."
 }
