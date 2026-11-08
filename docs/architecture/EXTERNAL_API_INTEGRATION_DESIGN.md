@@ -1,6 +1,7 @@
 # Phase 3.6 — External API Integration and Reliability Design
 
 - **Status: PROPOSED.** No provider, license, data import or production connection is approved or implemented.
+- **E13 (November 8, 2026):** Owner **approved deferring provider selection M3-D08** until rights/terms and useful host review. This does **NOT** approve U04 rights, a rights deferral, actual provider access or public content. [E13 record](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
 - **Date:** November 6, 2026
 - **Authority:** [E12 design-only authorization](../planning/PHASE_3_DESIGN_AUTHORIZATION.md); [Phase 2 Exit](../analysis/PHASE_2_EXIT_REVIEW.md) remains NOT READY / FAIL.
 - **Requirements:** FR-020, UC-009, CON-007; NFR-001–005; D01/D04/D07/D09/D10/D15/D16 and U04 source/rights gate.
