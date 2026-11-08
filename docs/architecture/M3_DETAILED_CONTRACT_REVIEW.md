@@ -98,7 +98,7 @@ The E13 selection supports OpenAPI HTTP bearer **transport description**, but th
 | **API-07** | Owner-selected **API-Dog** imports final reviewed OpenAPI contract in an authorized stage; lint/import status is **NOT EXECUTED** here |
 | **API-08** | External provider unavailable/429/timeout is handled in a selected host, but no 502/503 is advertised on unrelated routes; provider selection and U04 rights remain blocked |
 
-**Material review discrepancy:** The current [OpenAPI draft](api/openapi-proposal.json) exposes optional `evidenceVersion` inside the same `PopulationView` / `KnowledgeView` schemas used for both public GETs and protected write responses. The prose says this token is not public without U02, but the schema is not a substitute for a safe public/write projection separation. **A later contract revision should split schemas or remove the token from public-facing views and supply a protected writer receipt.** That change requires a reviewed DTO design, not unauthorized field publication. The E13-selected auth direction is recorded even where older prose still says "unselected."
+**Contract clarification included in this design PR:** The updated [OpenAPI draft](api/openapi-proposal.json) now **removes `evidenceVersion` from `PopulationView` and `KnowledgeView` public GET schemas** and uses separate `PopulationWriteReceipt` and `KnowledgeWriteReceipt` schemas for protected create/revision responses. This is a **proposed** schema separation, not a U02 authorization or executed API test. How an existing authorized writer securely reads the current evidence head (if their earlier receipt was lost) still requires a reviewed interface choice; no new protected endpoint is silently added. The E13-selected bearer-session direction is reflected in OpenAPI's transport description while provisioning remains unselected.
 
 ## 6. Reviewer disposition sheet — no invented approvals
 
@@ -108,7 +108,7 @@ The E13 selection supports OpenAPI HTTP bearer **transport description**, but th
 | M3-F02 citation history/concurrency | **E13 ACCEPTED** | CV-01–07 proposal; finalize snapshot/head and retry semantics | **UNASSIGNED / NOT REVIEWED** |
 | M3-F03 audit typed targets | **E13 ACCEPTED** | Typed target matrix; final FK coverage/retirement semantics pending | **UNASSIGNED / NOT REVIEWED** |
 | M3-F04 auth | **E13 ACCEPTED** | Opaque revocable-session direction; provisioning and exact lifecycle pending | **UNASSIGNED / NOT REVIEWED** |
-| M3-F05 REST/API | **E13 ACCEPTED** | API-01–08; public vs private DTO schema separation and cursor strategy pending | **UNASSIGNED / NOT REVIEWED** |
+| M3-F05 REST/API | **E13 ACCEPTED** | Public-vs-writer receipt schema split **drafted**; secure evidence-head retrieval, U02 fields, cursor strategy and final contract review pending | **UNASSIGNED / NOT REVIEWED** |
 | M3-F06 provider/tools | **API-Dog + k6 E13 SELECTED; provider choice deferred** | Real rights U04, host choice and provider-specific settings unapproved | **UNASSIGNED / NOT REVIEWED** |
 
 **Required human outcome:** reviewer records the exact document revision, unresolved questions, permitted deferrals, risks and own identity/date; Project Owner separately records the **final M3 verdict** after review. A PR merge is publication of this plan, not a reviewer signature or final design acceptance.
