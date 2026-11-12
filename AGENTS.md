@@ -47,6 +47,16 @@ The Project Owner **explicitly approved M3-D01–M3-D10 technical directions** i
 - Formal Phase 2 Exit remains **NOT READY/FAIL**. U01/U02/U04/U05 and actual independent human review remain unresolved; final M3 acceptance and **separate implementation authorization** are still required before implementation.
 - The mandatory Git/PR workflow, human-only merge and **stop all repository work after PR creation** remain binding.
 
+## E14 — Restricted Phase 4 setup authorization (2026-11-12)
+
+The Project Owner's [E14 setup direction](docs/planning/PHASE_4_SETUP_AUTHORIZATION_E14.md) permits a limited exception to E12/E13 implementation restrictions **only after this governance PR is human-reviewed and human-merged**. Until that merge, the current task is documentation only and stops after PR creation.
+
+- After verified human merge, a **separate task** may scaffold NestJS/TypeScript, configure PostgreSQL/TypeORM connectivity without domain tables/migrations or automatic schema synchronization, add local Docker API+DB, environment validation, basic health under `/api/v1`, lint/format/build/test configuration, optional simple CI and onboarding documentation.
+- The same restricted scope permits team responsibility planning and a few work-package issues using the existing seven capability boundaries and backlog. Actual names/assignments require verified identities. Broader business work stays blocked.
+- E14 revises internal sequencing for setup only. Formal Phase 2 Exit stays **NOT READY / FAIL**, final M3 stays **REVIEW REQUIRED / NOT ACCEPTED**, and Issues #8/#23 remain open pending their real evidence. Checked issue tasks alone do not supply signatures, appointments or final decisions.
+- No business features, real identity provisioning, credential/session issuance, operational grants, domain tables/migrations, real-data import/publication, unclassified disclosure, live providers or production deployment. Synthetic fixtures only. U01/U02/U04/U05 evidence and applicable design/owner approvals still govern dependent work.
+- All mandatory Git/PR rules remain binding. Branch from latest verified approved main, publish only the task branch, create an unmerged PR and **stop immediately**.
+
 ## Current Phase 2 Step 2.3 boundary
 
 PR #5 was human-merged at `2026-10-27T09:42:46Z`, producing verified main `153caee8f3b6fdc24f9e4f1b050995c8f6ac5e1a`. Step 2.3 records the owner's adopted [D01–D16 and QP/S23 refinements](docs/analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [acceptance specifications](docs/analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) and [review/evidence](docs/analysis/domain/STEP_2_3_POLICY_REVIEW.md). Preserve original assignment catalogs/priorities and stable actor/role/use-case/domain IDs. Historical reviews and unselected policy alternatives remain evidence of earlier stages.

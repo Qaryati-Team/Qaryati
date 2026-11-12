@@ -10,6 +10,8 @@ The source catalogs/priorities and original 76-row extraction matrix are preserv
 
 **Owner design authorization (E12):** The Project Owner explicitly authorized **restricted Phase 3 design documentation only** despite a still-incomplete formal Phase 2 Exit. See the [authorization and retained restrictions](planning/PHASE_3_DESIGN_AUTHORIZATION.md) and [Exit Review](analysis/PHASE_2_EXIT_REVIEW.md). Its repository effect requires the human merge of the authorization PR and scoped AGENTS update. This is not approval of code, the actual stack, grants, unreviewed field publication or real-data import. The older status paragraphs above are historical context for the prior default boundary.
 
+**Setup checkpoint (November 12, 2026)** [E14](planning/PHASE_4_SETUP_AUTHORIZATION_E14.md) records the owner's restricted environment and team-planning direction, pending human review and merge. Resume setup in a separate task after the merge. E13-selected technology directions apply. Formal Phase 2 Exit and final M3 acceptance remain unresolved, Issues #8/#23 remain open, and broader business implementation and real-data operations stay blocked.
+
 ## Navigation
 
 | Document | Purpose |
@@ -37,6 +39,7 @@ The source catalogs/priorities and original 76-row extraction matrix are preserv
 | [M3 — Phase 3 Design Acceptance Review](planning/PHASE_3_M3_DESIGN_REVIEW.md) | Consolidated architecture/ADR/ERD/API/security/integration acceptance criteria, decision register and Phase 2/implementation blockers; approval not yet recorded. |
 | [M3 Assistant-Led Engineering Assessment](planning/PHASE_3_M3_ENGINEERING_ASSESSMENT.md) | Direct design consistency audit, F01–F06 findings and explicit separation of AI technical review from human M3 signoff. |
 | [E13 — Owner M3 Technical Approval](planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md) | Verbatim owner approval of M3-D01–D10 technical directions, selected ADR stack and tools, deferred provider, and unchanged Phase 2/M3/implementation blockers. |
+| [E14 — Restricted Setup Authorization](planning/PHASE_4_SETUP_AUTHORIZATION_E14.md) | Owner-directed setup exception, human-merge prerequisite, later validation and retained business/data/security restrictions. |
 | [M3 Owner Technical Decision Slate](planning/PHASE_3_M3_OWNER_DECISION_SLATE.md) | Owner-approved design directions E13 with focused implementation details still pending; no full M3 PASS or code authorization. |
 | [M3 Contract-Integrity Refinement](architecture/M3_CONTRACT_INTEGRITY_REFINEMENT.md) | E13-accepted direction for F02–F05 refinements; detailed FK/credential/contract validation and implementation still pending. |
 | [M3 Detailed Contract Conformance Review](architecture/M3_DETAILED_CONTRACT_REVIEW.md) | Candidate citation/evidence concurrency, typed audit target review matrix, E13 bearer session trust oracles, public-versus-writer API schema separation, and pending human signoff. |
