@@ -1,0 +1,31 @@
+name: Backend foundation
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npm run build && npm run lint && npm run format:check && npm test
+      - name: Prepare isolated local configuration
+        run: |
+          cp .env.example .env
+          echo "DB_PASSWORD=$(openssl rand -hex 24)" >> .env
+      - name: Build and start Compose services
+        run: docker compose up --build --wait --wait-timeout 180
+      - name: Check health and real database integration
+        run: |
+          curl --fail http://127.0.0.1:3000/api/v1/health
+          npm run test:integration
+      - name: Stop services
+        if: always()
+        run: docker compose down

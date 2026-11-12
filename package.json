@@ -1,0 +1,52 @@
+{
+  "name": "qaryati-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Qaryati backend foundation",
+  "engines": {
+    "node": ">=24 <25",
+    "npm": ">=11 <12"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "start:dev": "node --watch -r ts-node/register src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src test *.mjs *.cjs",
+    "format": "prettier --write src test \"*.json\" \"*.mjs\" \"*.cjs\" \"*.yml\" \".github/workflows/*.yml\"",
+    "format:check": "prettier --check src test \"*.json\" \"*.mjs\" \"*.cjs\" \"*.yml\" \".github/workflows/*.yml\"",
+    "test": "jest --runInBand",
+    "test:integration": "jest --config jest.integration.config.cjs --runInBand"
+  },
+  "dependencies": {
+    "@nestjs/common": "11.2.9",
+    "@nestjs/config": "4.0.4",
+    "@nestjs/core": "11.2.9",
+    "@nestjs/platform-express": "11.2.9",
+    "@nestjs/typeorm": "11.0.3",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "joi": "17.13.9",
+    "pg": "8.23.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "typeorm": "0.3.31"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@nestjs/testing": "11.2.9",
+    "@types/express": "5.0.6",
+    "@types/jest": "30.0.0",
+    "@types/node": "24.19.2",
+    "@types/supertest": "7.2.1",
+    "eslint": "10.14.0",
+    "globals": "17.14.0",
+    "jest": "30.5.2",
+    "prettier": "3.10.1",
+    "supertest": "7.3.2",
+    "ts-jest": "29.4.15",
+    "ts-node": "10.9.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.72.2"
+  }
+}
