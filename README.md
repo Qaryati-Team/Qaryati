@@ -68,9 +68,15 @@ See the [onboarding guide](docs/development/ONBOARDING.md) for configuration, Po
 
 ## Validation status
 
-Local build, lint, formatting, type checks, 15 unit/HTTP tests and two real-PostgreSQL integration tests passed. The compiled API passed readiness and database-outage/recovery checks. Compose 5.7.1 through rootless Podman passed image build, two-service startup, container health, PostgreSQL integration and stop/start checks. Native Docker Engine was unavailable on the validation host. Another member's clean-start verification and GitHub CI results remain pending.
+Local build, lint, formatting, type checks, 15 unit/HTTP tests and two real-PostgreSQL integration tests passed. The compiled API passed readiness and database-outage/recovery checks. Compose 5.7.1 through rootless Podman passed image build, two-service startup, container health, PostgreSQL integration and stop/start checks. [GitHub CI on foundation commit 7f67220](https://github.com/Qaryati-Team/Qaryati/actions/runs/43218073383) also passed the native Docker Compose build/start, health and PostgreSQL smoke tests. Another member's clean-start verification remains pending.
 
-The dependency audit currently reports 29 findings across development and runtime dependencies (28 moderate, one low). The production-only audit reports three moderate findings through TypeORM's glob/minimatch dependency chain. Compatible `npm audit fix` did not clear them. Review upstream fixes before broader use.
+The November 12 dependency review reproduced 29 audit findings (28 moderate, one low), including three moderate production findings. These counts include affected parent packages and trace to three underlying advisories. Current compatible releases do not clear them. The production chain is TypeORM 0.3.31 → glob 10.5.0 → minimatch 9.0.9.
+
+- **glob** can continue filesystem traversal after cancellation. The first patched release is 14.0.2, outside the installed glob 10/13 ranges. [Upstream advisory](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4).
+- **minimatch** can amplify attacker-controlled patterns into excessive CPU/memory work. The first patched release is 11.0.1, outside the installed minimatch 9/10 ranges. [Upstream advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249).
+- **deepmerge 4.3.1**, used by Jest configuration, can poison the prototype of a merged result from malicious source objects. No patched release is published. It is a development dependency. [Upstream advisory](https://github.com/advisories/GHSA-gcqx-w48m-w2h4).
+
+The current API accepts no glob patterns and only queries database readiness. Entity/migration directory lists are empty, so TypeORM's directory loader performs no glob traversal. Lint/Jest use repository-controlled configuration and file patterns. No HTTP exploit path was identified in this foundation review. Reassess the dependencies before adding file discovery or accepting external patterns/configuration. A forced TypeORM major upgrade or transitive override needs separate compatibility verification. These findings remain open.
 
 ## Current boundaries
 
