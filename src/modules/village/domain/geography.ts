@@ -235,9 +235,7 @@ export class VillageGeography {
   }): VillageGeography {
     if (
       !input ||
-      !(
-        input.administrativeAffiliation instanceof AdministrativeAffiliation
-      ) ||
+      !(input.administrativeAffiliation instanceof AdministrativeAffiliation) ||
       !(input.proximity instanceof GeographicProximity)
     ) {
       throw new VillageDomainError(
