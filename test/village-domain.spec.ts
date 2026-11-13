@@ -305,5 +305,68 @@ describe('Village Context Domain Core', () => {
         'Known or not-verified geography requires a supplied value.',
       );
     });
+
+    it('captures a deeply immutable snapshot of supplied known geography', () => {
+      const supplied = {
+        administrativeArea: { designation: 'Synthetic Area' },
+        labels: ['north'],
+      };
+      const known = GeographicKnowledge.known(supplied);
+
+      supplied.administrativeArea.designation = 'Changed Area';
+      supplied.labels.push('south');
+
+      expect(known.value).toEqual({
+        administrativeArea: { designation: 'Synthetic Area' },
+        labels: ['north'],
+      });
+      expect(known.value).not.toBe(supplied);
+      expect(Object.isFrozen(known.value)).toBe(true);
+      expect(Object.isFrozen(known.value?.administrativeArea)).toBe(true);
+      expect(Object.isFrozen(known.value?.labels)).toBe(true);
+    });
+
+    it('snapshots Not Verified values and retains immutable PlaceReference identity', () => {
+      const place = PlaceReference.create({
+        designation: 'Synthetic Candidate Place',
+      });
+      const suppliedPlaces = [place];
+      const notVerified = GeographicKnowledge.notVerified(suppliedPlaces);
+
+      suppliedPlaces.push(
+        PlaceReference.create({ designation: 'Later Candidate Place' }),
+      );
+
+      expect(notVerified.value).not.toBe(suppliedPlaces);
+      expect(notVerified.value).toHaveLength(1);
+      expect(notVerified.value?.[0]).toBe(place);
+      expect(Object.isFrozen(notVerified.value)).toBe(true);
+    });
+
+    it('rejects mutable internal-state objects and accessor-backed geographic data', () => {
+      expect(() => GeographicKnowledge.known(new Map())).toThrow(
+        'Known or not-verified geography requires plain data or an immutable PlaceReference.',
+      );
+      expect(() =>
+        GeographicKnowledge.known({
+          get designation() {
+            return 'Synthetic Area';
+          },
+        }),
+      ).toThrow(
+        'Known or not-verified geography requires plain data or an immutable PlaceReference.',
+      );
+    });
+
+    it('preserves circular references in immutable geographic snapshots', () => {
+      const supplied: { self?: unknown } = {};
+      supplied.self = supplied;
+
+      const known = GeographicKnowledge.known(supplied);
+
+      expect(known.value?.self).toBe(known.value);
+      expect(Object.isFrozen(known.value)).toBe(true);
+    });
+
   });
 });
