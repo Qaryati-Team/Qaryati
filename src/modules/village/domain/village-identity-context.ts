@@ -30,17 +30,30 @@ export class VillageIdentityContext {
     facts: readonly IdentityContextFact[],
     unresolvedReason?: string,
   ) {
+    if (!Array.isArray(facts)) {
+      throw new VillageDomainError('Village identity facts must be an array.');
+    }
+
     this.status = status;
     this.facts = Object.freeze(
-      facts.map((fact) =>
-        Object.freeze({
+      facts.map((fact) => {
+        if (
+          !fact ||
+          !Object.values(IdentityContextKind).includes(fact.kind)
+        ) {
+          throw new VillageDomainError(
+            'Identity context fact kind must be supported.',
+          );
+        }
+
+        return Object.freeze({
           kind: fact.kind,
           description: requireNonBlank(
             fact.description,
             'Identity context description',
           ),
-        }),
-      ),
+        });
+      }),
     );
     this.unresolvedReason = unresolvedReason;
     Object.freeze(this);
@@ -49,6 +62,10 @@ export class VillageIdentityContext {
   static resolved(
     facts: readonly IdentityContextFact[],
   ): VillageIdentityContext {
+    if (!Array.isArray(facts)) {
+      throw new VillageDomainError('Village identity facts must be an array.');
+    }
+
     if (facts.length === 0) {
       throw new VillageDomainError(
         'Resolved Village identity requires identifiable context.',
