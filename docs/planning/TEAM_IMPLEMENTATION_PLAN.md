@@ -4,6 +4,19 @@ This proposal preserves the seven [capability boundaries](../architecture/COMPON
 
 E14 is effective through human-merged [PR #25](https://github.com/Qaryati-Team/Qaryati/pull/25), main `d2992521f48a926032674f1cc33a94880bd6ffeb`. It permits this foundation and planning. The packages below are **BLOCKED FOR BUSINESS IMPLEMENTATION** until their applicable owner authorization and detailed design acceptance. Formal Phase 2 Exit remains NOT READY / FAIL and final M3 acceptance remains unresolved. Keep [Issue #8](https://github.com/Qaryati-Team/Qaryati/issues/8) and [Issue #23](https://github.com/Qaryati-Team/Qaryati/issues/23) open pending their actual evidence.
 
+## E15 proposed implementation activation (human merge pending)
+
+The Project Owner requested full implementation permissions for the four-member course team. [E15](PHASE_5_TEAM_FULLSTACK_AUTHORIZATION_E15.md) documents a **bounded development-only exception** enabling synthetic-data full-stack implementation of backend issues [#26–29](https://github.com/Qaryati-Team/Qaryati/issues/26) and paired frontend issues [#31–34](https://github.com/Qaryati-Team/Qaryati/issues/31), **only after the E15 governance PR is human-reviewed and human-merged**. Until then, the planning-only wording above still governs. After merge, issue descriptions should be updated to distinguish allowed implementation from continuing U01/U02/U04/U05 controls.
+
+| Member | GitHub account already assigned | Backend issue | Frontend issue |
+|---|---|---|---|
+| 1 | `alaa452` | [#26](https://github.com/Qaryati-Team/Qaryati/issues/26) | [#31](https://github.com/Qaryati-Team/Qaryati/issues/31) |
+| 2 | `Ahmad501-ai` | [#27](https://github.com/Qaryati-Team/Qaryati/issues/27) | [#32](https://github.com/Qaryati-Team/Qaryati/issues/32) |
+| 3 | `AmeerSawafta` | [#28](https://github.com/Qaryati-Team/Qaryati/issues/28) | [#33](https://github.com/Qaryati-Team/Qaryati/issues/33) |
+| 4 | `Abdulrhman-Sawalmeh` | [#29](https://github.com/Qaryati-Team/Qaryati/issues/29) | [#34](https://github.com/Qaryati-Team/Qaryati/issues/34) |
+
+**Repository permissions verification (Nov 13, 2026):** Member 1 Admin, Members 2/3 Write, Member 4 Read. A human repository administrator must grant Member 4 **Write** separately; project documentation cannot grant it. Code review still follows `AGENTS.md`. This roster reflects actual issue assignees, not security grant authorities or independent governance reviewers.
+
 ## Responsibility and integration matrix
 
 | Proposed member | Owned capabilities | Existing backlog | Main integration dependencies | Complexity |
