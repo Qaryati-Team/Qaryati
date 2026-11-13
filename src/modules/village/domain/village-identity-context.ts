@@ -58,7 +58,15 @@ export class VillageIdentityContext {
     return new VillageIdentityContext(IdentityResolutionStatus.Resolved, facts);
   }
 
-  static unresolved(reason?: string): VillageIdentityContext {
+  /**
+   * Retains any supplied partial facts while explicitly marking identity
+   * resolution as unresolved. The existing reason-first call shape remains
+   * compatible with current callers.
+   */
+  static unresolved(
+    reason?: string,
+    facts: readonly IdentityContextFact[] = [],
+  ): VillageIdentityContext {
     const unresolvedReason =
       reason === undefined
         ? undefined
@@ -66,7 +74,7 @@ export class VillageIdentityContext {
 
     return new VillageIdentityContext(
       IdentityResolutionStatus.Unresolved,
-      [],
+      facts,
       unresolvedReason,
     );
   }
