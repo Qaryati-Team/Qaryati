@@ -310,6 +310,28 @@ describe('Village Context Domain Core', () => {
         }),
       ).toThrow('Village admission requires valid VillageName values.');
     });
+
+    it('rejects undefined Village name values at admission', () => {
+      expect(() =>
+        Village.admit({
+          id: VillageId.from('undefined-name'),
+          names: [undefined as unknown as VillageName],
+          identityContext: resolvedContext(),
+          geography: unknownGeography(),
+        }),
+      ).toThrow('Village admission requires valid VillageName values.');
+    });
+
+    it('rejects an empty Village name collection at admission', () => {
+      expect(() =>
+        Village.admit({
+          id: VillageId.from('empty-names'),
+          names: [],
+          identityContext: resolvedContext(),
+          geography: unknownGeography(),
+        }),
+      ).toThrow('Village admission requires at least one current/common name.');
+    });
   });
 
   describe('geographic knowledge', () => {
