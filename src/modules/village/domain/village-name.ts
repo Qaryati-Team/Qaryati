@@ -28,10 +28,16 @@ export class VillageName {
   private constructor(input: CreateVillageName) {
     this.text = requireNonBlank(input.text, 'Village name text');
 
-    const roles = [...new Set(input.roles)];
-    if (roles.length === 0) {
+    if (!Array.isArray(input.roles) || input.roles.length === 0) {
       throw new VillageDomainError(
         'Village name must have at least one supported role.',
+      );
+    }
+
+    const roles = [...new Set(input.roles)];
+    if (roles.some((role) => !Object.values(VillageNameRole).includes(role))) {
+      throw new VillageDomainError(
+        'Village name contains an unsupported role.',
       );
     }
     this.roles = Object.freeze(roles);
