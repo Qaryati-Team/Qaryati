@@ -57,6 +57,15 @@ The Project Owner's [E14 setup direction](docs/planning/PHASE_4_SETUP_AUTHORIZAT
 - No business features, real identity provisioning, credential/session issuance, operational grants, domain tables/migrations, real-data import/publication, unclassified disclosure, live providers or production deployment. Synthetic fixtures only. U01/U02/U04/U05 evidence and applicable design/owner approvals still govern dependent work.
 - All mandatory Git/PR rules remain binding. Branch from latest verified approved main, publish only the task branch, create an unmerged PR and **stop immediately**.
 
+## E15 — Owner-requested four-member full-stack development exception (2026-11-13)
+
+The Project Owner requested **full permissions for the Qaryati four-person team** to proceed with the assigned course-project features. This request is recorded and **bounded for review** in [E15 authorization](docs/planning/PHASE_5_TEAM_FULLSTACK_AUTHORIZATION_E15.md). It becomes effective as a restricted implementation exception **only after a dedicated E15 governance PR is human-reviewed and human-merged**; E12/E13/E14 remain controlling until that merge.
+
+- **After E15 merge:** Full-stack feature development may proceed on existing assigned backend issues #26–29 and paired frontend issues #31–34, using **synthetic data**, NestJS/PostgreSQL/TypeORM, React/TypeScript/Tailwind, reviewed local entities/migrations, tests and existing module/API/domain policy boundaries. This supersedes the E14 *setup-only* implementation limit for that scope, **not** governance/real-data limits.
+- **Not granted:** GitHub Admin or automatic GitHub Write access (configured separately by a human repo administrator); real identity credentials or privileged operational grants; source-rights approval; unclassified/protected field disclosure; live external data provider imports; production deployment; direct-to-main commits or agent merging.
+- **No fictitious gate PASS:** Phase 2 Exit remains **NOT READY / FAIL**, final M3 remains **NOT ACCEPTED / REVIEW REQUIRED**, Issues #8 and #23 remain **OPEN**. E15 is an explicit course-project development sequencing exception; affected real/public/privileged actions stay blocked until their actual evidence.
+- **All existing workflow restrictions remain**, including starting from verified approved remote main, branch-based conventional commits, accurate checks and human PR review/merge, and stopping repository work after opening a PR.
+
 ## Current Phase 2 Step 2.3 boundary
 
 PR #5 was human-merged at `2026-10-27T09:42:46Z`, producing verified main `153caee8f3b6fdc24f9e4f1b050995c8f6ac5e1a`. Step 2.3 records the owner's adopted [D01–D16 and QP/S23 refinements](docs/analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [acceptance specifications](docs/analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) and [review/evidence](docs/analysis/domain/STEP_2_3_POLICY_REVIEW.md). Preserve original assignment catalogs/priorities and stable actor/role/use-case/domain IDs. Historical reviews and unselected policy alternatives remain evidence of earlier stages.
