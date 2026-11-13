@@ -35,7 +35,9 @@ export class VillageName {
     }
 
     const roles = [...new Set(input.roles)];
-    if (roles.some((role) => !Object.values(VillageNameRole).includes(role))) {
+    if (
+      roles.some((role) => !Object.values(VillageNameRole).includes(role))
+    ) {
       throw new VillageDomainError(
         'Village name contains an unsupported role.',
       );
