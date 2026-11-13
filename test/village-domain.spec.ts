@@ -367,6 +367,5 @@ describe('Village Context Domain Core', () => {
       expect(known.value?.self).toBe(known.value);
       expect(Object.isFrozen(known.value)).toBe(true);
     });
-
   });
 });
