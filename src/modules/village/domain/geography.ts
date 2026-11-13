@@ -173,7 +173,9 @@ export class AdministrativeAffiliation {
   }
 
   static known(place: PlaceReference): AdministrativeAffiliation {
-    return new AdministrativeAffiliation(GeographicKnowledge.known(place));
+    return new AdministrativeAffiliation(
+      GeographicKnowledge.known(requirePlaceReference(place)),
+    );
   }
 
   static unknown(): AdministrativeAffiliation {
@@ -186,7 +188,7 @@ export class AdministrativeAffiliation {
 
   static notVerified(place: PlaceReference): AdministrativeAffiliation {
     return new AdministrativeAffiliation(
-      GeographicKnowledge.notVerified(place),
+      GeographicKnowledge.notVerified(requirePlaceReference(place)),
     );
   }
 }
@@ -231,6 +233,16 @@ export class VillageGeography {
     readonly administrativeAffiliation: AdministrativeAffiliation;
     readonly proximity: GeographicProximity;
   }): VillageGeography {
+    if (
+      !input ||
+      !(input.administrativeAffiliation instanceof AdministrativeAffiliation) ||
+      !(input.proximity instanceof GeographicProximity)
+    ) {
+      throw new VillageDomainError(
+        'Village geography requires valid affiliation and proximity values.',
+      );
+    }
+
     return new VillageGeography(
       input.administrativeAffiliation,
       input.proximity,
@@ -238,14 +250,34 @@ export class VillageGeography {
   }
 }
 
+function requirePlaceReference(place: PlaceReference): PlaceReference {
+  if (!(place instanceof PlaceReference)) {
+    throw new VillageDomainError(
+      'Administrative affiliation requires a valid PlaceReference.',
+    );
+  }
+
+  return place;
+}
+
 function requirePlaces(
   places: readonly PlaceReference[],
 ): readonly PlaceReference[] {
-  if (places.length === 0) {
+  if (!Array.isArray(places) || places.length === 0) {
     throw new VillageDomainError(
       'Known or not-verified proximity requires a supplied place.',
     );
   }
 
-  return Object.freeze([...places]);
+  return Object.freeze(
+    places.map((place) => {
+      if (!(place instanceof PlaceReference)) {
+        throw new VillageDomainError(
+          'Geographic proximity requires valid PlaceReference values.',
+        );
+      }
+
+      return place;
+    }),
+  );
 }
