@@ -101,6 +101,12 @@ describe('Village Context Domain Core', () => {
           context: { language: ' ' },
         }),
       ).toThrow('Village name language must not be blank.');
+      expect(() =>
+        VillageName.create({
+          text: 'Synthetic',
+          roles: ['unsupported-role' as VillageNameRole],
+        }),
+      ).toThrow('Village name contains an unsupported role.');
     });
   });
 
@@ -230,6 +236,14 @@ describe('Village Context Domain Core', () => {
           },
         ]),
       ).toThrow('Unresolved identity reason must not be blank.');
+      expect(() =>
+        VillageIdentityContext.resolved([
+          {
+            kind: 'unsupported-kind' as IdentityContextKind,
+            description: 'Some supplied context',
+          },
+        ]),
+      ).toThrow('Identity context fact kind must be supported.');
     });
 
     it('rejects admission without a current/common name or identifiable context', () => {
@@ -303,6 +317,24 @@ describe('Village Context Domain Core', () => {
       );
       expect(() => GeographicKnowledge.known(undefined)).toThrow(
         'Known or not-verified geography requires a supplied value.',
+      );
+      expect(() =>
+        AdministrativeAffiliation.known({
+          designation: 'Unvalidated plain object',
+        } as PlaceReference),
+      ).toThrow('Administrative affiliation requires a valid PlaceReference.');
+      expect(() =>
+        GeographicProximity.known([
+          { designation: 'Unvalidated plain object' } as PlaceReference,
+        ]),
+      ).toThrow('Geographic proximity requires valid PlaceReference values.');
+      expect(() =>
+        VillageGeography.create({
+          administrativeAffiliation: {} as AdministrativeAffiliation,
+          proximity: GeographicProximity.unknown(),
+        }),
+      ).toThrow(
+        'Village geography requires valid affiliation and proximity values.',
       );
     });
 
