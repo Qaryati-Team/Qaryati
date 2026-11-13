@@ -7,14 +7,14 @@
 - **Authority:** Project Owner [@Ahmad501-ai](https://github.com/Ahmad501-ai)
 - **Developer:** [@Ahmad501-ai](https://github.com/Ahmad501-ai)
 - **Related issue:** [#27 — Village, Geography and Population](https://github.com/Qaryati-Team/Qaryati/issues/27)
-- **Status:** **OWNER AUTHORIZED — REPOSITORY EFFECTIVENESS PENDING HUMAN REVIEW AND MERGE**
+- **Status:** **EFFECTIVE — GOVERNANCE PR #36 HUMAN-MERGED; AUTHORIZED DOMAIN CORE IMPLEMENTED**
 - **Implementation branch after authorization:** `feature/village-context`
 
 ## Purpose
 
 E15 permits a limited first implementation slice for Village Context without waiting for unrelated Phase 2 and M3 work packages. It authorizes only framework-independent domain behavior already supported by the approved canonical policies and acceptance specifications. All unrelated governance, security, privacy, source-rights, audit, data-publication and Git workflow restrictions remain in force.
 
-E15 is effective only after its dedicated governance pull request satisfies the review conditions recorded below and is human-merged. Until then, E12, E13 and E14 remain controlling and no VIL-01 application code is authorized.
+E15 became effective when its dedicated governance PR [#36](https://github.com/Qaryati-Team/Qaryati/pull/36) was human-merged on November 13, 2026. The owner-only waiver E15-A1 applied to PR #36 only. The authorized implementation evidence is recorded below. All exclusions and retained governance restrictions remain in force.
 
 ## Authorized implementation scope after activation
 
@@ -95,6 +95,22 @@ E15 does **not** authorize:
 - E13 technical directions remain accepted only at their documented direction level.
 - E15 is neither full M3 acceptance nor a Phase 2 Exit PASS.
 - E15 grants no operational permission, source right or data-publication authority.
+
+
+## Implementation evidence and current status (November 13, 2026)
+
+The narrow E15-authorized Village Context Domain Core was implemented and merged:
+
+- [PR #37 — Village Context Domain Core](https://github.com/Qaryati-Team/Qaryati/pull/37), merged at `fbefc65d9d15c5004d13d5ddc1b44f7e46877cf9`.
+- [PR #38 — Preserve partial facts for unresolved village identity](https://github.com/Qaryati-Team/Qaryati/pull/38), merged at `3624404e6ea373c64de20e6efa4393106222bbb4`.
+- The current `main` head after PR #38 is `3624404e6ea373c64de20e6efa4393106222bbb4`.
+- The PR #38 GitHub Actions run completed successfully, including typecheck, build, lint, format check, unit tests, Docker Compose startup and PostgreSQL integration checks.
+
+**Independent review evidence:** GitHub records no submitted review approvals or inline review threads for PR #37 or PR #38. Both were merged by the Project Owner/implementer. This is not represented as an independent review, and E15-A1 does not waive independent review for implementation PRs. Arrange a retrospective independent technical review and record any findings in a follow-up issue/PR; do not backdate or attribute an approval to a reviewer who did not submit one.
+
+**Scope completion:** the E15-authorized framework-independent Village Domain Core slice is implemented. This does not complete Issue #27 as a whole and does not authorize Population, REST/API, persistence, migrations, authentication, sessions, operational grants, transactional audit, real data, providers, frontend #32 or deployment. Those remain gated by the applicable owner decisions, accepted contracts and governance evidence.
+
+**Next safe step:** obtain and record an independent review of the merged Village Domain Core, then reconcile Issue #27 to distinguish the completed E15 slice from the still-blocked work packages. No further business implementation is authorized by this status update.
 
 ## E15-A1 — One-time owner review waiver
 
