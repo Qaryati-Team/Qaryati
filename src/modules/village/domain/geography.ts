@@ -98,10 +98,11 @@ function snapshotSuppliedValue(
   value: unknown,
   snapshots: WeakMap<object, unknown>,
 ): unknown {
+  if (typeof value === 'function') {
+    throw unsupportedGeographicValue();
+  }
+
   if (value === null || typeof value !== 'object') {
-    if (typeof value === 'function') {
-      throw unsupportedGeographicValue();
-    }
     return value;
   }
 
