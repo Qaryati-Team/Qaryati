@@ -176,6 +176,62 @@ describe('Village Context Domain Core', () => {
       ).toThrow('Village admission requires resolved identifiable context.');
     });
 
+    it('retains partial identity facts while keeping the context unresolved', () => {
+      const partialFacts = [
+        {
+          kind: IdentityContextKind.Place,
+          description: 'A supplied but insufficient place description',
+        },
+        {
+          kind: IdentityContextKind.GeographicContext,
+          description: 'A supplied, unverified regional clue',
+        },
+      ];
+      const unresolved = VillageIdentityContext.unresolved(
+        'Available evidence cannot distinguish two same-name places',
+        partialFacts,
+      );
+
+      expect(unresolved.status).toBe(IdentityResolutionStatus.Unresolved);
+      expect(unresolved.isResolved).toBe(false);
+      expect(unresolved.unresolvedReason).toBe(
+        'Available evidence cannot distinguish two same-name places',
+      );
+      expect(unresolved.facts).toEqual(partialFacts);
+      expect(unresolved.facts).not.toBe(partialFacts);
+      expect(Object.isFrozen(unresolved.facts)).toBe(true);
+      expect(Object.isFrozen(unresolved.facts[0])).toBe(true);
+      expect(() =>
+        Village.admit({
+          id: VillageId.from('ambiguous-with-partial-facts'),
+          names: [currentName()],
+          identityContext: unresolved,
+          geography: unknownGeography(),
+        }),
+      ).toThrow('Village admission requires resolved identifiable context.');
+    });
+
+    it('validates partial facts and preserves the existing reason-first API', () => {
+      const unresolvedWithoutFacts = VillageIdentityContext.unresolved(
+        'Insufficient evidence',
+      );
+      expect(unresolvedWithoutFacts.facts).toEqual([]);
+
+      expect(() =>
+        VillageIdentityContext.unresolved('Insufficient evidence', [
+          { kind: IdentityContextKind.Place, description: ' ' },
+        ]),
+      ).toThrow('Identity context description must not be blank.');
+      expect(() =>
+        VillageIdentityContext.unresolved(' ', [
+          {
+            kind: IdentityContextKind.Place,
+            description: 'Some supplied context',
+          },
+        ]),
+      ).toThrow('Unresolved identity reason must not be blank.');
+    });
+
     it('rejects admission without a current/common name or identifiable context', () => {
       const englishOnly = VillageName.create({
         text: 'Example Village',
