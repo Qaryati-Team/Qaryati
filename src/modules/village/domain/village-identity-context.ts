@@ -36,7 +36,7 @@ export class VillageIdentityContext {
 
     this.status = status;
     this.facts = Object.freeze(
-      facts.map((fact) => {
+      Array.from(facts, (fact) => {
         if (!fact || !Object.values(IdentityContextKind).includes(fact.kind)) {
           throw new VillageDomainError(
             'Identity context fact kind must be supported.',

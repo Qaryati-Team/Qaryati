@@ -3,6 +3,7 @@ import {
   GeographicKnowledge,
   GeographicKnowledgeState,
   GeographicProximity,
+  IdentityContextFact,
   IdentityContextKind,
   IdentityResolutionStatus,
   PlaceReference,
@@ -246,6 +247,37 @@ describe('Village Context Domain Core', () => {
       ).toThrow('Identity context fact kind must be supported.');
     });
 
+    it('rejects sparse or undefined identity facts and accepts valid facts', () => {
+      const expectedMessage = 'Identity context fact kind must be supported.';
+
+      expect(() =>
+        VillageIdentityContext.resolved(new Array(1) as IdentityContextFact[]),
+      ).toThrow(expectedMessage);
+      expect(() =>
+        VillageIdentityContext.resolved([
+          undefined as unknown as IdentityContextFact,
+        ]),
+      ).toThrow(expectedMessage);
+
+      const context = VillageIdentityContext.resolved([
+        {
+          kind: IdentityContextKind.AdministrativeAffiliation,
+          description: 'Synthetic administrative context',
+        },
+      ]);
+
+      expect(context.facts).toEqual([
+        {
+          kind: IdentityContextKind.AdministrativeAffiliation,
+          description: 'Synthetic administrative context',
+        },
+      ]);
+      expect(context.isResolved).toBe(true);
+      expect(() => VillageIdentityContext.resolved([])).toThrow(
+        'Resolved Village identity requires identifiable context.',
+      );
+    });
+
     it('rejects admission without a current/common name or identifiable context', () => {
       const englishOnly = VillageName.create({
         text: 'Example Village',
@@ -263,6 +295,20 @@ describe('Village Context Domain Core', () => {
       expect(() => VillageIdentityContext.resolved([])).toThrow(
         'Resolved Village identity requires identifiable context.',
       );
+    });
+
+    it('rejects sparse Village name collections at admission', () => {
+      const names = new Array(2) as VillageName[];
+      names[0] = currentName();
+
+      expect(() =>
+        Village.admit({
+          id: VillageId.from('sparse-names'),
+          names,
+          identityContext: resolvedContext(),
+          geography: unknownGeography(),
+        }),
+      ).toThrow('Village admission requires valid VillageName values.');
     });
   });
 
@@ -336,6 +382,26 @@ describe('Village Context Domain Core', () => {
       ).toThrow(
         'Village geography requires valid affiliation and proximity values.',
       );
+    });
+
+    it('rejects sparse or undefined proximity places and accepts valid places', () => {
+      const expectedMessage =
+        'Geographic proximity requires valid PlaceReference values.';
+
+      expect(() =>
+        GeographicProximity.known(new Array(1) as PlaceReference[]),
+      ).toThrow(expectedMessage);
+      expect(() =>
+        GeographicProximity.known([undefined as unknown as PlaceReference]),
+      ).toThrow(expectedMessage);
+
+      const place = PlaceReference.create({
+        designation: 'Synthetic Nearby Place',
+      });
+      const proximity = GeographicProximity.known([place]);
+
+      expect(proximity.knowledge.value).toEqual([place]);
+      expect(Object.isFrozen(proximity.knowledge.value)).toBe(true);
     });
 
     it('captures a deeply immutable snapshot of supplied known geography', () => {

@@ -270,7 +270,7 @@ function requirePlaces(
   }
 
   return Object.freeze(
-    places.map((place) => {
+    Array.from(places, (place) => {
       if (!(place instanceof PlaceReference)) {
         throw new VillageDomainError(
           'Geographic proximity requires valid PlaceReference values.',
