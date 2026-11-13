@@ -1,0 +1,253 @@
+import {
+  AdministrativeAffiliation,
+  GeographicKnowledge,
+  GeographicKnowledgeState,
+  GeographicProximity,
+  IdentityContextKind,
+  IdentityResolutionStatus,
+  PlaceReference,
+  Village,
+  VillageGeography,
+  VillageId,
+  VillageIdentityContext,
+  VillageName,
+  VillageNameRole,
+} from '../src/modules/village/domain';
+
+const currentName = (text = 'Example Village') =>
+  VillageName.create({ text, roles: [VillageNameRole.CurrentCommon] });
+
+const resolvedContext = (description = 'Documented place context') =>
+  VillageIdentityContext.resolved([
+    { kind: IdentityContextKind.Place, description },
+  ]);
+
+const unknownGeography = () =>
+  VillageGeography.create({
+    administrativeAffiliation: AdministrativeAffiliation.unknown(),
+    proximity: GeographicProximity.unknown(),
+  });
+
+describe('Village Context Domain Core', () => {
+  describe('VillageId', () => {
+    it('accepts a supplied opaque identifier without assigning a format', () => {
+      const id = VillageId.from('owner-supplied::village/alpha');
+
+      expect(id.value).toBe('owner-supplied::village/alpha');
+      expect(id.equals(VillageId.from('owner-supplied::village/alpha'))).toBe(
+        true,
+      );
+    });
+
+    it.each(['', '   '])(
+      'rejects an unidentifiable blank value %p',
+      (value) => {
+        expect(() => VillageId.from(value)).toThrow(
+          'VillageId must not be blank.',
+        );
+      },
+    );
+  });
+
+  describe('VillageName', () => {
+    it('preserves overlapping roles and only supplied context', () => {
+      const name = VillageName.create({
+        text: 'Synthetic Name',
+        roles: [
+          VillageNameRole.CurrentCommon,
+          VillageNameRole.English,
+          VillageNameRole.Transliterated,
+        ],
+        context: { language: 'synthetic-language', script: 'synthetic-script' },
+      });
+
+      expect(name.roles).toEqual([
+        VillageNameRole.CurrentCommon,
+        VillageNameRole.English,
+        VillageNameRole.Transliterated,
+      ]);
+      expect(name.context).toEqual({
+        language: 'synthetic-language',
+        script: 'synthetic-script',
+        temporalContext: undefined,
+      });
+    });
+
+    it('supports alternative and historical roles with optional temporal context', () => {
+      const name = VillageName.create({
+        text: 'Former Synthetic Name',
+        roles: [VillageNameRole.Alternative, VillageNameRole.Historical],
+        context: { temporalContext: 'documented synthetic period' },
+      });
+
+      expect(name.hasRole(VillageNameRole.Historical)).toBe(true);
+      expect(name.context.temporalContext).toBe('documented synthetic period');
+    });
+
+    it('rejects blank text, missing roles and blank optional context', () => {
+      expect(() =>
+        VillageName.create({
+          text: ' ',
+          roles: [VillageNameRole.CurrentCommon],
+        }),
+      ).toThrow('Village name text must not be blank.');
+      expect(() =>
+        VillageName.create({ text: 'Synthetic', roles: [] }),
+      ).toThrow('Village name must have at least one supported role.');
+      expect(() =>
+        VillageName.create({
+          text: 'Synthetic',
+          roles: [VillageNameRole.CurrentCommon],
+          context: { language: ' ' },
+        }),
+      ).toThrow('Village name language must not be blank.');
+    });
+  });
+
+  describe('identity and admission', () => {
+    it('admits a Village without an English name when current/common and context exist', () => {
+      const village = Village.admit({
+        id: VillageId.from('VA'),
+        names: [currentName()],
+        identityContext: resolvedContext(),
+        geography: unknownGeography(),
+      });
+
+      expect(village.names).toHaveLength(1);
+      expect(village.names[0].hasRole(VillageNameRole.English)).toBe(false);
+    });
+
+    it('keeps same-name Villages distinct by stable identity and context', () => {
+      const first = Village.admit({
+        id: VillageId.from('VA'),
+        names: [currentName()],
+        identityContext: resolvedContext('Synthetic northern place context'),
+        geography: unknownGeography(),
+      });
+      const second = Village.admit({
+        id: VillageId.from('VB'),
+        names: [currentName()],
+        identityContext: resolvedContext('Synthetic southern place context'),
+        geography: unknownGeography(),
+      });
+
+      expect(first.names[0].text).toBe(second.names[0].text);
+      expect(first.sameIdentityAs(second)).toBe(false);
+    });
+
+    it('retains identity when documented names change', () => {
+      const original = Village.admit({
+        id: VillageId.from('stable-village'),
+        names: [currentName('Earlier Synthetic Name')],
+        identityContext: resolvedContext(),
+        geography: unknownGeography(),
+      });
+      const later = Village.admit({
+        id: VillageId.from('stable-village'),
+        names: [
+          currentName('Later Synthetic Name'),
+          VillageName.create({
+            text: 'Earlier Synthetic Name',
+            roles: [VillageNameRole.Historical],
+          }),
+        ],
+        identityContext: resolvedContext(),
+        geography: unknownGeography(),
+      });
+
+      expect(original.sameIdentityAs(later)).toBe(true);
+      expect(original.names[0].text).not.toBe(later.names[0].text);
+    });
+
+    it('represents ambiguity explicitly and rejects unresolved admission', () => {
+      const unresolved = VillageIdentityContext.unresolved(
+        'Cannot distinguish two synthetic same-name places',
+      );
+
+      expect(unresolved.status).toBe(IdentityResolutionStatus.Unresolved);
+      expect(unresolved.facts).toEqual([]);
+      expect(() =>
+        Village.admit({
+          id: VillageId.from('ambiguous'),
+          names: [currentName()],
+          identityContext: unresolved,
+          geography: unknownGeography(),
+        }),
+      ).toThrow('Village admission requires resolved identifiable context.');
+    });
+
+    it('rejects admission without a current/common name or identifiable context', () => {
+      const englishOnly = VillageName.create({
+        text: 'Example Village',
+        roles: [VillageNameRole.English],
+      });
+
+      expect(() =>
+        Village.admit({
+          id: VillageId.from('VA'),
+          names: [englishOnly],
+          identityContext: resolvedContext(),
+          geography: unknownGeography(),
+        }),
+      ).toThrow('Village admission requires at least one current/common name.');
+      expect(() => VillageIdentityContext.resolved([])).toThrow(
+        'Resolved Village identity requires identifiable context.',
+      );
+    });
+  });
+
+  describe('geographic knowledge', () => {
+    it('keeps Unknown, Not Applicable and Not Verified distinct', () => {
+      const candidatePlace = PlaceReference.create({
+        designation: 'Synthetic Administrative Area',
+      });
+
+      expect(AdministrativeAffiliation.unknown().knowledge.state).toBe(
+        GeographicKnowledgeState.Unknown,
+      );
+      expect(AdministrativeAffiliation.notApplicable().knowledge.state).toBe(
+        GeographicKnowledgeState.NotApplicable,
+      );
+      const notVerified =
+        AdministrativeAffiliation.notVerified(candidatePlace).knowledge;
+      expect(notVerified.state).toBe(GeographicKnowledgeState.NotVerified);
+      expect(notVerified.value).toBe(candidatePlace);
+      expect(notVerified.hasSuppliedValue).toBe(true);
+    });
+
+    it('models affiliation separately from proximity without fabricated measurements', () => {
+      const administrativeArea = PlaceReference.create({
+        designation: 'Synthetic Administrative Area',
+        kind: 'synthetic governorate context',
+      });
+      const nearbyPlace = PlaceReference.create({
+        designation: 'Synthetic Nearby Place',
+      });
+      const geography = VillageGeography.create({
+        administrativeAffiliation:
+          AdministrativeAffiliation.known(administrativeArea),
+        proximity: GeographicProximity.notVerified([nearbyPlace]),
+      });
+
+      expect(geography.administrativeAffiliation.knowledge.value).toBe(
+        administrativeArea,
+      );
+      expect(geography.proximity.knowledge.value).toEqual([nearbyPlace]);
+      expect(geography.proximity.knowledge.state).toBe(
+        GeographicKnowledgeState.NotVerified,
+      );
+    });
+
+    it('rejects blank place references and empty claimed proximity', () => {
+      expect(() => PlaceReference.create({ designation: ' ' })).toThrow(
+        'Place reference designation must not be blank.',
+      );
+      expect(() => GeographicProximity.known([])).toThrow(
+        'Known or not-verified proximity requires a supplied place.',
+      );
+      expect(() => GeographicKnowledge.known(undefined)).toThrow(
+        'Known or not-verified geography requires a supplied value.',
+      );
+    });
+  });
+});
