@@ -1,0 +1,66 @@
+import { requireNonBlank, VillageDomainError } from './domain-validation';
+
+export enum VillageNameRole {
+  CurrentCommon = 'current-common',
+  English = 'english',
+  Alternative = 'alternative',
+  Transliterated = 'transliterated',
+  Historical = 'historical',
+}
+
+export interface VillageNameContext {
+  readonly language?: string;
+  readonly script?: string;
+  readonly temporalContext?: string;
+}
+
+export interface CreateVillageName {
+  readonly text: string;
+  readonly roles: readonly VillageNameRole[];
+  readonly context?: VillageNameContext;
+}
+
+export class VillageName {
+  readonly text: string;
+  readonly roles: readonly VillageNameRole[];
+  readonly context: Readonly<VillageNameContext>;
+
+  private constructor(input: CreateVillageName) {
+    this.text = requireNonBlank(input.text, 'Village name text');
+
+    const roles = [...new Set(input.roles)];
+    if (roles.length === 0) {
+      throw new VillageDomainError(
+        'Village name must have at least one supported role.',
+      );
+    }
+    this.roles = Object.freeze(roles);
+
+    const context = input.context ?? {};
+    this.context = Object.freeze({
+      language: optionalNonBlank(context.language, 'Village name language'),
+      script: optionalNonBlank(context.script, 'Village name script'),
+      temporalContext: optionalNonBlank(
+        context.temporalContext,
+        'Village name temporal context',
+      ),
+    });
+
+    Object.freeze(this);
+  }
+
+  static create(input: CreateVillageName): VillageName {
+    return new VillageName(input);
+  }
+
+  hasRole(role: VillageNameRole): boolean {
+    return this.roles.includes(role);
+  }
+}
+
+function optionalNonBlank(
+  value: string | undefined,
+  field: string,
+): string | undefined {
+  return value === undefined ? undefined : requireNonBlank(value, field);
+}
