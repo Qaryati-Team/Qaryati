@@ -3,6 +3,7 @@ import {
   GeographicKnowledge,
   GeographicKnowledgeState,
   GeographicProximity,
+  IdentityContextFact,
   IdentityContextKind,
   IdentityResolutionStatus,
   PlaceReference,
@@ -101,6 +102,12 @@ describe('Village Context Domain Core', () => {
           context: { language: ' ' },
         }),
       ).toThrow('Village name language must not be blank.');
+      expect(() =>
+        VillageName.create({
+          text: 'Synthetic',
+          roles: ['unsupported-role' as VillageNameRole],
+        }),
+      ).toThrow('Village name contains an unsupported role.');
     });
   });
 
@@ -230,6 +237,45 @@ describe('Village Context Domain Core', () => {
           },
         ]),
       ).toThrow('Unresolved identity reason must not be blank.');
+      expect(() =>
+        VillageIdentityContext.resolved([
+          {
+            kind: 'unsupported-kind' as IdentityContextKind,
+            description: 'Some supplied context',
+          },
+        ]),
+      ).toThrow('Identity context fact kind must be supported.');
+    });
+
+    it('rejects sparse or undefined identity facts and accepts valid facts', () => {
+      const expectedMessage = 'Identity context fact kind must be supported.';
+
+      expect(() =>
+        VillageIdentityContext.resolved(new Array(1) as IdentityContextFact[]),
+      ).toThrow(expectedMessage);
+      expect(() =>
+        VillageIdentityContext.resolved([
+          undefined as unknown as IdentityContextFact,
+        ]),
+      ).toThrow(expectedMessage);
+
+      const context = VillageIdentityContext.resolved([
+        {
+          kind: IdentityContextKind.AdministrativeAffiliation,
+          description: 'Synthetic administrative context',
+        },
+      ]);
+
+      expect(context.facts).toEqual([
+        {
+          kind: IdentityContextKind.AdministrativeAffiliation,
+          description: 'Synthetic administrative context',
+        },
+      ]);
+      expect(context.isResolved).toBe(true);
+      expect(() => VillageIdentityContext.resolved([])).toThrow(
+        'Resolved Village identity requires identifiable context.',
+      );
     });
 
     it('rejects admission without a current/common name or identifiable context', () => {
@@ -249,6 +295,42 @@ describe('Village Context Domain Core', () => {
       expect(() => VillageIdentityContext.resolved([])).toThrow(
         'Resolved Village identity requires identifiable context.',
       );
+    });
+
+    it('rejects sparse Village name collections at admission', () => {
+      const names = new Array(2) as VillageName[];
+      names[0] = currentName();
+
+      expect(() =>
+        Village.admit({
+          id: VillageId.from('sparse-names'),
+          names,
+          identityContext: resolvedContext(),
+          geography: unknownGeography(),
+        }),
+      ).toThrow('Village admission requires valid VillageName values.');
+    });
+
+    it('rejects undefined Village name values at admission', () => {
+      expect(() =>
+        Village.admit({
+          id: VillageId.from('undefined-name'),
+          names: [undefined as unknown as VillageName],
+          identityContext: resolvedContext(),
+          geography: unknownGeography(),
+        }),
+      ).toThrow('Village admission requires valid VillageName values.');
+    });
+
+    it('rejects an empty Village name collection at admission', () => {
+      expect(() =>
+        Village.admit({
+          id: VillageId.from('empty-names'),
+          names: [],
+          identityContext: resolvedContext(),
+          geography: unknownGeography(),
+        }),
+      ).toThrow('Village admission requires at least one current/common name.');
     });
   });
 
@@ -304,6 +386,106 @@ describe('Village Context Domain Core', () => {
       expect(() => GeographicKnowledge.known(undefined)).toThrow(
         'Known or not-verified geography requires a supplied value.',
       );
+      expect(() =>
+        AdministrativeAffiliation.known({
+          designation: 'Unvalidated plain object',
+        } as PlaceReference),
+      ).toThrow('Administrative affiliation requires a valid PlaceReference.');
+      expect(() =>
+        GeographicProximity.known([
+          { designation: 'Unvalidated plain object' } as PlaceReference,
+        ]),
+      ).toThrow('Geographic proximity requires valid PlaceReference values.');
+      expect(() =>
+        VillageGeography.create({
+          administrativeAffiliation: {} as AdministrativeAffiliation,
+          proximity: GeographicProximity.unknown(),
+        }),
+      ).toThrow(
+        'Village geography requires valid affiliation and proximity values.',
+      );
+    });
+
+    it('rejects sparse or undefined proximity places and accepts valid places', () => {
+      const expectedMessage =
+        'Geographic proximity requires valid PlaceReference values.';
+
+      expect(() =>
+        GeographicProximity.known(new Array(1) as PlaceReference[]),
+      ).toThrow(expectedMessage);
+      expect(() =>
+        GeographicProximity.known([undefined as unknown as PlaceReference]),
+      ).toThrow(expectedMessage);
+
+      const place = PlaceReference.create({
+        designation: 'Synthetic Nearby Place',
+      });
+      const proximity = GeographicProximity.known([place]);
+
+      expect(proximity.knowledge.value).toEqual([place]);
+      expect(Object.isFrozen(proximity.knowledge.value)).toBe(true);
+    });
+
+    it('captures a deeply immutable snapshot of supplied known geography', () => {
+      const supplied = {
+        administrativeArea: { designation: 'Synthetic Area' },
+        labels: ['north'],
+      };
+      const known = GeographicKnowledge.known(supplied);
+
+      supplied.administrativeArea.designation = 'Changed Area';
+      supplied.labels.push('south');
+
+      expect(known.value).toEqual({
+        administrativeArea: { designation: 'Synthetic Area' },
+        labels: ['north'],
+      });
+      expect(known.value).not.toBe(supplied);
+      expect(Object.isFrozen(known.value)).toBe(true);
+      expect(Object.isFrozen(known.value?.administrativeArea)).toBe(true);
+      expect(Object.isFrozen(known.value?.labels)).toBe(true);
+    });
+
+    it('snapshots Not Verified values and retains immutable PlaceReference identity', () => {
+      const place = PlaceReference.create({
+        designation: 'Synthetic Candidate Place',
+      });
+      const suppliedPlaces = [place];
+      const notVerified = GeographicKnowledge.notVerified(suppliedPlaces);
+
+      suppliedPlaces.push(
+        PlaceReference.create({ designation: 'Later Candidate Place' }),
+      );
+
+      expect(notVerified.value).not.toBe(suppliedPlaces);
+      expect(notVerified.value).toHaveLength(1);
+      expect(notVerified.value?.[0]).toBe(place);
+      expect(Object.isFrozen(notVerified.value)).toBe(true);
+    });
+
+    it('rejects mutable internal-state objects and accessor-backed geographic data', () => {
+      expect(() => GeographicKnowledge.known(new Map())).toThrow(
+        'Known or not-verified geography requires plain data or an immutable PlaceReference.',
+      );
+      expect(() =>
+        GeographicKnowledge.known({
+          get designation() {
+            return 'Synthetic Area';
+          },
+        }),
+      ).toThrow(
+        'Known or not-verified geography requires plain data or an immutable PlaceReference.',
+      );
+    });
+
+    it('preserves circular references in immutable geographic snapshots', () => {
+      const supplied: { self?: unknown } = {};
+      supplied.self = supplied;
+
+      const known = GeographicKnowledge.known(supplied);
+
+      expect(known.value?.self).toBe(known.value);
+      expect(Object.isFrozen(known.value)).toBe(true);
     });
   });
 });

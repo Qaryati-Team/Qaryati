@@ -1,5 +1,13 @@
 import { requireNonBlank, VillageDomainError } from './domain-validation';
 
+type DeepReadonly<T> = T extends (...args: infer Arguments) => infer Result
+  ? (...args: Arguments) => Result
+  : T extends readonly unknown[]
+    ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+    : T extends object
+      ? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+      : T;
+
 export enum GeographicKnowledgeState {
   Known = 'known',
   Unknown = 'unknown',
@@ -9,13 +17,13 @@ export enum GeographicKnowledgeState {
 
 /**
  * Explicitly represents what is and is not known without placeholder values.
- * A not-verified claim retains its supplied value while remaining distinct
- * from established knowledge.
+ * Supplied values are captured as immutable snapshots; frozen PlaceReference
+ * value objects retain their identity.
  */
 export class GeographicKnowledge<T> {
   private constructor(
     readonly state: GeographicKnowledgeState,
-    readonly value?: T,
+    readonly value?: DeepReadonly<T>,
   ) {
     Object.freeze(this);
   }
@@ -76,13 +84,98 @@ export class PlaceReference {
   }
 }
 
+function requireSuppliedValue<T>(value: T): DeepReadonly<T> {
+  if (value === undefined || value === null) {
+    throw new VillageDomainError(
+      'Known or not-verified geography requires a supplied value.',
+    );
+  }
+
+  return snapshotSuppliedValue(value, new WeakMap()) as DeepReadonly<T>;
+}
+
+function snapshotSuppliedValue(
+  value: unknown,
+  snapshots: WeakMap<object, unknown>,
+): unknown {
+  if (typeof value === 'function') {
+    throw unsupportedGeographicValue();
+  }
+
+  if (value === null || typeof value !== 'object') {
+    return value;
+  }
+
+  const existingSnapshot = snapshots.get(value);
+  if (existingSnapshot !== undefined) {
+    return existingSnapshot;
+  }
+
+  if (Array.isArray(value)) {
+    const snapshot: unknown[] = new Array(value.length);
+    snapshots.set(value, snapshot);
+
+    for (const key of Reflect.ownKeys(value)) {
+      if (key === 'length') {
+        continue;
+      }
+
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !('value' in descriptor)) {
+        throw unsupportedGeographicValue();
+      }
+
+      Object.defineProperty(snapshot, key, {
+        ...descriptor,
+        value: snapshotSuppliedValue(descriptor.value, snapshots),
+      });
+    }
+
+    return Object.freeze(snapshot);
+  }
+
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype === Object.prototype || prototype === null) {
+    const snapshot = Object.create(prototype) as Record<PropertyKey, unknown>;
+    snapshots.set(value, snapshot);
+
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !('value' in descriptor)) {
+        throw unsupportedGeographicValue();
+      }
+
+      Object.defineProperty(snapshot, key, {
+        ...descriptor,
+        value: snapshotSuppliedValue(descriptor.value, snapshots),
+      });
+    }
+
+    return Object.freeze(snapshot);
+  }
+
+  if (value instanceof PlaceReference && Object.isFrozen(value)) {
+    return value;
+  }
+
+  throw unsupportedGeographicValue();
+}
+
+function unsupportedGeographicValue(): VillageDomainError {
+  return new VillageDomainError(
+    'Known or not-verified geography requires plain data or an immutable PlaceReference.',
+  );
+}
+
 export class AdministrativeAffiliation {
   private constructor(readonly knowledge: GeographicKnowledge<PlaceReference>) {
     Object.freeze(this);
   }
 
   static known(place: PlaceReference): AdministrativeAffiliation {
-    return new AdministrativeAffiliation(GeographicKnowledge.known(place));
+    return new AdministrativeAffiliation(
+      GeographicKnowledge.known(requirePlaceReference(place)),
+    );
   }
 
   static unknown(): AdministrativeAffiliation {
@@ -95,7 +188,7 @@ export class AdministrativeAffiliation {
 
   static notVerified(place: PlaceReference): AdministrativeAffiliation {
     return new AdministrativeAffiliation(
-      GeographicKnowledge.notVerified(place),
+      GeographicKnowledge.notVerified(requirePlaceReference(place)),
     );
   }
 }
@@ -140,6 +233,16 @@ export class VillageGeography {
     readonly administrativeAffiliation: AdministrativeAffiliation;
     readonly proximity: GeographicProximity;
   }): VillageGeography {
+    if (
+      !input ||
+      !(input.administrativeAffiliation instanceof AdministrativeAffiliation) ||
+      !(input.proximity instanceof GeographicProximity)
+    ) {
+      throw new VillageDomainError(
+        'Village geography requires valid affiliation and proximity values.',
+      );
+    }
+
     return new VillageGeography(
       input.administrativeAffiliation,
       input.proximity,
@@ -147,24 +250,34 @@ export class VillageGeography {
   }
 }
 
+function requirePlaceReference(place: PlaceReference): PlaceReference {
+  if (!(place instanceof PlaceReference)) {
+    throw new VillageDomainError(
+      'Administrative affiliation requires a valid PlaceReference.',
+    );
+  }
+
+  return place;
+}
+
 function requirePlaces(
   places: readonly PlaceReference[],
 ): readonly PlaceReference[] {
-  if (places.length === 0) {
+  if (!Array.isArray(places) || places.length === 0) {
     throw new VillageDomainError(
       'Known or not-verified proximity requires a supplied place.',
     );
   }
 
-  return Object.freeze([...places]);
-}
+  return Object.freeze(
+    Array.from(places, (place) => {
+      if (!(place instanceof PlaceReference)) {
+        throw new VillageDomainError(
+          'Geographic proximity requires valid PlaceReference values.',
+        );
+      }
 
-function requireSuppliedValue<T>(value: T): T {
-  if (value === undefined || value === null) {
-    throw new VillageDomainError(
-      'Known or not-verified geography requires a supplied value.',
-    );
-  }
-
-  return value;
+      return place;
+    }),
+  );
 }

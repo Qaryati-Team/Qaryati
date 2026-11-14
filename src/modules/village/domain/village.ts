@@ -32,9 +32,9 @@ export class Village {
   }
 
   static admit(input: AdmitVillage): Village {
-    if (
-      !input.names.some((name) => name.hasRole(VillageNameRole.CurrentCommon))
-    ) {
+    const names = requireVillageNames(input.names);
+
+    if (!names.some((name) => name.hasRole(VillageNameRole.CurrentCommon))) {
       throw new VillageDomainError(
         'Village admission requires at least one current/common name.',
       );
@@ -46,10 +46,30 @@ export class Village {
       );
     }
 
-    return new Village(input);
+    return new Village({ ...input, names });
   }
 
   sameIdentityAs(other: Village): boolean {
     return this.id.equals(other.id);
   }
+}
+
+function requireVillageNames(
+  names: readonly VillageName[],
+): readonly VillageName[] {
+  if (!Array.isArray(names)) {
+    throw new VillageDomainError(
+      'Village admission requires valid VillageName values.',
+    );
+  }
+
+  return Array.from(names, (name) => {
+    if (!(name instanceof VillageName)) {
+      throw new VillageDomainError(
+        'Village admission requires valid VillageName values.',
+      );
+    }
+
+    return name;
+  });
 }
