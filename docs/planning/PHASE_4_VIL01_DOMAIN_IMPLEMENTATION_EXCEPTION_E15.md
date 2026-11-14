@@ -7,7 +7,7 @@
 - **Authority:** Project Owner [@Ahmad501-ai](https://github.com/Ahmad501-ai)
 - **Developer:** [@Ahmad501-ai](https://github.com/Ahmad501-ai)
 - **Related issue:** [#27 — Village, Geography and Population](https://github.com/Qaryati-Team/Qaryati/issues/27)
-- **Status:** **EFFECTIVE — GOVERNANCE PR #36 HUMAN-MERGED; AUTHORIZED DOMAIN CORE IMPLEMENTED**
+- **Status:** **EFFECTIVE — AUTHORIZED DOMAIN CORE DELIVERED; ISSUE #27 PARTIALLY COMPLETE**
 - **Implementation branch after authorization:** `feature/village-context`
 
 ## Purpose
@@ -96,21 +96,25 @@ E15 does **not** authorize:
 - E15 is neither full M3 acceptance nor a Phase 2 Exit PASS.
 - E15 grants no operational permission, source right or data-publication authority.
 
+## Implementation evidence and current status (verified November 14, 2026)
 
-## Implementation evidence and current status (November 13, 2026)
+E15 became effective and its narrow Village Context Domain Core was delivered through the following verified, human-merged pull requests. Merge commits are recorded separately from source-branch head commits.
 
-The narrow E15-authorized Village Context Domain Core was implemented and merged:
+| Pull request | Verified delivery | Merged at (UTC) | Merge commit | Automated evidence |
+|---|---|---|---|---|
+| [#36 — E15 authorization](https://github.com/Qaryati-Team/Qaryati/pull/36) | Activated the restricted implementation exception; E15-A1 applies only here | 2026-11-13 10:20:18 | `0dc1c3eef546e64bf4e3ceb69bd0d01a3ce8e8e4` | [Actions run #5 passed](https://github.com/Qaryati-Team/Qaryati/actions/runs/43408049465) |
+| [#37 — Village Context Domain Core](https://github.com/Qaryati-Team/Qaryati/pull/37) | Supplied opaque IDs, typed names, stable/contextual identity, explicit ambiguity, geographic knowledge states and synthetic domain tests | 2026-11-13 18:48:25 | `fbefc65d9d15c5004d13d5ddc1b44f7e46877cf9` | [Actions run #6 passed](https://github.com/Qaryati-Team/Qaryati/actions/runs/43411110933) |
+| [#38 — Unresolved identity facts](https://github.com/Qaryati-Team/Qaryati/pull/38) | Preserved validated partial identity facts while keeping identity explicitly unresolved | 2026-11-13 19:07:27 | `3624404e6ea373c64de20e6efa4393106222bbb4` | [Actions run #7 passed](https://github.com/Qaryati-Team/Qaryati/actions/runs/43487582536) |
+| [#40 — Immutable geographic knowledge](https://github.com/Qaryati-Team/Qaryati/pull/40) | Added immutable snapshots and rejected unsupported mutable/accessor-backed geographic values | 2026-11-13 19:27:04 | `705e2ef4109fba56efd1480d645d02e85536519e` | [Actions run #9 passed](https://github.com/Qaryati-Team/Qaryati/actions/runs/43491580289) |
+| [#41 — Runtime domain validation](https://github.com/Qaryati-Team/Qaryati/pull/41) | Added runtime role, identity-fact, place, geography and Village-name collection validation, including sparse-array regressions | 2026-11-14 16:13:44 | `7afd33b687683c7a88d7517f22e71bb514da041f` | [Actions run #13 passed](https://github.com/Qaryati-Team/Qaryati/actions/runs/43503415242) |
 
-- [PR #37 — Village Context Domain Core](https://github.com/Qaryati-Team/Qaryati/pull/37), merged at `fbefc65d9d15c5004d13d5ddc1b44f7e46877cf9`.
-- [PR #38 — Preserve partial facts for unresolved village identity](https://github.com/Qaryati-Team/Qaryati/pull/38), merged at `3624404e6ea373c64de20e6efa4393106222bbb4`.
-- The current `main` head after PR #38 is `3624404e6ea373c64de20e6efa4393106222bbb4`.
-- The PR #38 GitHub Actions run completed successfully, including typecheck, build, lint, format check, unit tests, Docker Compose startup and PostgreSQL integration checks.
+PR #41's source-branch head was `e7e026915fca64a55dfb0f6ff512b58965109add`; its distinct merge commit is recorded above. Its five changed files were the four Village domain files for geography, identity context, names and admission plus `test/village-domain.spec.ts`. The verified workflow passed TypeScript typecheck, build, ESLint, Prettier, **3 Jest suites / 40 tests**, Docker Compose health (`status=ok`, `database=up`) and **1 PostgreSQL integration suite / 2 tests**.
 
-**Independent review evidence:** GitHub records no submitted review approvals or inline review threads for PR #37 or PR #38. Both were merged by the Project Owner/implementer. This is not represented as an independent review, and E15-A1 does not waive independent review for implementation PRs. Arrange a retrospective independent technical review and record any findings in a follow-up issue/PR; do not backdate or attribute an approval to a reviewer who did not submit one.
+**Independent review evidence:** as of November 14, 2026, GitHub records no submitted review approvals or inline review threads for PRs #37, #38, #40 or #41. Their successful GitHub Actions runs are automated evidence, not independent human review. E15-A1 waives a second independent reviewer only for governance PR #36; it does not cover implementation PRs or documentation PR #39. A retrospective independent technical review remains outstanding and must not be backdated or attributed to `@alaa452`, `@AmeerSawafta`, `@Abdulrhman-Sawalmeh` or any other person without actual evidence.
 
-**Scope completion:** the E15-authorized framework-independent Village Domain Core slice is implemented. This does not complete Issue #27 as a whole and does not authorize Population, REST/API, persistence, migrations, authentication, sessions, operational grants, transactional audit, real data, providers, frontend #32 or deployment. Those remain gated by the applicable owner decisions, accepted contracts and governance evidence.
+**Scope completion:** the E15-authorized framework-independent Village Domain Core slice is complete. [Issue #27](https://github.com/Qaryati-Team/Qaryati/issues/27) remains **OPEN / PARTIALLY COMPLETE** because Population/POP-01 and the broader application work are not delivered. E15 still does not authorize NestJS integration, REST/API DTOs or endpoints, TypeORM repositories/entities, PostgreSQL domain tables/migrations, authentication/sessions/grants, transactional audit, real data, live providers, frontend #32, unclassified disclosure or deployment.
 
-**Next safe step:** obtain and record an independent review of the merged Village Domain Core, then reconcile Issue #27 to distinguish the completed E15 slice from the still-blocked work packages. No further business implementation is authorized by this status update.
+**Governance still pending:** Phase 2 Exit remains **NOT READY / FAIL**; final M3 remains **NOT ACCEPTED / REVIEW REQUIRED**; U01, U02, U04 and U05 remain unresolved. No checklist, merge or successful CI run substitutes for those decisions. The next safe step is independent review and governance reconciliation, not additional business implementation without separate explicit authorization.
 
 ## E15-A1 — One-time owner review waiver
 
