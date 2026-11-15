@@ -298,6 +298,103 @@ postgresDescribe('Village PostgreSQL persistence', () => {
     ).toBeNull();
   });
 
+  it.each([
+    {
+      scenario: 'removing the last current/common name role',
+      id: 'opaque::mutation/missing-current',
+      state: GeographicKnowledgeState.Known,
+      mutate: (manager: EntityManager, id: string) =>
+        manager.delete(VillageNameRoleEntity, {
+          villageId: id,
+          roleCode: VillageNameRole.CurrentCommon,
+        }),
+    },
+    {
+      scenario: 'removing all distinguishing identity facts',
+      id: 'opaque::mutation/missing-identity',
+      state: GeographicKnowledgeState.Known,
+      mutate: (manager: EntityManager, id: string) =>
+        manager.delete(VillageIdentityFactEntity, { villageId: id }),
+    },
+    {
+      scenario: 'removing the administrative-affiliation state',
+      id: 'opaque::mutation/missing-affiliation',
+      state: GeographicKnowledgeState.Known,
+      mutate: (manager: EntityManager, id: string) =>
+        manager.delete(VillageAdministrativeAffiliationEntity, {
+          villageId: id,
+        }),
+    },
+    {
+      scenario: 'removing the geographic-proximity state',
+      id: 'opaque::mutation/missing-proximity',
+      state: GeographicKnowledgeState.Unknown,
+      mutate: (manager: EntityManager, id: string) =>
+        manager.delete(VillageGeographicProximityEntity, { villageId: id }),
+    },
+    {
+      scenario: 'removing the last required proximity place',
+      id: 'opaque::mutation/missing-proximity-place',
+      state: GeographicKnowledgeState.Known,
+      mutate: (manager: EntityManager, id: string) =>
+        manager.delete(VillageProximityPlaceEntity, { villageId: id }),
+    },
+    {
+      scenario: 'changing proximity to an incompatible state',
+      id: 'opaque::mutation/incompatible-proximity',
+      state: GeographicKnowledgeState.Known,
+      mutate: (manager: EntityManager, id: string) =>
+        manager.update(
+          VillageGeographicProximityEntity,
+          { villageId: id },
+          { knowledgeState: GeographicKnowledgeState.Unknown },
+        ),
+    },
+  ])('rejects $scenario at commit', async ({ id, state, mutate }) => {
+    await persist(admittedVillage(id, state));
+
+    await expect(
+      source.transaction((manager) => mutate(manager, id)),
+    ).rejects.toMatchObject({ driverError: { code: '23514' } });
+  });
+
+  it('validates both affected Villages when an identity fact moves', async () => {
+    const sourceId = 'opaque::mutation/moved-fact/source';
+    const destinationId = 'opaque::mutation/moved-fact/destination';
+    await persist(admittedVillage(sourceId));
+    await persist(admittedVillage(destinationId));
+
+    await expect(
+      source.transaction(async (manager) => {
+        await manager.delete(VillageIdentityFactEntity, {
+          villageId: sourceId,
+          factOrdinal: 1,
+        });
+        return manager.update(
+          VillageIdentityFactEntity,
+          { villageId: sourceId, factOrdinal: 0 },
+          { villageId: destinationId, factOrdinal: 100 },
+        );
+      }),
+    ).rejects.toMatchObject({ driverError: { code: '23514' } });
+  });
+
+  it('rejects adding a place to unknown proximity at commit', async () => {
+    const id = 'opaque::mutation/place-in-unknown';
+    await persist(admittedVillage(id, GeographicKnowledgeState.Unknown));
+
+    await expect(
+      source.transaction((manager) =>
+        manager.insert(VillageProximityPlaceEntity, {
+          villageId: id,
+          placeOrdinal: 0,
+          designation: 'Synthetic incompatible place',
+          kind: null,
+        }),
+      ),
+    ).rejects.toMatchObject({ driverError: { code: '23514' } });
+  });
+
   it('reverses only its owned schema objects', async () => {
     const queryRunner = source.createQueryRunner();
     await queryRunner.connect();

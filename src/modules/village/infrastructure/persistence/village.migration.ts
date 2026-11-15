@@ -113,48 +113,71 @@ export class VillagePersistence1794750000000 implements MigrationInterface {
       CREATE FUNCTION assert_village_persistence_complete() RETURNS trigger AS $$
       DECLARE
         target_village_id text;
+        new_village_id text;
+        old_village_id text;
         proximity_state text;
       BEGIN
-        target_village_id := COALESCE(to_jsonb(NEW)->>'village_id', to_jsonb(NEW)->>'id');
-
-        IF NOT EXISTS (
-          SELECT 1
-          FROM village_name_role
-          WHERE village_id = target_village_id AND role_code = 'current-common'
-        ) THEN
-          RAISE EXCEPTION 'Village requires a current/common name role.' USING ERRCODE = '23514';
+        IF TG_OP <> 'DELETE' THEN
+          new_village_id := COALESCE(to_jsonb(NEW)->>'village_id', to_jsonb(NEW)->>'id');
         END IF;
 
-        IF NOT EXISTS (
-          SELECT 1 FROM village_identity_fact WHERE village_id = target_village_id
-        ) THEN
-          RAISE EXCEPTION 'Village requires resolved identity facts.' USING ERRCODE = '23514';
+        IF TG_OP <> 'INSERT' THEN
+          old_village_id := COALESCE(to_jsonb(OLD)->>'village_id', to_jsonb(OLD)->>'id');
         END IF;
 
-        IF NOT EXISTS (
-          SELECT 1 FROM village_administrative_affiliation WHERE village_id = target_village_id
-        ) OR NOT EXISTS (
-          SELECT 1 FROM village_geographic_proximity WHERE village_id = target_village_id
-        ) THEN
-          RAISE EXCEPTION 'Village requires explicit geography states.' USING ERRCODE = '23514';
+        FOR target_village_id IN
+          SELECT DISTINCT affected.village_id
+          FROM unnest(ARRAY[new_village_id, old_village_id]) AS affected(village_id)
+          WHERE affected.village_id IS NOT NULL
+          ORDER BY affected.village_id
+        LOOP
+          PERFORM 1 FROM village WHERE id = target_village_id FOR UPDATE;
+          IF NOT FOUND THEN
+            CONTINUE;
+          END IF;
+
+          IF NOT EXISTS (
+            SELECT 1
+            FROM village_name_role
+            WHERE village_id = target_village_id AND role_code = 'current-common'
+          ) THEN
+            RAISE EXCEPTION 'Village requires a current/common name role.' USING ERRCODE = '23514';
+          END IF;
+
+          IF NOT EXISTS (
+            SELECT 1 FROM village_identity_fact WHERE village_id = target_village_id
+          ) THEN
+            RAISE EXCEPTION 'Village requires resolved identity facts.' USING ERRCODE = '23514';
+          END IF;
+
+          IF NOT EXISTS (
+            SELECT 1 FROM village_administrative_affiliation WHERE village_id = target_village_id
+          ) OR NOT EXISTS (
+            SELECT 1 FROM village_geographic_proximity WHERE village_id = target_village_id
+          ) THEN
+            RAISE EXCEPTION 'Village requires explicit geography states.' USING ERRCODE = '23514';
+          END IF;
+
+          SELECT knowledge_state INTO proximity_state
+          FROM village_geographic_proximity
+          WHERE village_id = target_village_id;
+
+          IF proximity_state IN ('known', 'not-verified') AND NOT EXISTS (
+            SELECT 1 FROM village_geographic_proximity_place WHERE village_id = target_village_id
+          ) THEN
+            RAISE EXCEPTION 'Known or not-verified proximity requires a place.' USING ERRCODE = '23514';
+          END IF;
+
+          IF proximity_state IN ('unknown', 'not-applicable') AND EXISTS (
+            SELECT 1 FROM village_geographic_proximity_place WHERE village_id = target_village_id
+          ) THEN
+            RAISE EXCEPTION 'Unknown or not-applicable proximity cannot contain places.' USING ERRCODE = '23514';
+          END IF;
+        END LOOP;
+
+        IF TG_OP = 'DELETE' THEN
+          RETURN OLD;
         END IF;
-
-        SELECT knowledge_state INTO proximity_state
-        FROM village_geographic_proximity
-        WHERE village_id = target_village_id;
-
-        IF proximity_state IN ('known', 'not-verified') AND NOT EXISTS (
-          SELECT 1 FROM village_geographic_proximity_place WHERE village_id = target_village_id
-        ) THEN
-          RAISE EXCEPTION 'Known or not-verified proximity requires a place.' USING ERRCODE = '23514';
-        END IF;
-
-        IF proximity_state IN ('unknown', 'not-applicable') AND EXISTS (
-          SELECT 1 FROM village_geographic_proximity_place WHERE village_id = target_village_id
-        ) THEN
-          RAISE EXCEPTION 'Unknown or not-applicable proximity cannot contain places.' USING ERRCODE = '23514';
-        END IF;
-
         RETURN NEW;
       END;
       $$ LANGUAGE plpgsql
@@ -165,6 +188,20 @@ export class VillagePersistence1794750000000 implements MigrationInterface {
       DEFERRABLE INITIALLY DEFERRED
       FOR EACH ROW EXECUTE FUNCTION assert_village_persistence_complete()
     `);
+    for (const table of [
+      'village_name_role',
+      'village_identity_fact',
+      'village_administrative_affiliation',
+      'village_geographic_proximity',
+      'village_geographic_proximity_place',
+    ]) {
+      await queryRunner.query(`
+        CREATE CONSTRAINT TRIGGER trg_${table}_persistence_complete
+        AFTER INSERT OR UPDATE OR DELETE ON ${table}
+        DEFERRABLE INITIALLY DEFERRED
+        FOR EACH ROW EXECUTE FUNCTION assert_village_persistence_complete()
+      `);
+    }
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
