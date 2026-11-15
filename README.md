@@ -80,7 +80,7 @@ The current API accepts no glob patterns and only queries database readiness. En
 
 ## Current boundaries
 
-**Proposed, not yet effective:** [E17 standing feature implementation policy](docs/planning/PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17.md) would allow the team to code covered backlog features in local/test/synthetic environments after explicit Project Owner adoption, independent human review and human merge, without new implementation exceptions for each feature. Until activation, E12–E16 still control. E17 never approves missing contracts, operational grants, real-data rights, public disclosure or production deployment.
+**Proposed, not yet effective:** [E17 equal-admin standing implementation policy](docs/planning/PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17.md) verifies that all four team members have GitHub Admin. Once independently reviewed and human-merged, E17 lets **any** admin implement assignment-aligned backend/frontend features in local/test/synthetic environments without a separate per-feature code authorization or sole Project Owner approval. Historical planning-only issue warnings will no longer block this development scope. Real user authorization, operational grants, data rights, secrets, production and human PR review remain protected.
 
 
 
