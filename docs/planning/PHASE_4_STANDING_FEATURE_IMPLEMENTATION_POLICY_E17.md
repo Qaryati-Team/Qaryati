@@ -1,98 +1,109 @@
-# E17 — Proposed Standing Feature Implementation Policy
+# E17 — Equal-Admin Standing Feature Implementation Policy
 
-**Status: PROPOSED — NOT EFFECTIVE.** Prepared November 15, 2026 for explicit Project Owner review. This is a proposal drafted by the repository contributor, **not** a Project Owner approval, independent review, Phase 2 Exit PASS, final M3 PASS, operational authorization, or permission to bypass repository protections.
+**Status: PROPOSED — effective upon human-reviewed merge of this governance PR.**
+**Decision proposal recorded November 15, 2026.**
+This proposal reflects an explicit team-governance direction given by the connected repository administrator `@alaa452`: all four Qaryati team members have equal repository administration and engineering authority. It is **not** a claim that an independent review or merge has already happened, and it is **not** a formal Phase 2/M3 PASS.
 
-- Proposed decision authority: [@Ahmad501-ai](https://github.com/Ahmad501-ai), as recorded in existing E15/E16 decisions.
-- Applies, only after activation, to the four-member Qaryati engineering backlog and paired frontend issues.
-- Existing mandatory Git/PR workflow: [AGENTS.md](../../AGENTS.md).
-- Earlier bounded exceptions: [E14](PHASE_4_SETUP_AUTHORIZATION_E14.md), [E15](PHASE_4_VIL01_DOMAIN_IMPLEMENTATION_EXCEPTION_E15.md), [E16](PHASE_4_VIL01_CREATE_APPLICATION_EXCEPTION_E16.md).
-- Baseline policies: [D01–D16](../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [architecture](../architecture/COMPONENT_AND_MODULE_ARCHITECTURE.md), [team plan](TEAM_IMPLEMENTATION_PLAN.md).
+The GitHub collaborator-permission check on November 15, 2026 confirmed the following four accounts hold the repository's **Admin** permission:
 
-## 1. Problem and goal
+| Equal GitHub administrator | Repository permission |
+| --- | --- |
+| [@alaa452](https://github.com/alaa452) | Admin |
+| [@Ahmad501-ai](https://github.com/Ahmad501-ai) | Admin |
+| [@AmeerSawafta](https://github.com/AmeerSawafta) | Admin |
+| [@Abdulrhman-Sawalmeh](https://github.com/Abdulrhman-Sawalmeh) | Admin |
 
-E12–E16 intentionally authorized design, foundation and narrowly bounded Village code while their original phase gates remained unresolved. Issues #26–#29 and #31–#34 still say planning-only, so an agent reads them as a prohibition on virtually every subsequent feature. Repeating a new owner exception for each ordinary feature creates unnecessary administrative friction.
+This establishes **equal development and governance participation within this repository**; it does not establish a principal, authentication session, operational grant, public-classification authority, or business-level permission inside the Qaryati application.
 
-**Proposed change:** establish one standing, **development-only** implementation authorization. Once genuinely activated, an assigned contributor can implement a backlog-aligned feature without obtaining another feature-by-feature Project Owner coding authorization. This does not waive technical contracts, independent review or security requirements.
+## 1. Purpose: no blanket "implementation not authorized" for team features
 
-## 2. Activation — one explicit owner decision, not an inferred merge
+Earlier E12–E16 decisions intentionally restricted source-code work to documentation, setup and a bounded Village Domain Core. The Backend Issues #26–#29 and paired Frontend Issues #31–#34 still contain historical planning-only warnings. Those warnings must not keep blocking ordinary project development once this later standing policy becomes effective.
 
-E17 becomes effective only when **all** of the following are retrievably evidenced:
+**Standing rule after activation:** any of the four verified equal team admins may initiate, implement, test, refactor and submit **any assignment-aligned feature** in the existing Qaryati backend/frontend backlog. No feature-by-feature "Project Owner approval", extra E18/E19 exception, module-owner veto, or separate "permission to start coding" is required.
 
-1. The actual Project Owner explicitly records **ACCEPT E17** (or an equally unambiguous adoption of this exact scope and exclusions), with date, on the governance PR or in an owner-attributed decision record; a contributor's request or repository admin permission is not evidence of owner approval.
-2. A distinct qualified human reviewer reviews the actual E17 governance diff and the disposition is recorded. Do not attribute AI analysis or a merge event to an independent reviewer.
-3. An authorized human merges the E17 PR into the verified approved main following GitHub protections and AGENTS.md.
-4. Any owner-requested changes are resolved and accurately reflected in the merged document.
+The listed primary module owners remain coordination contacts and default work assignments, not exclusive write permissions or a hierarchy between equal admins. An admin may work in another module; coordinate API/interface changes and invite its usual owner to review to prevent conflicts.
 
-Until these conditions are met, **E17 does not authorize coding**, and E12–E16 continue to govern. After activation, agents must verify the recorded owner decision and merged revision once, then use this standing policy for eligible features without asking again for a separate owner implementation approval.
+**A technical dependency is not an administrative denial.** If a contract is incomplete, propose and implement the appropriate bounded design/code and test seams in a focused PR; arrange review before integration rather than displaying a blanket "unauthorized to implement" status. Never treat a proposed business/security contract as proven safe for real access.
 
-This policy is intentionally **not** a formal Phase 2 Exit PASS or M3 PASS. The existing Phase 2 Exit remains NOT READY / FAIL and final M3 remains NOT ACCEPTED / REVIEW REQUIRED until their own evidence-based processes change those statuses.
+## 2. Activation: one governance PR, then automatic standing authority
 
-## 3. Standing development scope (only after E17 activation)
+1. This E17 document, AGENTS.md and the related navigation text are reviewed by **a qualified human team admin other than the PR author**. The reviewer checks technical scope, data/security protections, and the accuracy of this equal-admin decision.
+2. An authorized team admin performs the **human-only merge** of the governance PR into the verified approved `main`, respecting any GitHub branch protections/rulesets.
+3. **That human-reviewed merge activates E17** for every verified team admin. No additional personal signature, separate sole-Project-Owner decision, recurring authorization PR or per-feature permission is required. Record the PR URL, reviewer and merge as evidence; do not invent them in advance.
 
-The authorization covers **synthetic/test/local development** of existing assignment-aligned backlog functionality, using the selected Modular Monolith / NestJS / TypeScript / PostgreSQL / TypeORM direction, plus the agreed React / TypeScript frontend direction where the final UI/tooling decision is accepted.
+Until merge, the older E12–E16 restrictions remain in effect; this proposed policy cannot be used as a pre-merge authorization. The current text is not a declaration that E17 has already been activated.
 
-Permitted in a focused branch and PR, when the relevant technical preconditions in section 4 are met:
+This is an **implementation-sequencing policy**, not a retrospective formal Phase 2 Exit or M3 verdict. The canonical Phase 2 Exit currently remains NOT READY / FAIL, final M3 remains NOT ACCEPTED / REVIEW REQUIRED, and real-data, privileged access, classification and rights decisions remain evidence-dependent.
 
-- Domain models, application services/use cases, framework-independent consumer/provider ports and interfaces.
-- NestJS modules, adapters, guards, validation, DTOs, controllers and versioned REST routes consistent with accepted operation contracts.
-- TypeORM entities/repositories, reviewed incremental migrations and transactional PostgreSQL persistence **in isolated local/test databases**, with no automatic schema synchronization or unreviewed destructive migration.
-- Synthetic test fixtures, unit/HTTP/integration/security/concurrency tests, local CI and approved development tooling.
-- React/TypeScript accessible, responsive frontend pages and API clients for issues #31–#34, using approved designs; safely labeled synthetic data where live routes are not yet authorized.
-- Focused refactoring, bug fixes, performance measurements and documentation for the same authorized scope.
+## 3. Standing scope for all four team admins
 
-This is **one standing implementation authorization for the development class of work**. For ordinary in-scope features, reviewers should not demand a new E18/E19 or a separate Project Owner exception merely because the issue originally said planning-only.
+After E17 activates, ordinary Qaryati **development** is allowed for all four equal admins, including:
 
-### Work-package coverage
+- Domain entities, value objects, invariants, application handlers, use cases, ports and dependency injection.
+- NestJS/TypeScript backend modules, controllers, services, validation/DTOs, scoped authorization guards, error handling and local API wiring.
+- PostgreSQL/TypeORM entities, repositories, reviewed schema changes and migrations for **isolated development/test databases**; no automatic production schema synchronization, destructive migration or real-data import.
+- Opaque bearer/revocable-session **development implementations using synthetic identities**, trusted-principal and policy interfaces, expiry/revocation and negative-security tests. Real credentials/operational provisioning remain separately protected.
+- Transactional UnitOfWork, audit adapters, typed audit references, immutable evidence, concurrency, verification, population/history/source workflows and comprehensive automated tests with synthetic data.
+- React/TypeScript frontend implementation for #31–#34, accessible responsive views, agreed visual conventions, mocked/synthetic states and integration with validated backend contracts.
+- Documentation, refactoring, bug fixes, API documentation, test integration, local CI, performance tests and related assignment-aligned tooling.
 
-| Issues / owner | Scope that becomes eligible under E17 | Primary technical prerequisites |
-|---|---|---|
-| #26 / Member 1 | Identity, access and classification code, shared integration, protected projections | F04 security/credential protocol; exact scope/default-deny decisions; U01/U02 before affected privileged or disclosure behavior |
-| #27 / Member 2 | Village application, geography and population, persistence and accepted REST contracts | Member 1 scoped policy; Member 4 atomic audit; approved transaction/ERD/API details |
-| #28 / Member 3 | Historical claims, sources, citations and immutable evidence heads | Accepted F02/F05, trusted scope, same-transaction audit; no real source usage without U04 |
-| #29 / Member 4 | Typed audit, independent verification and security/integration tests | Accepted F03 target integrity, shared UnitOfWork/TransactionContext, trusted identity and revision/evidence consistency |
-| #31–#34 / Members 1–4 | Shared shell and member-owned frontend screens and integration | Accepted final Figma/design/tooling decisions, approved API shapes and secure states; no fake operational auth |
+**Work can start immediately after activation** without waiting for a final overall Phase 2/M3 sign-off or a special implementation permission for each feature. Keep those governance statuses honest and do not mistake implementation progress for their formal closure.
 
-The external provider capability stays a separate decision: concrete provider choice, terms, rights, beneficial host, data transfer and deployment need explicit approval. A hypothetical stub with synthetic responses may be tested internally, not claimed to be live.
+Existing technical proposals, including F02/F03/F04/F05, API and ERD proposals, may be developed, refined and submitted for ordinary team PR review. Designs that affect protected access, data visibility, security invariants, atomic audit or irreversible migrations require **explicit technical acceptance before they are merged or operated**, not permission before a developer may write and test a proposal.
 
-## 4. Practical start rule for future Codex sessions
+### Four-member scope, no exclusive gatekeeper
 
-**Do not stop merely because an old planning issue says BLOCKED FOR BUSINESS IMPLEMENTATION** if E17 is demonstrably effective and the task fits this policy. Instead:
+| Team member | Default coordination focus | Authority under E17 |
+| --- | --- | --- |
+| Member 1 — @alaa452 | Identity, access, classification and shared integration | May implement any in-scope Qaryati feature |
+| Member 2 — @Ahmad501-ai | Village, geography and population | May implement any in-scope Qaryati feature |
+| Member 3 — @AmeerSawafta | Sources, provenance and history | May implement any in-scope Qaryati feature |
+| Member 4 — @Abdulrhman-Sawalmeh | Verification, atomic audit and quality | May implement any in-scope Qaryati feature |
 
-1. Verify that E17 has an explicit owner adoption and human-merged governance PR; read AGENTS.md and current issue/contract state.
-2. Confirm the requested feature maps to an existing approved requirement/use case/backlog item and the correct member/module ownership. Do not invent new product roles or workflows.
-3. Check relevant **accepted** cross-module consumer contracts, F02/F03/F04/F05 decisions, D09/D11/D13/D14/D15 policies, and reviewed API/ERD details **for the specific code being connected**. A proposal does not become accepted through this policy.
-4. If an integration contract is missing, **implement the maximum safe independent slice** (pure domain code, isolated application logic, synthetic tests or a proposed contract) without guessing the missing interface, changing another module's ownership or exposing an unapproved endpoint. State the precise technical dependency rather than a blanket "coding not authorized".
-5. For a slice touching authorization, external exposure, audit, migrations or real identities, implement only once its precise dependent contract is accepted by the responsible humans. Fail closed; no mock authorization is described as real security.
-6. Create a dedicated branch, validate actual behavior, open one focused PR, and stop. A different human reviews; only a human may merge.
+Frontend #31–#34 and backend #26–#29 are all eligible development tracks. No member is required to obtain a "Project Owner coding authorization" from another member before opening their feature branch.
 
-Separate owner authorization is still required for an **out-of-scope feature or materially expanded product requirement**, not for every routine implementation task within this policy.
+## 4. Future Codex agent behavior
 
-## 5. Security, evidence and operations excluded
+For eligible development tasks **after verified E17 activation**, agents shall:
 
-E17 **never** grants or certifies:
+1. Read AGENTS.md, confirm E17's human-reviewed merge, check the current clean branch/remote baseline, and identify the requirement/issue. **Do not return a generic "BLOCKED FOR BUSINESS IMPLEMENTATION" or "not authorized to implement" merely because an older planning issue says so.**
+2. Start a dedicated branch from verified approved `main`; preserve existing work. Any admin may work across modules, coordinating affected interfaces to avoid conflicts.
+3. Write and test the smallest complete assignment-aligned feature slice possible. If a dependency is undecided, propose the interface and use synthetic adapters/fixtures; do not invent actual grants, live provider rights, accepted public fields or completed audits.
+4. Keep domain logic framework-independent where appropriate; align with existing D01–D16, ADRs, REST conventions and the accepted D09/D11/D13/D14/D15 invariants. Highlight exact unresolved technical contracts as **integration/review work**, not as an overall permission denial.
+5. Run relevant typecheck/build/lint/format/unit/HTTP/PostgreSQL/security checks and report only results actually executed. If integration cannot be completed safely, identify the specific missing contract/test; deliver independent safe code where feasible.
+6. Open a focused PR with scope, requirement/issue, design decisions, security, evidence, checks and limitations; request review by **another** qualified team member. Stop after PR creation; leave merge to a human admin.
 
-- Actual principal enrollment, production credentials, real password handling or production-issued sessions without a reviewed F04 trust/provisioning decision and operating controls.
-- Operational privileged grants or human authority appointments under U01 (especially G / T_C), role-only authorization, a universal grant-admin API, or synthetic evidence masquerading as genuine approval.
-- Public disclosure of unknown, unclassified or protected fields; U02 public eligibility and D15 record/field selection before filtering, search, count, cursor and pagination remain mandatory.
-- Imports, publishing, redistribution or live use of real village/history/source datasets or provider calls without U04 rights, provenance and restrictions.
-- Production hosting, secrets, irreversible database changes, destructive data migrations or unreviewed environment/network exposure.
-- Relaxed D09 exact scoped permission checks, D11 same-transaction audit/rollback, D13 trusted attribution, independent verification or retirement history.
-- Invented test results, human signatures, passing gates or retrospective evidence; formal Phase 2 and M3 statuses remain independent.
+No team member's equal GitHub Admin authority permits bypassing branch protection, merging their PR without required reviews, force pushing, claiming missing evidence as complete or expanding Qaryati's actual end-user privilege model.
 
-Tests may use synthetic identities, evidence, scenarios and local data with explicit demo/test marking. Such fixtures neither provision real accounts nor represent U01/U02/U04 sign-off.
+## 5. Development permission is not Qaryati application authorization
 
-## 6. Interaction with E12–E16 and older issue wording
+**GitHub Admin ≠ Qaryati authenticated user or privileged operator.** Equal rights to develop the system do **not** mean every future Qaryati user is authorized to view/edit/verify/audit every object.
 
-- E12/E13 remain historical design-direction decisions; E14 remains the completed setup exception; E15 remains the valid bounded Village Domain Core permission.
-- Once effective, **E17 supersedes the earlier blanket prohibition on additional local/synthetic application and frontend coding for the feature class in section 3**. It does not rewrite earlier decisions, fabricate completion of their formal gates, or waive section 4 prerequisites.
-- E16 remains recorded as a **PROPOSED, NOT EFFECTIVE** decision; E17 does not mark E16 activated. For a covered CreateVillage development slice, effective E17 is an **alternative standing coding authority**, **only after** Member 1's creation-scope/commit-consistent policy contract, Member 2's accepted contracts, Member 4's audit/transaction contract, shared UnitOfWork ownership and relevant review are actually accepted. E16's unresolved technical decisions cannot be bypassed by citing E17.
-- Existing issue descriptions remain historical planning packages. After E17 activation, interpret their old "planning only" language together with this later scoped authorization, not as an absolute ban on an otherwise eligible implementation task. The team may update issue descriptions in a **separate reviewed coordination task**; no issue is silently closed or relabeled by E17.
-- If E17 has not been activated, **no changed permission** exists. Preserve all older restrictions and do not treat this proposal as the standing authorization.
+Maintain these separate safeguards:
 
-## 7. Ownership, PR review and acceptance evidence
+- D09: protected W/V/S/T_C/G operations require exact trusted identity, operation, information type and village/object/evidence/field scopes; default deny and verification independence apply. Never grant roles merely because a GitHub account is an admin.
+- D11/D13: important changes require protected trusted actor/time/reason/typed target and atomic audit/rollback; no client-supplied actor authority.
+- D14/U01: real privilege appointments, G and T_C grants, delegation and evidence require their actual human approval and separation. Synthetic test grants are not live authority.
+- D15/U02: unknown/unclassified/protected fields are not public; reviewed eligibility applies before search, sort, count, pagination and serialization. Unreviewed real publication stays prohibited.
+- U04: no unapproved real village/history/source data import, redistribution, live provider access or public source publication without rights/provenance.
+- F04: no production credential enrollment, issuance or real user provisioning without approved actual security design and operating controls.
+- No production deployment, real secrets, destructive migrations, or real-data changes without the relevant technical review and operational safeguards.
 
-Each developer implements and tests their own module. Member 1 coordinates policy/shared conventions; Member 2 owns Village/Population; Member 3 owns History/Sources; Member 4 owns Audit/Verification and quality coordination. Cross-module changes require the affected contract owner to accept precise interfaces. Shared transaction ownership remains an explicit team decision, not something inferred from the coordinator role.
+A real HTTP 401/403 response for unauthorized **application users** is correct security behavior and must not be suppressed by this contributor-workflow policy. The goal is to stop **administrative coding-permission warnings for equal developer admins**, not hide security failures.
 
-A complete feature PR must name the feature/issue and E17 authority, scope and accepted dependencies, decisions, files, tests with real results, security concerns and known limitations. Use the normal independent human review, protection and human-only merge process.
+## 6. Relationship with E12–E16, historical issues and formal gates
 
-**Decision pending:** Project Owner adoption, independent governance review and human merge. This document provides a repeatable future path, not an authorization already in force.
+- E12–E15 remain historically accurate decisions governing earlier stages. On activation, **E17 supersedes their blanket prohibitions on local/test implementation** for the current assignment-aligned features.
+- E16 retains its historically accurate **PROPOSED / NOT EFFECTIVE** status. An E17-covered CreateVillage **development** slice no longer needs E16 activation before code is written or tested. Member 1/2/4 contracts and shared UnitOfWork/audit semantics still require ordinary cross-owner technical review **before dependent code is merged/used**, not another permission to start.
+- Backend Issues #26–#29 and Frontend Issues #31–#34 were created as planning work packages. After activation, any stale "planning-only" notice is **superseded for the development scope** by E17. Their issue bodies may be updated to point to E17 in a separate coordinated task once activation is verified. Historical wording must not override the later effective policy.
+- Formal Phase 2 Exit and final M3 do not become PASS simply because code is allowed. Keep the documented actual verdicts and unresolved U01/U02/U04/U05 reviews accurate.
+
+## 7. Accountability, code review and exceptions
+
+All four team admins may create branches, assign themselves tasks, propose decisions, implement cross-module functionality and request PRs under equal authority. A primary module-owner label is a coordination aid, not a veto or an approval monopoly.
+
+Review integration contracts collaboratively, especially shared transaction, authentication, audit, revision/evidence, REST and migration boundaries. Each PR author remains responsible for their own actual tests and accurate claims. Another qualified human reviews before merge; any authorized human admin may merge if all GitHub-enforced requirements are met. No agent automatically merges.
+
+**No recurring feature authorization step.** Only work outside the assignment/backlog, or operations involving real access/rights, secrets or production deployment, requires a distinct explicit decision. This protects real users and data without blocking normal coding.
+
+**Activation remains pending until the current E17 PR is actually reviewed and human-merged.**
