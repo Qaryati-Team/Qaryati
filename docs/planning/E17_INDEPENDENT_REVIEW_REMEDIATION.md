@@ -1,5 +1,7 @@
 # E17 — Independent Review Remediation Packet
 
+> **Historical record — superseded prospectively only after E17-A2 amendment merge.** PRs #50 and #51 were merged without recorded independent reviews. This packet accurately describes their original (unmet) review-before-merge conditions; it does **not** imply that a review happened. On November 15, 2026, administrator `@alaa452` expressly decided **mandatory independent human peer review is not required** for ordinary team development. The [E17-A2 amendment](PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17.md) proposes to activate equal-admin standing coding authority upon authorized human merge of the amendment PR **without a peer-review prerequisite**. Until then the prior conditions continue to apply. After verified amendment merge, the pending review checklist below is archival, not an ongoing E17 activation gate. GitHub-enforced checks/approvals, human-only merge, runtime security, real grants and rights are not waived.
+
 - **Status: PREPARED FOR HUMAN REVIEW — NO HUMAN APPROVAL OR ACTIVATION CLAIMED.**
 - Prepared: November 15, 2026 (Asia/Gaza), with AI assistance, following the
   administrator's explicit confirmation that PR #50's review is missing and
