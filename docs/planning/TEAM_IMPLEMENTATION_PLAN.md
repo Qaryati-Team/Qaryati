@@ -4,6 +4,8 @@ This proposal preserves the seven [capability boundaries](../architecture/COMPON
 
 E14 is effective through human-merged [PR #25](https://github.com/Qaryati-Team/Qaryati/pull/25), main `d2992521f48a926032674f1cc33a94880bd6ffeb`. It permits this foundation and planning. The packages below are **BLOCKED FOR BUSINESS IMPLEMENTATION** until their applicable owner authorization and detailed design acceptance. Formal Phase 2 Exit remains NOT READY / FAIL and final M3 acceptance remains unresolved. Keep [Issue #8](https://github.com/Qaryati-Team/Qaryati/issues/8) and [Issue #23](https://github.com/Qaryati-Team/Qaryati/issues/23) open pending their actual evidence.
 
+**Future alternative to repetitive coding exceptions (PROPOSED / NOT EFFECTIVE):** [E17 standing feature implementation policy](PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17.md) proposes one Project Owner-approved, independently reviewed and human-merged authorization for synthetic/local implementation of the existing #26–#29 and #31–#34 work packages. Until E17 is activated, the planning-only implementation blocks described here stay in force. After activation, the old planning-only labels would no longer be blanket blockers for covered development; accepted cross-module contracts, F02/F03/F04/F05, scoped authorization, audit, migrations, source rights, human PR review and E17 exclusions still apply. A missing contract should block only its dependent integrated slice, not independent safe work.
+
 ## Responsibility and integration matrix
 
 | Proposed member | Owned capabilities | Existing backlog | Main integration dependencies | Complexity |
