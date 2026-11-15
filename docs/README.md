@@ -16,6 +16,8 @@ The source catalogs/priorities and original 76-row extraction matrix are preserv
 
 Phase 4A foundation onboarding is in the [developer guide](development/ONBOARDING.md), with the [four-member implementation plan](planning/TEAM_IMPLEMENTATION_PLAN.md) describing future ownership and blocked work packages. E14 became effective through human-merged PR #25.
 
+**Proposed developer-workflow simplification (November 15, 2026):** [E17 standing feature implementation policy](planning/PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17.md) would allow existing-backlog synthetic/local backend and paired frontend coding under a single owner-accepted standing authorization, without repeated per-feature coding exceptions. **NOT EFFECTIVE** until explicit Project Owner adoption, independent human review and human merge. Prior E12–E16 restrictions remain active in the meantime. E17 would not waive accepted shared contracts, D09/D11/D15 restrictions, source rights or production credentials. Phase 2 Exit and final M3 status remain unchanged.
+
 ## Navigation
 
 | Document | Purpose |
@@ -28,6 +30,7 @@ Phase 4A foundation onboarding is in the [developer guide](development/ONBOARDIN
 | [Traceability](requirements/REQUIREMENTS_TRACEABILITY.md) | Complete catalog matrix, page/section coverage ledger and official evaluation weights. |
 | [Open questions](requirements/OPEN_QUESTIONS.md) | OQ-001 through OQ-021; approved policy aspects, remaining evidence and original phase gates. |
 | [Proposed roadmap](planning/PROJECT_ROADMAP.md) | Eight proposed phases through November 29, 2026 and delivery checkpoints. |
+| [E17 — Proposed standing feature implementation policy](planning/PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17.md) | Proposed one-time owner-reviewed development authorization to eliminate repeat feature-by-feature coding exceptions for existing-backlog synthetic/local backend/frontend work after activation; does not waive technical/security/PR gates. NOT EFFECTIVE. |
 | [E15 / E15-A1 — Restricted VIL-01 Domain Core exception and PR #36 owner waiver](planning/PHASE_4_VIL01_DOMAIN_IMPLEMENTATION_EXCEPTION_E15.md) | Effective exception and delivery evidence for the completed framework-independent Village Domain Core slice; E15-A1 is a one-time PR #36 owner waiver, not independent approval, and Issue #27's broader work remains blocked. |
 | [E16 — Restricted CreateVillage Application Core authorization](planning/PHASE_4_VIL01_CREATE_APPLICATION_EXCEPTION_E16.md) | Proposed, not effective authorization for a framework-independent CreateVillage application slice; shared identity, creation-scope, transaction and audit contracts require their authorized owners' acceptance before coding. |
 | [Member 2 CreateVillage contract acceptance](planning/MEMBER_2_CREATE_VILLAGE_CONTRACT_ACCEPTANCE.md) | Owner/Member 2 acceptance of only the nine Member 2-owned command, result, ID, insert-only repository, outcome and Domain Core reuse contracts; E16 and all Member 1/Member 4/shared contracts remain unaccepted. |
