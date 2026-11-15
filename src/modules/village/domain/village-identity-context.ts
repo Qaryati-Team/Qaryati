@@ -16,6 +16,8 @@ export enum IdentityResolutionStatus {
   Unresolved = 'unresolved',
 }
 
+const factoryCreatedIdentityContexts = new WeakSet<object>();
+
 /**
  * Evidence-honest context used to distinguish a Village from same-name places.
  * It records a decision state; it does not perform matching or merging.
@@ -69,7 +71,12 @@ export class VillageIdentityContext {
       );
     }
 
-    return new VillageIdentityContext(IdentityResolutionStatus.Resolved, facts);
+    const context = new VillageIdentityContext(
+      IdentityResolutionStatus.Resolved,
+      facts,
+    );
+    factoryCreatedIdentityContexts.add(context);
+    return context;
   }
 
   /**
@@ -86,10 +93,20 @@ export class VillageIdentityContext {
         ? undefined
         : requireNonBlank(reason, 'Unresolved identity reason');
 
-    return new VillageIdentityContext(
+    const context = new VillageIdentityContext(
       IdentityResolutionStatus.Unresolved,
       facts,
       unresolvedReason,
+    );
+    factoryCreatedIdentityContexts.add(context);
+    return context;
+  }
+
+  static isFactoryCreated(value: unknown): value is VillageIdentityContext {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      factoryCreatedIdentityContexts.has(value)
     );
   }
 

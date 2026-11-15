@@ -7,7 +7,9 @@ import {
   IdentityContextKind,
   IdentityResolutionStatus,
   PlaceReference,
+  requireNonBlank,
   Village,
+  VillageDomainError,
   VillageGeography,
   VillageId,
   VillageIdentityContext,
@@ -29,6 +31,22 @@ const unknownGeography = () =>
     proximity: GeographicProximity.unknown(),
   });
 
+const expectVillageDomainError = (
+  operation: () => unknown,
+  message: string,
+): void => {
+  let thrown: unknown;
+
+  try {
+    operation();
+  } catch (error) {
+    thrown = error;
+  }
+
+  expect(thrown).toBeInstanceOf(VillageDomainError);
+  expect(thrown).toMatchObject({ message });
+};
+
 describe('Village Context Domain Core', () => {
   describe('VillageId', () => {
     it('accepts a supplied opaque identifier without assigning a format', () => {
@@ -45,6 +63,16 @@ describe('Village Context Domain Core', () => {
       (value) => {
         expect(() => VillageId.from(value)).toThrow(
           'VillageId must not be blank.',
+        );
+      },
+    );
+
+    it.each([null, undefined, 42, true, [], {}])(
+      'rejects non-string nonblank input %p with a domain error',
+      (value) => {
+        expectVillageDomainError(
+          () => requireNonBlank(value as string, 'Synthetic field'),
+          'Synthetic field must not be blank.',
         );
       },
     );
@@ -109,6 +137,37 @@ describe('Village Context Domain Core', () => {
         }),
       ).toThrow('Village name contains an unsupported role.');
     });
+
+    it.each([null, undefined])(
+      'rejects malformed factory input %p with a domain error',
+      (input) => {
+        expectVillageDomainError(
+          () => VillageName.create(input as never),
+          'Village name requires valid input.',
+        );
+      },
+    );
+
+    it('rejects malformed context with domain errors', () => {
+      expectVillageDomainError(
+        () =>
+          VillageName.create({
+            text: 'Synthetic',
+            roles: [VillageNameRole.CurrentCommon],
+            context: 'malformed' as never,
+          }),
+        'Village name context must be valid.',
+      );
+      expectVillageDomainError(
+        () =>
+          VillageName.create({
+            text: 'Synthetic',
+            roles: [VillageNameRole.CurrentCommon],
+            context: { unsupported: 'value' } as never,
+          }),
+        'Village name context must be valid.',
+      );
+    });
   });
 
   describe('identity and admission', () => {
@@ -122,6 +181,121 @@ describe('Village Context Domain Core', () => {
 
       expect(village.names).toHaveLength(1);
       expect(village.names[0].hasRole(VillageNameRole.English)).toBe(false);
+    });
+
+    it.each([null, undefined])(
+      'rejects malformed aggregate input %p before dereferencing it',
+      (input) => {
+        expectVillageDomainError(
+          () => Village.admit(input as never),
+          'Village admission requires valid Village input.',
+        );
+      },
+    );
+
+    it('rejects malformed aggregate dependencies before using them', () => {
+      expectVillageDomainError(
+        () =>
+          Village.admit({
+            id: Object.create(VillageId.prototype) as VillageId,
+            names: [currentName()],
+            identityContext: resolvedContext(),
+            geography: unknownGeography(),
+          }),
+        'Village admission requires a valid VillageId.',
+      );
+      expectVillageDomainError(
+        () =>
+          Village.admit({
+            id: VillageId.from('invalid-context'),
+            names: [currentName()],
+            identityContext: { isResolved: true } as VillageIdentityContext,
+            geography: unknownGeography(),
+          }),
+        'Village admission requires a valid VillageIdentityContext.',
+      );
+      expectVillageDomainError(
+        () =>
+          Village.admit({
+            id: VillageId.from('invalid-geography'),
+            names: [currentName()],
+            identityContext: resolvedContext(),
+            geography: {} as VillageGeography,
+          }),
+        'Village admission requires a valid VillageGeography.',
+      );
+    });
+
+    it('rejects a frozen prototype-forged VillageId', () => {
+      const forgedId = Object.freeze(
+        Object.create(VillageId.prototype),
+      ) as VillageId;
+
+      expectVillageDomainError(
+        () =>
+          Village.admit({
+            id: forgedId,
+            names: [currentName()],
+            identityContext: resolvedContext(),
+            geography: unknownGeography(),
+          }),
+        'Village admission requires a valid VillageId.',
+      );
+    });
+
+    it('rejects a frozen prototype-forged VillageIdentityContext', () => {
+      const forgedContext = Object.freeze(
+        Object.create(VillageIdentityContext.prototype),
+      ) as VillageIdentityContext;
+
+      expectVillageDomainError(
+        () =>
+          Village.admit({
+            id: VillageId.from('forged-context'),
+            names: [currentName()],
+            identityContext: forgedContext,
+            geography: unknownGeography(),
+          }),
+        'Village admission requires a valid VillageIdentityContext.',
+      );
+    });
+
+    it('rejects a frozen prototype-forged VillageGeography', () => {
+      const forgedGeography = Object.freeze(
+        Object.create(VillageGeography.prototype),
+      ) as VillageGeography;
+
+      expectVillageDomainError(
+        () =>
+          Village.admit({
+            id: VillageId.from('forged-geography'),
+            names: [currentName()],
+            identityContext: resolvedContext(),
+            geography: forgedGeography,
+          }),
+        'Village admission requires a valid VillageGeography.',
+      );
+    });
+
+    it('rejects a frozen prototype-forged VillageName', () => {
+      const forgedName = Object.freeze(
+        Object.assign(Object.create(VillageName.prototype), {
+          text: 'Forged Synthetic Name',
+          roles: Object.freeze([VillageNameRole.CurrentCommon]),
+          context: Object.freeze({}),
+        }),
+      ) as VillageName;
+
+      expectVillageDomainError(
+        () =>
+          Village.admit({
+            id: VillageId.from('forged-name'),
+            names: [forgedName],
+            identityContext: resolvedContext(),
+            geography: unknownGeography(),
+          }),
+        'Village admission requires valid VillageName values.',
+      );
     });
 
     it('keeps same-name Villages distinct by stable identity and context', () => {
@@ -403,6 +577,68 @@ describe('Village Context Domain Core', () => {
         }),
       ).toThrow(
         'Village geography requires valid affiliation and proximity values.',
+      );
+    });
+
+    it.each([null, undefined])(
+      'rejects malformed PlaceReference input %p with a domain error',
+      (input) => {
+        expectVillageDomainError(
+          () => PlaceReference.create(input as never),
+          'Place reference requires valid input.',
+        );
+      },
+    );
+
+    it('rejects frozen prototype-forged nested geography values', () => {
+      const forgedAffiliation = Object.freeze(
+        Object.create(AdministrativeAffiliation.prototype),
+      ) as AdministrativeAffiliation;
+      const forgedProximity = Object.freeze(
+        Object.create(GeographicProximity.prototype),
+      ) as GeographicProximity;
+
+      expectVillageDomainError(
+        () =>
+          VillageGeography.create({
+            administrativeAffiliation: forgedAffiliation,
+            proximity: GeographicProximity.unknown(),
+          }),
+        'Village geography requires valid affiliation and proximity values.',
+      );
+      expectVillageDomainError(
+        () =>
+          VillageGeography.create({
+            administrativeAffiliation: AdministrativeAffiliation.unknown(),
+            proximity: forgedProximity,
+          }),
+        'Village geography requires valid affiliation and proximity values.',
+      );
+    });
+
+    it('rejects a frozen prototype-forged PlaceReference in affiliation', () => {
+      const forgedPlace = Object.freeze(
+        Object.assign(Object.create(PlaceReference.prototype), {
+          designation: 'Forged Administrative Area',
+        }),
+      ) as PlaceReference;
+
+      expectVillageDomainError(
+        () => AdministrativeAffiliation.known(forgedPlace),
+        'Administrative affiliation requires a valid PlaceReference.',
+      );
+    });
+
+    it('rejects a frozen prototype-forged PlaceReference in proximity', () => {
+      const forgedPlace = Object.freeze(
+        Object.assign(Object.create(PlaceReference.prototype), {
+          designation: 'Forged Nearby Place',
+        }),
+      ) as PlaceReference;
+
+      expectVillageDomainError(
+        () => GeographicProximity.known([forgedPlace]),
+        'Geographic proximity requires valid PlaceReference values.',
       );
     });
 

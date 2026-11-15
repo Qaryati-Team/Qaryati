@@ -32,7 +32,31 @@ export class Village {
   }
 
   static admit(input: AdmitVillage): Village {
+    if (!input || typeof input !== 'object') {
+      throw new VillageDomainError(
+        'Village admission requires valid Village input.',
+      );
+    }
+
+    if (!VillageId.isFactoryCreated(input.id)) {
+      throw new VillageDomainError(
+        'Village admission requires a valid VillageId.',
+      );
+    }
+
     const names = requireVillageNames(input.names);
+
+    if (!VillageIdentityContext.isFactoryCreated(input.identityContext)) {
+      throw new VillageDomainError(
+        'Village admission requires a valid VillageIdentityContext.',
+      );
+    }
+
+    if (!VillageGeography.isFactoryCreated(input.geography)) {
+      throw new VillageDomainError(
+        'Village admission requires a valid VillageGeography.',
+      );
+    }
 
     if (!names.some((name) => name.hasRole(VillageNameRole.CurrentCommon))) {
       throw new VillageDomainError(
@@ -64,7 +88,7 @@ function requireVillageNames(
   }
 
   return Array.from(names, (name) => {
-    if (!(name instanceof VillageName)) {
+    if (!VillageName.isFactoryCreated(name)) {
       throw new VillageDomainError(
         'Village admission requires valid VillageName values.',
       );

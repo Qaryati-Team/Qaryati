@@ -6,7 +6,7 @@ export class VillageDomainError extends Error {
 }
 
 export function requireNonBlank(value: string, field: string): string {
-  if (value.trim().length === 0) {
+  if (typeof value !== 'string' || value.trim().length === 0) {
     throw new VillageDomainError(`${field} must not be blank.`);
   }
 

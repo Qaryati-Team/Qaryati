@@ -1,5 +1,7 @@
 import { requireNonBlank } from './domain-validation';
 
+const factoryCreatedVillageIds = new WeakSet<object>();
+
 /**
  * A supplied, opaque Village identifier.
  *
@@ -12,7 +14,17 @@ export class VillageId {
   }
 
   static from(value: string): VillageId {
-    return new VillageId(requireNonBlank(value, 'VillageId'));
+    const id = new VillageId(requireNonBlank(value, 'VillageId'));
+    factoryCreatedVillageIds.add(id);
+    return id;
+  }
+
+  static isFactoryCreated(value: unknown): value is VillageId {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      factoryCreatedVillageIds.has(value)
+    );
   }
 
   equals(other: VillageId): boolean {
