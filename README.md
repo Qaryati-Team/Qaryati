@@ -80,10 +80,10 @@ The current API accepts no glob patterns and only queries database readiness. En
 
 ## Current boundaries
 
-**Proposed, not yet effective:** [E17 equal-admin standing implementation policy](docs/planning/PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17.md) verifies that all four team members have GitHub Admin. Once independently reviewed and human-merged, E17 lets **any** admin implement assignment-aligned backend/frontend features in local/test/synthetic environments without a separate per-feature code authorization or sole Project Owner approval. Historical planning-only issue warnings will no longer block this development scope. Real user authorization, operational grants, data rights, secrets, production and human PR review remain protected.
+**E17-A2 amendment — pending authorized human merge:** [equal-admin standing implementation and optional peer review](docs/planning/PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17.md). The repository administrator explicitly decided that the four GitHub admins need **no independent peer reviewer or per-feature permission** for covered local/test/synthetic backend/frontend work after this amendment is merged by an authorized human. PR #50/#51 missing reviews remain historical facts, not invented approvals. Dedicated branches, PRs, actual validation, GitHub protection rules and human-only merge remain mandatory, as do application access, grants, source rights, secrets and production safeguards.
 
 
 
 E14 permits environment preparation and team planning. Business features, domain tables/migrations, identity provisioning, operational grants, real data, unclassified disclosure, live providers and production deployment require their applicable approvals. Formal Phase 2 Exit remains NOT READY / FAIL and final M3 acceptance remains unresolved. [Issue #8](https://github.com/Qaryati-Team/Qaryati/issues/8) and [Issue #23](https://github.com/Qaryati-Team/Qaryati/issues/23) remain open.
 
-Follow [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). All changes use dedicated branches and reviewed PRs targeting main, with merges performed by authorized humans.
+Follow [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). All changes use dedicated branches and PRs with executed checks and author diff review. An independent peer review is optional after E17-A2 activates; merges remain performed only by authorized humans, subject to GitHub-enforced protections.
