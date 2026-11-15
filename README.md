@@ -80,6 +80,10 @@ The current API accepts no glob patterns and only queries database readiness. En
 
 ## Current boundaries
 
+**Proposed, not yet effective:** [E17 standing feature implementation policy](docs/planning/PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17.md) would allow the team to code covered backlog features in local/test/synthetic environments after explicit Project Owner adoption, independent human review and human merge, without new implementation exceptions for each feature. Until activation, E12–E16 still control. E17 never approves missing contracts, operational grants, real-data rights, public disclosure or production deployment.
+
+
+
 E14 permits environment preparation and team planning. Business features, domain tables/migrations, identity provisioning, operational grants, real data, unclassified disclosure, live providers and production deployment require their applicable approvals. Formal Phase 2 Exit remains NOT READY / FAIL and final M3 acceptance remains unresolved. [Issue #8](https://github.com/Qaryati-Team/Qaryati/issues/8) and [Issue #23](https://github.com/Qaryati-Team/Qaryati/issues/23) remain open.
 
 Follow [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). All changes use dedicated branches and reviewed PRs targeting main, with merges performed by authorized humans.
