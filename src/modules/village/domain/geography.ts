@@ -225,6 +225,8 @@ export class GeographicProximity {
   }
 }
 
+const factoryCreatedVillageGeographies = new WeakSet<object>();
+
 export class VillageGeography {
   private constructor(
     readonly administrativeAffiliation: AdministrativeAffiliation,
@@ -247,9 +249,19 @@ export class VillageGeography {
       );
     }
 
-    return new VillageGeography(
+    const geography = new VillageGeography(
       input.administrativeAffiliation,
       input.proximity,
+    );
+    factoryCreatedVillageGeographies.add(geography);
+    return geography;
+  }
+
+  static isFactoryCreated(value: unknown): value is VillageGeography {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      factoryCreatedVillageGeographies.has(value)
     );
   }
 }

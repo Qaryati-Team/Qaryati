@@ -226,6 +226,57 @@ describe('Village Context Domain Core', () => {
       );
     });
 
+    it('rejects a frozen prototype-forged VillageId', () => {
+      const forgedId = Object.freeze(
+        Object.create(VillageId.prototype),
+      ) as VillageId;
+
+      expectVillageDomainError(
+        () =>
+          Village.admit({
+            id: forgedId,
+            names: [currentName()],
+            identityContext: resolvedContext(),
+            geography: unknownGeography(),
+          }),
+        'Village admission requires a valid VillageId.',
+      );
+    });
+
+    it('rejects a frozen prototype-forged VillageIdentityContext', () => {
+      const forgedContext = Object.freeze(
+        Object.create(VillageIdentityContext.prototype),
+      ) as VillageIdentityContext;
+
+      expectVillageDomainError(
+        () =>
+          Village.admit({
+            id: VillageId.from('forged-context'),
+            names: [currentName()],
+            identityContext: forgedContext,
+            geography: unknownGeography(),
+          }),
+        'Village admission requires a valid VillageIdentityContext.',
+      );
+    });
+
+    it('rejects a frozen prototype-forged VillageGeography', () => {
+      const forgedGeography = Object.freeze(
+        Object.create(VillageGeography.prototype),
+      ) as VillageGeography;
+
+      expectVillageDomainError(
+        () =>
+          Village.admit({
+            id: VillageId.from('forged-geography'),
+            names: [currentName()],
+            identityContext: resolvedContext(),
+            geography: forgedGeography,
+          }),
+        'Village admission requires a valid VillageGeography.',
+      );
+    });
+
     it('keeps same-name Villages distinct by stable identity and context', () => {
       const first = Village.admit({
         id: VillageId.from('VA'),

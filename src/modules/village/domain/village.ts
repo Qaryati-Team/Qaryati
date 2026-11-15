@@ -38,7 +38,7 @@ export class Village {
       );
     }
 
-    if (!(input.id instanceof VillageId) || !Object.isFrozen(input.id)) {
+    if (!VillageId.isFactoryCreated(input.id)) {
       throw new VillageDomainError(
         'Village admission requires a valid VillageId.',
       );
@@ -46,19 +46,13 @@ export class Village {
 
     const names = requireVillageNames(input.names);
 
-    if (
-      !(input.identityContext instanceof VillageIdentityContext) ||
-      !Object.isFrozen(input.identityContext)
-    ) {
+    if (!VillageIdentityContext.isFactoryCreated(input.identityContext)) {
       throw new VillageDomainError(
         'Village admission requires a valid VillageIdentityContext.',
       );
     }
 
-    if (
-      !(input.geography instanceof VillageGeography) ||
-      !Object.isFrozen(input.geography)
-    ) {
+    if (!VillageGeography.isFactoryCreated(input.geography)) {
       throw new VillageDomainError(
         'Village admission requires a valid VillageGeography.',
       );
