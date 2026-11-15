@@ -16,6 +16,8 @@ The source catalogs/priorities and original 76-row extraction matrix are preserv
 
 Phase 4A foundation onboarding is in the [developer guide](development/ONBOARDING.md), with the [four-member implementation plan](planning/TEAM_IMPLEMENTATION_PLAN.md) describing future ownership and blocked work packages. E14 became effective through human-merged PR #25.
 
+**Equal-Admin development policy proposal (November 15, 2026):** [E17](planning/PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17.md) reflects the verified four equal GitHub Admin accounts. After independent human review and human merge of its governance PR, **every team admin may implement existing-backlog backend/frontend features without another per-feature Project Owner coding permission**. E17 is **not effective before merge**; old coding restrictions remain until then. Real user authorization, actual grants/rights, secrets, production and honest Phase 2/M3 statuses remain separate.
+
 ## Navigation
 
 | Document | Purpose |
@@ -28,6 +30,7 @@ Phase 4A foundation onboarding is in the [developer guide](development/ONBOARDIN
 | [Traceability](requirements/REQUIREMENTS_TRACEABILITY.md) | Complete catalog matrix, page/section coverage ledger and official evaluation weights. |
 | [Open questions](requirements/OPEN_QUESTIONS.md) | OQ-001 through OQ-021; approved policy aspects, remaining evidence and original phase gates. |
 | [Proposed roadmap](planning/PROJECT_ROADMAP.md) | Eight proposed phases through November 29, 2026 and delivery checkpoints. |
+| [E17 — Equal-Admin standing feature implementation policy](planning/PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17.md) | Proposed automatic standing coding authority on human-reviewed merge for all four verified GitHub admins; replaces blanket old feature coding blocks, without removing technical, security or human PR review requirements. |
 | [E15 / E15-A1 — Restricted VIL-01 Domain Core exception and PR #36 owner waiver](planning/PHASE_4_VIL01_DOMAIN_IMPLEMENTATION_EXCEPTION_E15.md) | Effective exception and delivery evidence for the completed framework-independent Village Domain Core slice; E15-A1 is a one-time PR #36 owner waiver, not independent approval, and Issue #27's broader work remains blocked. |
 | [E16 — Restricted CreateVillage Application Core authorization](planning/PHASE_4_VIL01_CREATE_APPLICATION_EXCEPTION_E16.md) | Proposed, not effective authorization for a framework-independent CreateVillage application slice; shared identity, creation-scope, transaction and audit contracts require their authorized owners' acceptance before coding. |
 | [Member 2 CreateVillage contract acceptance](planning/MEMBER_2_CREATE_VILLAGE_CONTRACT_ACCEPTANCE.md) | Owner/Member 2 acceptance of only the nine Member 2-owned command, result, ID, insert-only repository, outcome and Domain Core reuse contracts; E16 and all Member 1/Member 4/shared contracts remain unaccepted. |
