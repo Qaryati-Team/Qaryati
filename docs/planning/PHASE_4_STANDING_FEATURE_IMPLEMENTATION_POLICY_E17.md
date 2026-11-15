@@ -1,8 +1,8 @@
 # E17 — Equal-Admin Standing Feature Implementation Policy
 
-**Status: PROPOSED — effective upon human-reviewed merge of this governance PR.**
+**November 15, 2026 checkpoint: NOT EFFECTIVE — REQUIRED INDEPENDENT REVIEW MISSING.**
 **Decision proposal recorded November 15, 2026.**
-This proposal reflects an explicit team-governance direction given by the connected repository administrator `@alaa452`: all four Qaryati team members have equal repository administration and engineering authority. It is **not** a claim that an independent review or merge has already happened, and it is **not** a formal Phase 2/M3 PASS.
+This proposal reflects an explicit team-governance direction given by the connected repository administrator `@alaa452`: all four Qaryati team members have equal repository administration and engineering authority. [PR #50](https://github.com/Qaryati-Team/Qaryati/pull/50) was merged, but its required independent review has not been recorded. That merge did not satisfy the activation conditions. The [review packet](E17_INDEPENDENT_REVIEW_REMEDIATION.md) records the gap and proposed prospective correction; neither this checkpoint nor an agent audit supplies human acceptance. This is **not** a formal Phase 2/M3 PASS.
 
 The GitHub collaborator-permission check on November 15, 2026 confirmed the following four accounts hold the repository's **Admin** permission:
 
@@ -31,7 +31,42 @@ The listed primary module owners remain coordination contacts and default work a
 2. An authorized team admin performs the **human-only merge** of the governance PR into the verified approved `main`, respecting any GitHub branch protections/rulesets.
 3. **That human-reviewed merge activates E17** for every verified team admin. No additional personal signature, separate sole-Project-Owner decision, recurring authorization PR or per-feature permission is required. Record the PR URL, reviewer and merge as evidence; do not invent them in advance.
 
-Until merge, the older E12–E16 restrictions remain in effect; this proposed policy cannot be used as a pre-merge authorization. The current text is not a declaration that E17 has already been activated.
+Until verified valid activation, the older E12–E16 restrictions remain in effect. The unreviewed PR #50 merge does not supply standing authority. The corrective route below is itself **PROPOSED** until independently reviewed and human-merged; the current text does not declare E17 active.
+
+### 2.1 PR #50 review gap — PROPOSED prospective corrective adoption
+
+The original review-before-merge sequence was not fulfilled. This proposal does
+not rewrite that history or count a later review as one performed before PR #50.
+Instead, a corrective governance PR may adopt the standing policy prospectively
+only when all of the following are verifiably satisfied:
+
+1. A qualified human team admin other than the original PR #50 author and the
+   corrective PR author reviews the original six-file E17 diff and current
+   policy, plus the complete final corrective PR diff. The
+   [review packet](E17_INDEPENDENT_REVIEW_REMEDIATION.md) pins the original
+   revisions and identifies the required scope and protections.
+2. That reviewer records an explicit **APPROVED** review on the corrective PR,
+   identifying the original E17 head, final corrective head, actual review date,
+   findings and independence. The review must expressly accept the standing E17
+   scope and this prospective adoption route. A bare approval of status wording,
+   a review request, authorship, merge, CI or an AI assessment is insufficient.
+3. Findings are resolved, the approval applies to the final substantive content,
+   and all applicable GitHub protections, required reviews and checks are
+   satisfied without bypass. Substantive changes after review require renewed
+   review before merge. No review waiver is supplied here.
+4. An authorized human admin merges the corrective PR into verified approved
+   main. The reviewed corrective merge is the prospective effective point;
+   PR #50's earlier merge is not. Record the corrective PR/review URLs, reviewer,
+   reviewed head, merger, timestamp and resulting merge SHA as the activation
+   evidence. GitHub's retrievable review and merge records can supply this
+   evidence; a further activation-only PR or per-feature authorization is not
+   required once the conditions are actually met.
+
+Before relying on E17, verify those records and that the reviewed policy is
+present in current main. If review is absent, dismissed, stale or limited to
+documentation wording, activation is not established. This proposal preserves
+equal standing authority after activation, mandatory independent review and all
+application security/operational boundaries in Sections 3–7.
 
 This is an **implementation-sequencing policy**, not a retrospective formal Phase 2 Exit or M3 verdict. The canonical Phase 2 Exit currently remains NOT READY / FAIL, final M3 remains NOT ACCEPTED / REVIEW REQUIRED, and real-data, privileged access, classification and rights decisions remain evidence-dependent.
 
@@ -106,7 +141,7 @@ Review integration contracts collaboratively, especially shared transaction, aut
 
 **No recurring feature authorization step.** Only work outside the assignment/backlog, or operations involving real access/rights, secrets or production deployment, requires a distinct explicit decision. This protects real users and data without blocking normal coding.
 
-**Activation remains pending until the current E17 PR is actually reviewed and human-merged.**
+**At the recorded checkpoint, activation remains pending:** PR #50 merged without the required independent review. The proposed corrective route in Section 2.1 supplies no authority until its own independent review, explicit prospective adoption and human merge are verified. Once validly activated, historical planning-only issue wording is superseded for standing development; no recurring feature authorization is introduced.
 
 ## 8. Canonical policy and architecture references
 
