@@ -1,8 +1,8 @@
 # E17 — Equal-Admin Standing Feature Implementation Policy
 
-**November 15, 2026 checkpoint: NOT EFFECTIVE — REQUIRED INDEPENDENT REVIEW MISSING.**
-**Decision proposal recorded November 15, 2026.**
-This proposal reflects an explicit team-governance direction given by the connected repository administrator `@alaa452`: all four Qaryati team members have equal repository administration and engineering authority. [PR #50](https://github.com/Qaryati-Team/Qaryati/pull/50) was merged, but its required independent review has not been recorded. That merge did not satisfy the activation conditions. The [review packet](E17_INDEPENDENT_REVIEW_REMEDIATION.md) records the gap and proposed prospective correction; neither this checkpoint nor an agent audit supplies human acceptance. This is **not** a formal Phase 2/M3 PASS.
+**E17-A2 equal-admin decision (November 15, 2026): MANDATORY INDEPENDENT HUMAN PR REVIEW WAIVED FOR FUTURE DEVELOPMENT.** The connected repository administrator `@alaa452` explicitly confirmed that independent human review is **not required** for the team workflow. The existing mandatory branch, actual validation, PR creation, **authorized human merge**, and GitHub-enforced protection rules are retained. **The new decision is effective prospectively only after an authorized human merges this amendment PR into approved `main`; it is not active merely because this text exists on a branch.**
+
+[PR #50](https://github.com/Qaryati-Team/Qaryati/pull/50) and [PR #51](https://github.com/Qaryati-Team/Qaryati/pull/51) were merged without recorded independent human review. The former E17 review-before-merge condition was not satisfied; the historical [remediation packet](E17_INDEPENDENT_REVIEW_REMEDIATION.md) records that fact. This new administrator decision **changes the prospective review requirement**; it does not invent, backdate, or claim prior reviewer approval, or assert a formal Phase 2/M3 PASS.
 
 The GitHub collaborator-permission check on November 15, 2026 confirmed the following four accounts hold the repository's **Admin** permission:
 
@@ -25,50 +25,23 @@ The listed primary module owners remain coordination contacts and default work a
 
 **A technical dependency is not an administrative denial.** If a contract is incomplete, propose and implement the appropriate bounded design/code and test seams in a focused PR; arrange review before integration rather than displaying a blanket "unauthorized to implement" status. Never treat a proposed business/security contract as proven safe for real access.
 
-## 2. Activation: one governance PR, then automatic standing authority
+## 2. Activation — one explicit admin decision, no mandatory peer review
 
-1. This E17 document, AGENTS.md and the related navigation text are reviewed by **a qualified human team admin other than the PR author**. The reviewer checks technical scope, data/security protections, and the accuracy of this equal-admin decision.
-2. An authorized team admin performs the **human-only merge** of the governance PR into the verified approved `main`, respecting any GitHub branch protections/rulesets.
-3. **That human-reviewed merge activates E17** for every verified team admin. No additional personal signature, separate sole-Project-Owner decision, recurring authorization PR or per-feature permission is required. Record the PR URL, reviewer and merge as evidence; do not invent them in advance.
+1. The connected repository administrator `@alaa452` has explicitly directed that the four verified Qaryati GitHub Admin members may develop covered project features and **need not obtain independent human PR review or another person's signoff as a prerequisite**. This is an actual user-provided workflow decision, **not** a statement about any previous reviewer.
+2. The E17-A2 policy amendment must be submitted through a dedicated PR from the verified approved `main`, with the exact changes, checks and unresolved limitations disclosed.
+3. An authorized **human** GitHub admin merges that amendment PR into `main` without bypassing any existing branch protection, repository ruleset, or GitHub-enforced required checks or approvals. The **human merge** is the prospective E17 activation point; no further review-only or authorization-only PR is necessary for routine covered work.
+4. After verifying the merged amendment exists in approved `main`, agents may immediately implement any existing assignment-aligned backend/frontend feature under Sections 3–7. **Do not demand an independent review record for PR #50, PR #51, this amendment, or each future feature PR as an additional repository-policy permission gate.**
+5. Peer review remains welcome and recommended for sensitive or cross-module changes, but it is **optional under team policy**. If GitHub actually enforces mandatory reviewers or specific approvals, those platform rules must still be satisfied; this document does not modify GitHub settings or authorize bypass.
 
-Until verified valid activation, the older E12–E16 restrictions remain in effect. The unreviewed PR #50 merge does not supply standing authority. The corrective route below is itself **PROPOSED** until independently reviewed and human-merged; the current text does not declare E17 active.
+**Before this amendment's human merge**, the former E17 review condition remains unresolved and prior E12–E16 limits control as applicable. **After that merge**, E17-A2 supersedes the earlier reviewer-as-activation-prerequisite language for prospective covered development. Historical missing reviews remain accurately recorded.
 
-### 2.1 PR #50 review gap — PROPOSED prospective corrective adoption
+### 2.1 Historical PR #50 / #51 remediation
 
-The original review-before-merge sequence was not fulfilled. This proposal does
-not rewrite that history or count a later review as one performed before PR #50.
-Instead, a corrective governance PR may adopt the standing policy prospectively
-only when all of the following are verifiably satisfied:
+PR #50 first proposed equal-admin standing development and merged without a recorded independent review. PR #51 documented that gap and proposed independent corrective review, then also merged without a recorded independent review. Do **not** represent either original PR as independently approved.
 
-1. A qualified human team admin other than the original PR #50 author and the
-   corrective PR author reviews the original six-file E17 diff and current
-   policy, plus the complete final corrective PR diff. The
-   [review packet](E17_INDEPENDENT_REVIEW_REMEDIATION.md) pins the original
-   revisions and identifies the required scope and protections.
-2. That reviewer records an explicit **APPROVED** review on the corrective PR,
-   identifying the original E17 head, final corrective head, actual review date,
-   findings and independence. The review must expressly accept the standing E17
-   scope and this prospective adoption route. A bare approval of status wording,
-   a review request, authorship, merge, CI or an AI assessment is insufficient.
-3. Findings are resolved, the approval applies to the final substantive content,
-   and all applicable GitHub protections, required reviews and checks are
-   satisfied without bypass. Substantive changes after review require renewed
-   review before merge. No review waiver is supplied here.
-4. An authorized human admin merges the corrective PR into verified approved
-   main. The reviewed corrective merge is the prospective effective point;
-   PR #50's earlier merge is not. Record the corrective PR/review URLs, reviewer,
-   reviewed head, merger, timestamp and resulting merge SHA as the activation
-   evidence. GitHub's retrievable review and merge records can supply this
-   evidence; a further activation-only PR or per-feature authorization is not
-   required once the conditions are actually met.
+The administrator's later E17-A2 workflow decision elects to remove the **mandatory peer-review condition prospectively** instead of creating another review-remediation loop. The technical/security constraints in Sections 3–6 and the human-only merge process remain unchanged. The [historical remediation file](E17_INDEPENDENT_REVIEW_REMEDIATION.md) remains available as evidence of the earlier, unmet condition, but is **not** an ongoing gate after E17-A2 activates.
 
-Before relying on E17, verify those records and that the reviewed policy is
-present in current main. If review is absent, dismissed, stale or limited to
-documentation wording, activation is not established. This proposal preserves
-equal standing authority after activation, mandatory independent review and all
-application security/operational boundaries in Sections 3–7.
-
-This is an **implementation-sequencing policy**, not a retrospective formal Phase 2 Exit or M3 verdict. The canonical Phase 2 Exit currently remains NOT READY / FAIL, final M3 remains NOT ACCEPTED / REVIEW REQUIRED, and real-data, privileged access, classification and rights decisions remain evidence-dependent.
+This decision does **not** close outstanding formal Phase 2 Exit (`NOT READY / FAIL`) or final M3 (`NOT ACCEPTED / REVIEW REQUIRED`) findings. Those are separate documented assessment processes, not a universal refusal to write development code. Real grants/privileged access, field classification, external data rights, actual credentials, production deployment and unsafe migrations require their applicable security and operational safeguards.
 
 ## 3. Standing scope for all four team admins
 
@@ -84,7 +57,7 @@ After E17 activates, ordinary Qaryati **development** is allowed for all four eq
 
 **Work can start immediately after activation** without waiting for a final overall Phase 2/M3 sign-off or a special implementation permission for each feature. Keep those governance statuses honest and do not mistake implementation progress for their formal closure.
 
-Existing technical proposals, including F02/F03/F04/F05, API and ERD proposals, may be developed, refined and submitted for ordinary team PR review. Designs that affect protected access, data visibility, security invariants, atomic audit or irreversible migrations require **explicit technical acceptance before they are merged or operated**, not permission before a developer may write and test a proposal.
+Existing technical proposals, including F02/F03/F04/F05, API and ERD proposals, may be developed, refined and submitted in ordinary team PRs. Technical acceptance of a safety-critical contract must be **recorded as part of the submitting admin's explicit design decision and objective test evidence before dependent integration is merged or operated**; optional peer review is encouraged but never a separate mandatory human reviewer gate under E17-A2. No decision may manufacture real grants, rights, credential approval or audit consistency.
 
 ### Four-member scope, no exclusive gatekeeper
 
@@ -101,14 +74,14 @@ Frontend #31–#34 and backend #26–#29 are all eligible development tracks. No
 
 For eligible development tasks **after verified E17 activation**, agents shall:
 
-1. Read AGENTS.md, confirm E17's human-reviewed merge, check the current clean branch/remote baseline, and identify the requirement/issue. **Do not return a generic "BLOCKED FOR BUSINESS IMPLEMENTATION" or "not authorized to implement" merely because an older planning issue says so.**
+1. Read AGENTS.md, verify E17-A2's authorized human merge, check the current branch/remote baseline, and identify the requirement/issue. **Do not return a generic "BLOCKED FOR BUSINESS IMPLEMENTATION" or "not authorized to implement" merely because an older planning issue says so.**
 2. Start a dedicated branch from verified approved `main`; preserve existing work. Any admin may work across modules, coordinating affected interfaces to avoid conflicts.
 3. Write and test the smallest complete assignment-aligned feature slice possible. If a dependency is undecided, propose the interface and use synthetic adapters/fixtures; do not invent actual grants, live provider rights, accepted public fields or completed audits.
 4. Keep domain logic framework-independent where appropriate; align with existing D01–D16, ADRs, REST conventions and the accepted D09/D11/D13/D14/D15 invariants. Highlight exact unresolved technical contracts as **integration/review work**, not as an overall permission denial.
 5. Run relevant typecheck/build/lint/format/unit/HTTP/PostgreSQL/security checks and report only results actually executed. If integration cannot be completed safely, identify the specific missing contract/test; deliver independent safe code where feasible.
-6. Open a focused PR with scope, requirement/issue, design decisions, security, evidence, checks and limitations; request review by **another** qualified team member. Stop after PR creation; leave merge to a human admin.
+6. Open a focused PR with scope, requirement/issue, design decisions, security, evidence, checks and limitations. Independent peer review is optional, not a prerequisite for submission or merge under the team policy. Stop after PR creation; leave merge to a human admin.
 
-No team member's equal GitHub Admin authority permits bypassing branch protection, merging their PR without required reviews, force pushing, claiming missing evidence as complete or expanding Qaryati's actual end-user privilege model.
+No team member's equal GitHub Admin authority permits bypassing branch protection, skipping GitHub-enforced required checks/approvals, force pushing, claiming missing evidence as complete or expanding Qaryati's actual end-user privilege model.
 
 ## 5. Development permission is not Qaryati application authorization
 
@@ -129,19 +102,19 @@ A real HTTP 401/403 response for unauthorized **application users** is correct s
 ## 6. Relationship with E12–E16, historical issues and formal gates
 
 - E12–E15 remain historically accurate decisions governing earlier stages. On activation, **E17 supersedes their blanket prohibitions on local/test implementation** for the current assignment-aligned features.
-- E16 retains its historically accurate **PROPOSED / NOT EFFECTIVE** status. An E17-covered CreateVillage **development** slice no longer needs E16 activation before code is written or tested. Member 1/2/4 contracts and shared UnitOfWork/audit semantics still require ordinary cross-owner technical review **before dependent code is merged/used**, not another permission to start.
+- E16 retains its historically accurate **PROPOSED / NOT EFFECTIVE** status. An E17-covered CreateVillage **development** slice no longer needs E16 activation before code is written or tested. Member 1/2/4 contracts and shared UnitOfWork/audit semantics still require accurate documented technical acceptance and demonstrated tests **before dependent integrated behavior is merged/used**, without a mandatory independent peer-review gate.
 - Backend Issues #26–#29 and Frontend Issues #31–#34 were created as planning work packages. After activation, any stale "planning-only" notice is **superseded for the development scope** by E17. Their issue bodies may be updated to point to E17 in a separate coordinated task once activation is verified. Historical wording must not override the later effective policy.
 - Formal Phase 2 Exit and final M3 do not become PASS simply because code is allowed. Keep the documented actual verdicts and unresolved U01/U02/U04/U05 reviews accurate.
 
-## 7. Accountability, code review and exceptions
+## 7. Accountability, optional peer review and exceptions
 
 All four team admins may create branches, assign themselves tasks, propose decisions, implement cross-module functionality and request PRs under equal authority. A primary module-owner label is a coordination aid, not a veto or an approval monopoly.
 
-Review integration contracts collaboratively, especially shared transaction, authentication, audit, revision/evidence, REST and migration boundaries. Each PR author remains responsible for their own actual tests and accurate claims. Another qualified human reviews before merge; any authorized human admin may merge if all GitHub-enforced requirements are met. No agent automatically merges.
+Coordinate integration contracts collaboratively, especially shared transaction, authentication, audit, revision/evidence, REST and migration boundaries. Each PR author remains responsible for their own actual tests, design decisions and accurate claims. An independent human code review is **optional**, though strongly encouraged for security-sensitive or cross-module changes. Any authorized human admin may merge when all GitHub-enforced requirements are met; no agent automatically merges.
 
 **No recurring feature authorization step.** Only work outside the assignment/backlog, or operations involving real access/rights, secrets or production deployment, requires a distinct explicit decision. This protects real users and data without blocking normal coding.
 
-**At the recorded checkpoint, activation remains pending:** PR #50 merged without the required independent review. The proposed corrective route in Section 2.1 supplies no authority until its own independent review, explicit prospective adoption and human merge are verified. Once validly activated, historical planning-only issue wording is superseded for standing development; no recurring feature authorization is introduced.
+**Activation checkpoint:** PRs #50 and #51 were merged without a recorded independent review. The newer administrator-approved E17-A2 amendment would make peer review optional **prospectively at the human merge of the amendment PR**. Until that merge is verified, do not claim E17 has activated; afterward, old issue planning-only warnings and the historical review-remediation checklist are not separate coding blocks.
 
 ## 8. Canonical policy and architecture references
 
