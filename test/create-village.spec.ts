@@ -21,6 +21,7 @@ import {
   IdentityContextKind,
   IdentityResolutionStatus,
   Village,
+  VillageDomainError,
   VillageId,
   VillageNameRole,
 } from '../src/modules/village/domain';
@@ -105,11 +106,15 @@ class FakeRepository implements VillageRepository {
 class FakeAudit implements VillageAudit {
   readonly calls: VillageCreatedAuditInput[] = [];
   fail = false;
+  domainFailure = false;
 
   constructor(private readonly unitOfWork: FakeUnitOfWork) {}
 
   async appendVillageCreated(input: VillageCreatedAuditInput): Promise<void> {
     this.calls.push(input);
+    if (this.domainFailure) {
+      throw new VillageDomainError('Synthetic audit target failure.');
+    }
     if (this.fail) {
       throw new Error('synthetic audit failure');
     }
@@ -145,6 +150,7 @@ class FakeIdSupplier implements VillageIdSupplier {
   readonly ids: VillageId[];
   calls = 0;
   fail = false;
+  domainFailure = false;
 
   constructor(...values: string[]) {
     this.ids = values.map((value) => VillageId.from(value));
@@ -152,6 +158,9 @@ class FakeIdSupplier implements VillageIdSupplier {
 
   next(): VillageId {
     this.calls += 1;
+    if (this.domainFailure) {
+      throw new VillageDomainError('Synthetic ID supplier failure.');
+    }
     if (this.fail) {
       throw new Error('synthetic ID failure');
     }
@@ -396,6 +405,48 @@ describe('CreateVillage Application Core', () => {
     expect(harness.unitOfWork.rolledBack).toBe(1);
   });
 
+  it('classifies a VillageDomainError from mandatory audit as unavailable and rolls back', async () => {
+    const harness = createHarness('village::audit-domain-failure');
+    harness.audit.domainFailure = true;
+
+    await expectOutcome(
+      harness.handler.execute(validCommand(), trustedContext),
+      'unavailable',
+    );
+    expect(harness.repository.calls).toHaveLength(1);
+    expect(harness.audit.calls).toHaveLength(1);
+    expect(harness.unitOfWork.committedVillages).toHaveLength(0);
+    expect(harness.unitOfWork.committedAudits).toHaveLength(0);
+    expect(harness.unitOfWork.rolledBack).toBe(1);
+  });
+
+  it('performs final result integrity validation before transaction completion', async () => {
+    const harness = createHarness('village::invalid-result');
+    const originalAuthenticityCheck = VillageId.isFactoryCreated;
+    const authenticityCheck = jest
+      .spyOn(VillageId, 'isFactoryCreated')
+      .mockImplementation((value) =>
+        authenticityCheck.mock.calls.length === 3
+          ? false
+          : originalAuthenticityCheck(value),
+      );
+
+    try {
+      await expectOutcome(
+        harness.handler.execute(validCommand(), trustedContext),
+        'unavailable',
+      );
+    } finally {
+      authenticityCheck.mockRestore();
+    }
+
+    expect(harness.repository.calls).toHaveLength(1);
+    expect(harness.audit.calls).toHaveLength(1);
+    expect(harness.unitOfWork.committedVillages).toHaveLength(0);
+    expect(harness.unitOfWork.committedAudits).toHaveLength(0);
+    expect(harness.unitOfWork.rolledBack).toBe(1);
+  });
+
   it('uses one transaction context for authorization, insert and audit', async () => {
     const harness = createHarness('village::one-transaction');
 
@@ -484,5 +535,18 @@ describe('CreateVillage Application Core', () => {
     );
     expect(harness.repository.calls).toHaveLength(0);
     expect(harness.audit.calls).toHaveLength(0);
+  });
+
+  it('classifies a VillageDomainError from the ID supplier as unavailable', async () => {
+    const harness = createHarness('village::id-domain-failure');
+    harness.idSupplier.domainFailure = true;
+
+    await expectOutcome(
+      harness.handler.execute(validCommand(), trustedContext),
+      'unavailable',
+    );
+    expect(harness.repository.calls).toHaveLength(0);
+    expect(harness.audit.calls).toHaveLength(0);
+    expect(harness.unitOfWork.rolledBack).toBe(1);
   });
 });

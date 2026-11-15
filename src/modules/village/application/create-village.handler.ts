@@ -53,16 +53,19 @@ export class CreateVillageHandler {
     const principal = await this.resolvePrincipal(trustedContext);
 
     try {
-      const result = await this.dependencies.unitOfWork.run(
-        async (transaction) =>
-          this.createInsideTransaction(command, principal, transaction),
-      );
+      return await this.dependencies.unitOfWork.run(async (transaction) => {
+        const result = await this.createInsideTransaction(
+          command,
+          principal,
+          transaction,
+        );
 
-      if (!result || !VillageId.isFactoryCreated(result.villageId)) {
-        throw new CreateVillageApplicationError('unavailable');
-      }
+        if (!result || !VillageId.isFactoryCreated(result.villageId)) {
+          throw new CreateVillageApplicationError('unavailable');
+        }
 
-      return result;
+        return result;
+      });
     } catch (error) {
       throw mapApplicationError(error);
     }
@@ -130,15 +133,7 @@ export class CreateVillageHandler {
         reason: changeReason,
         transaction,
       });
-    } catch (error) {
-      if (error instanceof CreateVillageApplicationError) {
-        throw error;
-      }
-
-      if (error instanceof VillageDomainError) {
-        throw new CreateVillageApplicationError('invalid-village');
-      }
-
+    } catch {
       throw new CreateVillageApplicationError('unavailable');
     }
 
@@ -158,7 +153,7 @@ export class CreateVillageHandler {
         throw new VillageDomainError('Village names must be an array.');
       }
 
-      const id = this.dependencies.idSupplier.next();
+      const id = this.supplyVillageId();
       if (!VillageId.isFactoryCreated(id)) {
         throw new CreateVillageApplicationError('unavailable');
       }
@@ -186,6 +181,14 @@ export class CreateVillageHandler {
         throw new CreateVillageApplicationError('invalid-village');
       }
 
+      throw new CreateVillageApplicationError('unavailable');
+    }
+  }
+
+  private supplyVillageId(): VillageId {
+    try {
+      return this.dependencies.idSupplier.next();
+    } catch {
       throw new CreateVillageApplicationError('unavailable');
     }
   }
