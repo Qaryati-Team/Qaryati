@@ -7,7 +7,9 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { PublicRoute } from '../common/http-access';
 
+@PublicRoute()
 @Controller('health')
 export class HealthController {
   private readonly logger = new Logger(HealthController.name);

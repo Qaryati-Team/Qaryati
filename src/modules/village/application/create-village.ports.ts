@@ -1,32 +1,17 @@
 import { Village, VillageId } from '../domain';
 
-declare const trustedExecutionContextBrand: unique symbol;
-declare const trustedPrincipalBrand: unique symbol;
-declare const transactionContextBrand: unique symbol;
-
-/** Opaque handle established by a trusted server-side identity boundary. */
-export interface TrustedExecutionContext {
-  readonly [trustedExecutionContextBrand]: true;
-}
-
-/** Opaque principal resolved from trusted authentication/delegation state. */
-export interface TrustedPrincipal {
-  readonly [trustedPrincipalBrand]: true;
-}
-
-/** Opaque, invocation-scoped transaction handle supplied only by UnitOfWork. */
-export interface TransactionContext {
-  readonly [transactionContextBrand]: true;
-}
-
-export type PrincipalResolution =
-  | { readonly status: 'resolved'; readonly principal: TrustedPrincipal }
-  | { readonly status: 'not-authenticated' }
-  | { readonly status: 'unavailable' };
-
-export interface TrustedPrincipalResolver {
-  resolve(context: TrustedExecutionContext): Promise<PrincipalResolution>;
-}
+import type {
+  TrustedPrincipal,
+  TransactionContext,
+} from '../../../common/application/security-context';
+export type {
+  TrustedExecutionContext,
+  TrustedPrincipal,
+  TransactionContext,
+  PrincipalResolution,
+  TrustedPrincipalResolver,
+  UnitOfWork,
+} from '../../../common/application/security-context';
 
 export const CREATE_VILLAGE_AUTHORIZATION_REQUEST = Object.freeze({
   operation: 'Create Village Information',
@@ -50,11 +35,6 @@ export interface CreateVillageAuthorization {
     principal: TrustedPrincipal,
     transaction: TransactionContext,
   ): Promise<CreateVillageAuthorizationResult>;
-}
-
-/** Resolves only after commit; callback rejection must roll back all writes. */
-export interface UnitOfWork {
-  run<T>(work: (transaction: TransactionContext) => Promise<T>): Promise<T>;
 }
 
 export interface VillageIdSupplier {

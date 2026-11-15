@@ -36,7 +36,8 @@ npm run format:check
 npm test
 # Requires a dedicated, empty development/test database.
 docker compose up -d --wait db
-npm run test:integration
+# Use a dedicated empty DB_NAME ending in _test, never the shared development DB.
+IDENTITY_TEST_ALLOW_SCHEMA=true npm run test:integration
 # Run the API on the host instead of the API container.
 npm run start:dev
 ```
@@ -62,7 +63,7 @@ test/
 
 The seven future capability modules and their four-member ownership proposal are documented in the [team plan](docs/planning/TEAM_IMPLEMENTATION_PLAN.md). Business module files will be added with their authorized features. The application currently exposes only `GET /api/v1/health`.
 
-TypeORM synchronization and migration execution are disabled, and no entities or migrations are registered. Global DTO validation rejects undeclared fields. Errors use `application/problem+json`, and server errors omit exception details. Nest logging reports startup and generic failures without logging request bodies or configuration values.
+The [Identity and Access development module](docs/development/IDENTITY_ACCESS.md) now supplies persisted synthetic principal/session infrastructure, trusted identity, scoped policy and public-query eligibility foundations. Its three entities and one explicit migration are registered; automatic schema synchronization and migration execution remain disabled. Run `npm run migration:run` explicitly only against a reviewed development database. No login, real issuance, operational grants or public-field classifications are enabled. Global DTO validation rejects undeclared fields. Errors use `application/problem+json`, and server errors omit exception details.
 
 See the [onboarding guide](docs/development/ONBOARDING.md) for configuration, PostgreSQL checks, module conventions and PR workflow, and the [documentation index](docs/README.md) for requirements, domain policies, proposed ERD/OpenAPI and ADRs.
 
@@ -80,10 +81,10 @@ The current API accepts no glob patterns and only queries database readiness. En
 
 ## Current boundaries
 
-**E17-A2 amendment — pending authorized human merge:** [equal-admin standing implementation and optional peer review](docs/planning/PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17.md). The repository administrator explicitly decided that the four GitHub admins need **no independent peer reviewer or per-feature permission** for covered local/test/synthetic backend/frontend work after this amendment is merged by an authorized human. PR #50/#51 missing reviews remain historical facts, not invented approvals. Dedicated branches, PRs, actual validation, GitHub protection rules and human-only merge remain mandatory, as do application access, grants, source rights, secrets and production safeguards.
+**E17-A2 is effective:** [PR #52](https://github.com/Qaryati-Team/Qaryati/pull/52) was human-merged at `f31b307c8e19bbbd7fb9ad2e3adcbb99f536149a`. All four equal admins may implement assignment-aligned local/test/synthetic features without recurring feature permission; peer review is optional, subject to GitHub-enforced rules. See the [implemented Identity/Access boundaries, test commands and remaining integration decisions](docs/development/IDENTITY_ACCESS.md). Dedicated branches, truthful validation, PRs and human-only merge remain mandatory. Application access, operational grants, classification, source rights, secrets and production safeguards remain separate.
 
 
 
-E14 permits environment preparation and team planning. Business features, domain tables/migrations, identity provisioning, operational grants, real data, unclassified disclosure, live providers and production deployment require their applicable approvals. Formal Phase 2 Exit remains NOT READY / FAIL and final M3 acceptance remains unresolved. [Issue #8](https://github.com/Qaryati-Team/Qaryati/issues/8) and [Issue #23](https://github.com/Qaryati-Team/Qaryati/issues/23) remain open.
+The earlier E14 setup-only development boundary is superseded for E17-A2-covered work. Formal Phase 2 Exit remains NOT READY / FAIL and final M3 acceptance remains unresolved; Issues #8/#23 were administratively closed without supplying those verdicts. Real provisioning, operational grants, real data, unclassified disclosure, live providers and production deployment retain their applicable evidence requirements.
 
 Follow [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). All changes use dedicated branches and PRs with executed checks and author diff review. An independent peer review is optional after E17-A2 activates; merges remain performed only by authorized humans, subject to GitHub-enforced protections.

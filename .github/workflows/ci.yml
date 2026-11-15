@@ -19,6 +19,8 @@ jobs:
       - name: Prepare isolated local configuration
         run: |
           cp .env.example .env
+          echo "DB_NAME=qaryati_ci_test" >> .env
+          echo "IDENTITY_TEST_ALLOW_SCHEMA=true" >> .env
           echo "DB_PASSWORD=$(openssl rand -hex 24)" >> .env
       - name: Build and start Compose services
         run: docker compose up --build --wait --wait-timeout 180

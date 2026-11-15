@@ -42,11 +42,11 @@ describe('Environment and database configuration', () => {
     const config = new ConfigService(validateEnvironment(environment));
     expect(databaseOptions(config)).toMatchObject({
       type: 'postgres',
-      entities: [],
-      migrations: [],
       synchronize: false,
       migrationsRun: false,
       logging: false,
     });
+    expect(databaseOptions(config).entities).toHaveLength(3);
+    expect(databaseOptions(config).migrations).toHaveLength(1);
   });
 });

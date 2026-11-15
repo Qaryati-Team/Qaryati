@@ -1,5 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { TypeOrmModuleOptions } from '@nestjs/typeorm';
+import { IDENTITY_ENTITIES } from '../modules/identity/infrastructure/entities';
+import { IdentityAccess1794740000000 } from '../modules/identity/infrastructure/identity.migration';
 
 export function databaseOptions(config: ConfigService): TypeOrmModuleOptions {
   return {
@@ -9,8 +11,8 @@ export function databaseOptions(config: ConfigService): TypeOrmModuleOptions {
     username: config.getOrThrow<string>('DB_USER'),
     password: config.getOrThrow<string>('DB_PASSWORD'),
     database: config.getOrThrow<string>('DB_NAME'),
-    entities: [],
-    migrations: [],
+    entities: IDENTITY_ENTITIES,
+    migrations: [IdentityAccess1794740000000],
     synchronize: false,
     migrationsRun: false,
     logging: false,
