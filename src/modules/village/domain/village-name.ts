@@ -20,6 +20,8 @@ export interface CreateVillageName {
   readonly context?: VillageNameContext;
 }
 
+const factoryCreatedVillageNames = new WeakSet<object>();
+
 export class VillageName {
   readonly text: string;
   readonly roles: readonly VillageNameRole[];
@@ -60,7 +62,17 @@ export class VillageName {
       throw new VillageDomainError('Village name requires valid input.');
     }
 
-    return new VillageName(input);
+    const name = new VillageName(input);
+    factoryCreatedVillageNames.add(name);
+    return name;
+  }
+
+  static isFactoryCreated(value: unknown): value is VillageName {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      factoryCreatedVillageNames.has(value)
+    );
   }
 
   hasRole(role: VillageNameRole): boolean {

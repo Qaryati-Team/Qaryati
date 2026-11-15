@@ -277,6 +277,27 @@ describe('Village Context Domain Core', () => {
       );
     });
 
+    it('rejects a frozen prototype-forged VillageName', () => {
+      const forgedName = Object.freeze(
+        Object.assign(Object.create(VillageName.prototype), {
+          text: 'Forged Synthetic Name',
+          roles: Object.freeze([VillageNameRole.CurrentCommon]),
+          context: Object.freeze({}),
+        }),
+      ) as VillageName;
+
+      expectVillageDomainError(
+        () =>
+          Village.admit({
+            id: VillageId.from('forged-name'),
+            names: [forgedName],
+            identityContext: resolvedContext(),
+            geography: unknownGeography(),
+          }),
+        'Village admission requires valid VillageName values.',
+      );
+    });
+
     it('keeps same-name Villages distinct by stable identity and context', () => {
       const first = Village.admit({
         id: VillageId.from('VA'),
@@ -568,6 +589,58 @@ describe('Village Context Domain Core', () => {
         );
       },
     );
+
+    it('rejects frozen prototype-forged nested geography values', () => {
+      const forgedAffiliation = Object.freeze(
+        Object.create(AdministrativeAffiliation.prototype),
+      ) as AdministrativeAffiliation;
+      const forgedProximity = Object.freeze(
+        Object.create(GeographicProximity.prototype),
+      ) as GeographicProximity;
+
+      expectVillageDomainError(
+        () =>
+          VillageGeography.create({
+            administrativeAffiliation: forgedAffiliation,
+            proximity: GeographicProximity.unknown(),
+          }),
+        'Village geography requires valid affiliation and proximity values.',
+      );
+      expectVillageDomainError(
+        () =>
+          VillageGeography.create({
+            administrativeAffiliation: AdministrativeAffiliation.unknown(),
+            proximity: forgedProximity,
+          }),
+        'Village geography requires valid affiliation and proximity values.',
+      );
+    });
+
+    it('rejects a frozen prototype-forged PlaceReference in affiliation', () => {
+      const forgedPlace = Object.freeze(
+        Object.assign(Object.create(PlaceReference.prototype), {
+          designation: 'Forged Administrative Area',
+        }),
+      ) as PlaceReference;
+
+      expectVillageDomainError(
+        () => AdministrativeAffiliation.known(forgedPlace),
+        'Administrative affiliation requires a valid PlaceReference.',
+      );
+    });
+
+    it('rejects a frozen prototype-forged PlaceReference in proximity', () => {
+      const forgedPlace = Object.freeze(
+        Object.assign(Object.create(PlaceReference.prototype), {
+          designation: 'Forged Nearby Place',
+        }),
+      ) as PlaceReference;
+
+      expectVillageDomainError(
+        () => GeographicProximity.known([forgedPlace]),
+        'Geographic proximity requires valid PlaceReference values.',
+      );
+    });
 
     it('rejects sparse or undefined proximity places and accepts valid places', () => {
       const expectedMessage =

@@ -88,7 +88,7 @@ function requireVillageNames(
   }
 
   return Array.from(names, (name) => {
-    if (!(name instanceof VillageName)) {
+    if (!VillageName.isFactoryCreated(name)) {
       throw new VillageDomainError(
         'Village admission requires valid VillageName values.',
       );

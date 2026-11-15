@@ -63,6 +63,8 @@ export interface CreatePlaceReference {
   readonly kind?: string;
 }
 
+const factoryCreatedPlaceReferences = new WeakSet<object>();
+
 export class PlaceReference {
   readonly designation: string;
   readonly kind?: string;
@@ -84,7 +86,17 @@ export class PlaceReference {
       throw new VillageDomainError('Place reference requires valid input.');
     }
 
-    return new PlaceReference(input);
+    const place = new PlaceReference(input);
+    factoryCreatedPlaceReferences.add(place);
+    return place;
+  }
+
+  static isFactoryCreated(value: unknown): value is PlaceReference {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      factoryCreatedPlaceReferences.has(value)
+    );
   }
 }
 
@@ -158,7 +170,7 @@ function snapshotSuppliedValue(
     return Object.freeze(snapshot);
   }
 
-  if (value instanceof PlaceReference && Object.isFrozen(value)) {
+  if (PlaceReference.isFactoryCreated(value)) {
     return value;
   }
 
@@ -171,31 +183,55 @@ function unsupportedGeographicValue(): VillageDomainError {
   );
 }
 
+const factoryCreatedAdministrativeAffiliations = new WeakSet<object>();
+
 export class AdministrativeAffiliation {
   private constructor(readonly knowledge: GeographicKnowledge<PlaceReference>) {
     Object.freeze(this);
   }
 
   static known(place: PlaceReference): AdministrativeAffiliation {
-    return new AdministrativeAffiliation(
+    return AdministrativeAffiliation.#fromKnowledge(
       GeographicKnowledge.known(requirePlaceReference(place)),
     );
   }
 
   static unknown(): AdministrativeAffiliation {
-    return new AdministrativeAffiliation(GeographicKnowledge.unknown());
+    return AdministrativeAffiliation.#fromKnowledge(
+      GeographicKnowledge.unknown(),
+    );
   }
 
   static notApplicable(): AdministrativeAffiliation {
-    return new AdministrativeAffiliation(GeographicKnowledge.notApplicable());
+    return AdministrativeAffiliation.#fromKnowledge(
+      GeographicKnowledge.notApplicable(),
+    );
   }
 
   static notVerified(place: PlaceReference): AdministrativeAffiliation {
-    return new AdministrativeAffiliation(
+    return AdministrativeAffiliation.#fromKnowledge(
       GeographicKnowledge.notVerified(requirePlaceReference(place)),
     );
   }
+
+  static isFactoryCreated(value: unknown): value is AdministrativeAffiliation {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      factoryCreatedAdministrativeAffiliations.has(value)
+    );
+  }
+
+  static #fromKnowledge(
+    knowledge: GeographicKnowledge<PlaceReference>,
+  ): AdministrativeAffiliation {
+    const affiliation = new AdministrativeAffiliation(knowledge);
+    factoryCreatedAdministrativeAffiliations.add(affiliation);
+    return affiliation;
+  }
 }
+
+const factoryCreatedGeographicProximities = new WeakSet<object>();
 
 export class GeographicProximity {
   private constructor(
@@ -205,23 +241,41 @@ export class GeographicProximity {
   }
 
   static known(places: readonly PlaceReference[]): GeographicProximity {
-    return new GeographicProximity(
+    return GeographicProximity.#fromKnowledge(
       GeographicKnowledge.known(requirePlaces(places)),
     );
   }
 
   static unknown(): GeographicProximity {
-    return new GeographicProximity(GeographicKnowledge.unknown());
+    return GeographicProximity.#fromKnowledge(GeographicKnowledge.unknown());
   }
 
   static notApplicable(): GeographicProximity {
-    return new GeographicProximity(GeographicKnowledge.notApplicable());
+    return GeographicProximity.#fromKnowledge(
+      GeographicKnowledge.notApplicable(),
+    );
   }
 
   static notVerified(places: readonly PlaceReference[]): GeographicProximity {
-    return new GeographicProximity(
+    return GeographicProximity.#fromKnowledge(
       GeographicKnowledge.notVerified(requirePlaces(places)),
     );
+  }
+
+  static isFactoryCreated(value: unknown): value is GeographicProximity {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      factoryCreatedGeographicProximities.has(value)
+    );
+  }
+
+  static #fromKnowledge(
+    knowledge: GeographicKnowledge<readonly PlaceReference[]>,
+  ): GeographicProximity {
+    const proximity = new GeographicProximity(knowledge);
+    factoryCreatedGeographicProximities.add(proximity);
+    return proximity;
   }
 }
 
@@ -241,8 +295,10 @@ export class VillageGeography {
   }): VillageGeography {
     if (
       !input ||
-      !(input.administrativeAffiliation instanceof AdministrativeAffiliation) ||
-      !(input.proximity instanceof GeographicProximity)
+      !AdministrativeAffiliation.isFactoryCreated(
+        input.administrativeAffiliation,
+      ) ||
+      !GeographicProximity.isFactoryCreated(input.proximity)
     ) {
       throw new VillageDomainError(
         'Village geography requires valid affiliation and proximity values.',
@@ -267,7 +323,7 @@ export class VillageGeography {
 }
 
 function requirePlaceReference(place: PlaceReference): PlaceReference {
-  if (!(place instanceof PlaceReference)) {
+  if (!PlaceReference.isFactoryCreated(place)) {
     throw new VillageDomainError(
       'Administrative affiliation requires a valid PlaceReference.',
     );
@@ -287,7 +343,7 @@ function requirePlaces(
 
   return Object.freeze(
     Array.from(places, (place) => {
-      if (!(place instanceof PlaceReference)) {
+      if (!PlaceReference.isFactoryCreated(place)) {
         throw new VillageDomainError(
           'Geographic proximity requires valid PlaceReference values.',
         );
