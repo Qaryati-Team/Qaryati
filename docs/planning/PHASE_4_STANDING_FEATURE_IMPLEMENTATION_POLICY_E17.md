@@ -107,3 +107,13 @@ Review integration contracts collaboratively, especially shared transaction, aut
 **No recurring feature authorization step.** Only work outside the assignment/backlog, or operations involving real access/rights, secrets or production deployment, requires a distinct explicit decision. This protects real users and data without blocking normal coding.
 
 **Activation remains pending until the current E17 PR is actually reviewed and human-merged.**
+
+## 8. Canonical policy and architecture references
+
+- [Repository agent and Git workflow](../../AGENTS.md)
+- [Earlier restricted setup E14](PHASE_4_SETUP_AUTHORIZATION_E14.md)
+- [Earlier bounded Village Domain Core E15](PHASE_4_VIL01_DOMAIN_IMPLEMENTATION_EXCEPTION_E15.md)
+- [Historical E16 CreateVillage proposal](PHASE_4_VIL01_CREATE_APPLICATION_EXCEPTION_E16.md)
+- [Team responsibilities and coordination](TEAM_IMPLEMENTATION_PLAN.md)
+- [Canonical D01–D16 policies](../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md)
+- [Component and module architecture](../architecture/COMPONENT_AND_MODULE_ARCHITECTURE.md)
