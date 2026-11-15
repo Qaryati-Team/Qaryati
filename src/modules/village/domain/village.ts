@@ -32,7 +32,37 @@ export class Village {
   }
 
   static admit(input: AdmitVillage): Village {
+    if (!input || typeof input !== 'object') {
+      throw new VillageDomainError(
+        'Village admission requires valid Village input.',
+      );
+    }
+
+    if (!(input.id instanceof VillageId) || !Object.isFrozen(input.id)) {
+      throw new VillageDomainError(
+        'Village admission requires a valid VillageId.',
+      );
+    }
+
     const names = requireVillageNames(input.names);
+
+    if (
+      !(input.identityContext instanceof VillageIdentityContext) ||
+      !Object.isFrozen(input.identityContext)
+    ) {
+      throw new VillageDomainError(
+        'Village admission requires a valid VillageIdentityContext.',
+      );
+    }
+
+    if (
+      !(input.geography instanceof VillageGeography) ||
+      !Object.isFrozen(input.geography)
+    ) {
+      throw new VillageDomainError(
+        'Village admission requires a valid VillageGeography.',
+      );
+    }
 
     if (!names.some((name) => name.hasRole(VillageNameRole.CurrentCommon))) {
       throw new VillageDomainError(

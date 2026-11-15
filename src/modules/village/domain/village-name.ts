@@ -42,7 +42,7 @@ export class VillageName {
     }
     this.roles = Object.freeze(roles);
 
-    const context = input.context ?? {};
+    const context = requireVillageNameContext(input.context);
     this.context = Object.freeze({
       language: optionalNonBlank(context.language, 'Village name language'),
       script: optionalNonBlank(context.script, 'Village name script'),
@@ -56,12 +56,56 @@ export class VillageName {
   }
 
   static create(input: CreateVillageName): VillageName {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw new VillageDomainError('Village name requires valid input.');
+    }
+
     return new VillageName(input);
   }
 
   hasRole(role: VillageNameRole): boolean {
     return this.roles.includes(role);
   }
+}
+
+const villageNameContextKeys = new Set([
+  'language',
+  'script',
+  'temporalContext',
+]);
+
+function requireVillageNameContext(
+  context: VillageNameContext | undefined,
+): VillageNameContext {
+  if (context === undefined) {
+    return {};
+  }
+
+  if (
+    context === null ||
+    typeof context !== 'object' ||
+    Array.isArray(context)
+  ) {
+    throw new VillageDomainError('Village name context must be valid.');
+  }
+
+  const prototype = Object.getPrototypeOf(context);
+  const keys = Reflect.ownKeys(context);
+  if (
+    (prototype !== Object.prototype && prototype !== null) ||
+    keys.some((key) => {
+      if (typeof key !== 'string' || !villageNameContextKeys.has(key)) {
+        return true;
+      }
+
+      const descriptor = Object.getOwnPropertyDescriptor(context, key);
+      return !descriptor || !('value' in descriptor);
+    })
+  ) {
+    throw new VillageDomainError('Village name context must be valid.');
+  }
+
+  return context;
 }
 
 function optionalNonBlank(

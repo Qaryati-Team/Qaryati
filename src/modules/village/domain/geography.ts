@@ -80,6 +80,10 @@ export class PlaceReference {
   }
 
   static create(input: CreatePlaceReference): PlaceReference {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw new VillageDomainError('Place reference requires valid input.');
+    }
+
     return new PlaceReference(input);
   }
 }
