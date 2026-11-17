@@ -91,6 +91,15 @@ export class AuthenticationService implements TrustedPrincipalResolver {
   identity(principal: TrustedPrincipal): AuthenticatedIdentity | undefined {
     return this.principals.get(principal);
   }
+  /** Minimal trusted audit attribution; no digest/session details cross the seam. */
+  actor(
+    principal: TrustedPrincipal,
+  ): { readonly id: string; readonly kind: 'human' | 'client' } | undefined {
+    const state = this.principals.get(principal);
+    return state
+      ? Object.freeze({ id: state.principalId, kind: state.kind })
+      : undefined;
+  }
 }
 
 /** Internal issuance seam; deliberately NOT provided/exported by IdentityModule. */

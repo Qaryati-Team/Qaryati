@@ -41,8 +41,9 @@ PR #54 proposes the shared opaque context and an `IdentityUnitOfWork` with a
 transaction-scoped `manager(context)` method. The narrow
 `VillageTransactionManager` seam is structurally compatible with that proposal
 but this branch does not import its unmerged files, change global database
-registration, or create a competing Unit of Work. Entity and migration
-registration must be coordinated after PR #54 lands.
+registration, or create a competing Unit of Work. The Issue #26 continuation now registers both existing migrations and composes
+the handler with the real repository and shared UnitOfWork. Missing AUD-01
+still refuses success; test evidence providers are not production audit.
 
 The PostgreSQL suite creates and removes only a uniquely named schema in an
 explicit database whose name ends in `_test`. Synthetic transaction fixtures
