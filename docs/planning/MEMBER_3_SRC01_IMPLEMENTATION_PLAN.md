@@ -1,5 +1,54 @@
 # Member 3 — SRC-01 Sources and Provenance Implementation Plan
 
+## M1 local implementation note — 2026-11-17
+
+E17-A2 is effective through human-merged [PR #52](https://github.com/Qaryati-Team/Qaryati/pull/52)
+(merge `f31b307c8e19bbbd7fb9ad2e3adcbb99f536149a`, 2026-11-15), an ancestor of
+the verified implementation baseline `837784bef02c5025b1a96a7806853b0da4c6cb47`.
+Its standing local/synthetic-development permission supersedes this historical
+plan's recurring per-feature coding authorization and mandatory peer-review
+conditions. It does not accept H03/H04, close Phase 2/M3, grant operational
+authority, or authorize real-source use/publication. The task is limited to M1;
+M2–M6 remain outside the requested implementation scope.
+
+The following are **PROPOSED local implementation decisions**, not previously
+accepted cross-module contracts:
+
+- `SourceId.from` accepts a nonblank supplied opaque string and preserves it
+  exactly, without normalization, generation, lookup or title-based matching.
+- `SourceDescriptor` requires supported `originType` and nonblank
+  `originContext`, with optional nonblank `title`, matching the existing draft's
+  minimal descriptor shape. Absence stays `undefined`; no dates/authors are
+  fabricated. A valid descriptor is not a D10/D16 adequacy decision.
+- `Citation` captures a source identity separately from optional locator/use
+  context and a copied, frozen typed target (`population-observation` or
+  `knowledge-claim`, opaque subject ID, positive safe-integer meaning revision).
+  These local reference types do not replace Member 2/Knowledge owner contracts
+  or prove target existence. No source is required on every Population record;
+  D08 admission remains with Member 2.
+- `EvidenceEvent` captures an opaque supplied event ID, factory-created Citation,
+  positive safe-integer evidence version, nonblank supplied actor reference and
+  reason, and canonical UTC ISO timestamp string (including milliseconds).
+  Immutable strings avoid retaining mutable Date objects. This is a local value
+  representation, not an approved wire format or shared principal/clock contract.
+  Version 0 remains possible for an empty future head; an actual event version
+  starts above zero. No sequence assignment, head comparison/advance, retry,
+  transaction, audit append or assessment behavior is implemented.
+- Factories reject unsupported properties and accessor-backed/non-plain input;
+  retained nested targets are copied and frozen. Composition checks require
+  factory-created SourceId/Citation values, following Village conventions.
+- Actor/time are captured, never authenticated or generated here. D11 trusted
+  attribution and atomic audit, D15 projections/classification, U04 rights,
+  source-metadata history, head ownership, material-revision reassertion and
+  integration contracts remain future work. Source/evidence values have no
+  verified/public/rights-approved state or public response serializer.
+
+Focused synthetic tests accompany the local values. Their executed results
+belong in the task report; the historical test plans below remain specifications,
+not evidence that later application/DB/security scenarios have run.
+
+### Historical plan status — 2026-11-15 (superseded authorization conditions)
+
 - **Status: PROPOSED — DOCUMENTATION ONLY — IMPLEMENTATION BLOCKED.**
 - Prepared: 2026-11-15.
 - Developer / capability owner: `AmeerSawafta` (Member 3), [Issue #28](https://github.com/Qaryati-Team/Qaryati/issues/28).
