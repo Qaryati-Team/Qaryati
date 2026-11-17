@@ -1,6 +1,14 @@
 import { existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import { Module } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { IdentityModule } from '../src/modules/identity/identity.module';
+import {
+  IMPORTANT_CHANGE_EVIDENCE,
+  ImportantChangeEvidence,
+} from '../src/modules/identity/application/important-change-evidence';
+import { VillageIntegrationModule } from '../src/modules/village/village-integration.module';
 import {
   AuthenticationService,
   SessionIssuer,
@@ -37,6 +45,11 @@ import {
   VILLAGE_ENTITIES,
   VillagePersistence1794750000000,
 } from '../src/modules/village/infrastructure/persistence';
+
+@Module({})
+class DatabaseFixtureModule {}
+@Module({})
+class EvidenceFixtureModule {}
 
 describe('Isolated PostgreSQL identity/session/authorization integration', () => {
   const schema = `iam_test_${randomUUID().replaceAll('-', '')}`;
@@ -306,6 +319,117 @@ describe('Isolated PostgreSQL identity/session/authorization integration', () =>
             'SELECT actor, reason FROM synthetic_village_audit',
           ),
         ).toEqual([{ actor: principalId, reason: command.changeReason }]);
+      }
+    },
+  );
+  it.each(['success', 'missing', 'failure', 'revoked', 'expiry', 'concurrent'])(
+    'composes the registered business handler with real persistence (AUD-01 %s)',
+    async (mode) => {
+      let actorResolver!: AuthenticationService;
+      let transactionOwner!: IdentityUnitOfWork;
+      let pendingRevocation: Promise<void> | undefined;
+      const evidence: ImportantChangeEvidence = {
+        append: async (input) => {
+          expect(input.action).toBe('VillageCreated');
+          expect(input.target.kind).toBe('Village');
+          const actor = actorResolver.actor(input.actor);
+          await transactionOwner
+            .manager(input.transaction)
+            .query(
+              'INSERT INTO synthetic_village_audit(target, actor, reason) VALUES ($1, $2, $3)',
+              [
+                mode === 'failure' ? 'missing-target' : input.target.id,
+                actor?.id,
+                input.reason,
+              ],
+            );
+          if (mode === 'expiry')
+            await transactionOwner
+              .manager(input.transaction)
+              .query('SELECT pg_sleep(1.1)');
+          if (mode === 'concurrent')
+            pendingRevocation = store.revokeAuthority(grantId);
+        },
+      };
+      const module = await Test.createTestingModule({
+        imports: [
+          {
+            module: DatabaseFixtureModule,
+            global: true,
+            providers: [{ provide: DataSource, useValue: source }],
+            exports: [DataSource],
+          },
+          VillageIntegrationModule.register(
+            mode === 'missing'
+              ? []
+              : [
+                  {
+                    module: EvidenceFixtureModule,
+                    imports: [IdentityModule],
+                    providers: [
+                      {
+                        provide: IMPORTANT_CHANGE_EVIDENCE,
+                        useValue: evidence,
+                      },
+                    ],
+                    exports: [IMPORTANT_CHANGE_EVIDENCE],
+                  },
+                ],
+          ),
+        ],
+      }).compile();
+      try {
+        actorResolver = module.get(AuthenticationService);
+        transactionOwner = module.get(IdentityUnitOfWork);
+        const context = await actorResolver.authenticate(
+          `Bearer ${issued.token}`,
+        );
+        if (context.status !== 'authenticated')
+          throw new Error('Fixture authentication failed');
+        if (mode === 'revoked') await store.revokeAuthority(grantId);
+        if (mode === 'expiry')
+          await source
+            .getRepository(SessionEntity)
+            .update(
+              { id: issued.sessionId },
+              { expiresAt: new Date(Date.now() + 1000) },
+            );
+        const execute = module
+          .get(CreateVillageHandler)
+          .execute(command, context.context);
+        if (mode === 'success' || mode === 'concurrent') {
+          const result = await execute;
+          expect(
+            await source.query(
+              'SELECT target, actor FROM synthetic_village_audit',
+            ),
+          ).toEqual([{ target: result.villageId.value, actor: principalId }]);
+          if (mode === 'concurrent') {
+            await pendingRevocation;
+            await expect(
+              module
+                .get(CreateVillageHandler)
+                .execute(command, context.context),
+            ).rejects.toMatchObject({ outcome: 'not-authorized' });
+            expect(await source.query('SELECT id FROM village')).toHaveLength(
+              1,
+            );
+          }
+        } else {
+          await expect(execute).rejects.toMatchObject({
+            outcome: mode === 'revoked' ? 'not-authorized' : 'unavailable',
+          });
+          expect(
+            await source.query('SELECT * FROM synthetic_village_audit'),
+          ).toEqual([]);
+          for (const entity of VILLAGE_ENTITIES)
+            expect(
+              await source.getRepository(entity.options.name).count(),
+            ).toBe(0);
+        }
+      } finally {
+        await pendingRevocation;
+        await module.close();
       }
     },
   );

@@ -37,7 +37,7 @@ describe('Real PostgreSQL foundation smoke test', () => {
 
   it('registers identity metadata without automatically creating tables', async () => {
     const source = app.get(DataSource);
-    expect(source.entityMetadatas).toHaveLength(3);
+    expect(source.entityMetadatas).toHaveLength(10);
     expect(source.options.synchronize).toBe(false);
     expect(source.options.migrationsRun).toBe(false);
     const tables = await source.query(

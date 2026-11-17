@@ -46,7 +46,7 @@ describe('Environment and database configuration', () => {
       migrationsRun: false,
       logging: false,
     });
-    expect(databaseOptions(config).entities).toHaveLength(3);
-    expect(databaseOptions(config).migrations).toHaveLength(1);
+    expect(databaseOptions(config).entities).toHaveLength(10);
+    expect(databaseOptions(config).migrations).toHaveLength(2);
   });
 });

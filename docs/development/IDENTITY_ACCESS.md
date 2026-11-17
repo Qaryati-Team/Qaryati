@@ -12,6 +12,47 @@ public classification or final Phase 2/M3 approval.
 
 ## Runtime boundaries
 
+### Composed CreateVillage integration (November 17 continuation)
+
+`VillageIntegrationModule.register()` now exports the existing CreateVillageHandler
+composed with AuthenticationService, CreateVillagePolicy, IdentityUnitOfWork and
+the real TypeOrmVillageRepository. AppModule imports this composition. Ten
+IAM/Village mappings and both existing migrations are now registered, with
+automatic synchronization/migration execution still disabled. No new route,
+credential, grant or public classification is activated.
+
+`VillageAuditBridge` consumes `IMPORTANT_CHANGE_EVIDENCE.append`: VillageCreated,
+typed Village/id, trusted opaque principal, reason and the same transaction.
+It validates the active context and trusted actor and marks the transaction
+rollback-only on required-append failure even if a consumer catches the error.
+`AuthenticationService.actor()` supplies only trusted id/kind, without session
+or digest details.
+
+The real Member 4 AUD-01 service is **absent**. Missing dependency refuses
+success; there is no fallback audit, clock, storage or independent commit.
+A future service module can export this token and be supplied through
+`VillageIntegrationModule.register([AuditModule])`. That service must validate
+the typed target, generate trusted time and persist within the shared physical
+transaction. This is a tested consumer proposal, not Member 4 acceptance or an
+audit persistence decision. Synthetic evidence providers exist only in tests.
+
+New test-only HTTP routes exercise the actual composed handler: anonymous and
+role spoofing, 403 for absent authority, trusted attribution, 503 for absent or
+failed audit/expiry, and an ID-only success receipt. PostgreSQL composition tests
+use both real migrations and the real Village repository for success, missing
+audit, audit FK failure, revoked authority, expiry during audit and concurrent
+revocation followed by denied replay. Existing advisory-lock tests remain.
+These assertions support D09/D11/D13, PA-27 and AUTH-01/03/04/06 for CreateVillage
+development integration, not full PM/PA/ST or production AUD-01 acceptance.
+
+No supported production public read adapter exists in main: Village persistence
+is insert-only, Population has Domain Core only. PublicEligibility remains
+Unknown/fail-closed; actual owner query adapters and U02 decisions remain needed.
+No dummy read service is introduced. Joint transaction ownership and precise
+boundary adoption remain unaccepted team decisions, not manufactured signoffs.
+CI now also runs on feature pushes so exact-head validation can finish before
+PR creation; PR checks, database safeguards and read-only permissions remain.
+
 - Domain: immutable recognized Principal state; canonical operation/permission
   identifiers; exact type/scope/authority matching. No framework dependencies.
 - Application: AuthenticationService/TrustedPrincipalResolver, PolicyDecision,
@@ -164,7 +205,8 @@ route is enabled, and verification/admission never implies publication.
 
 ## Persistence and explicit migrations
 
-The development schema has `iam_principal`, `iam_session`, and `iam_authority`.
+The IAM schema has `iam_principal`, `iam_session`, and `iam_authority`, alongside
+the separately owned Village schema registered by the composition above.
 Session/authority principal references use RESTRICT FKs; token digests are
 format-checked and unique; authority validity intervals and responsibility/
 permission values are constrained. Principal lookup indexes support session and
