@@ -8,6 +8,12 @@ jobs:
   foundation:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_NAME: qaryati_ci_test
+      DB_USER: qaryati_dev
+      IDENTITY_TEST_ALLOW_SCHEMA: 'true'
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.1.0
@@ -18,10 +24,10 @@ jobs:
       - run: npm run typecheck && npm run build && npm run lint && npm run format:check && npm test
       - name: Prepare isolated local configuration
         run: |
-          cp .env.example .env
-          echo "DB_NAME=qaryati_ci_test" >> .env
-          echo "IDENTITY_TEST_ALLOW_SCHEMA=true" >> .env
-          echo "DB_PASSWORD=$(openssl rand -hex 24)" >> .env
+          db_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$db_password"
+          printf 'DB_PASSWORD=%s\n' "$db_password" >> "$GITHUB_ENV"
+          printf 'DB_PASSWORD=%s\n' "$db_password" > .env
       - name: Build and start Compose services
         run: docker compose up --build --wait --wait-timeout 180
       - name: Check health and real database integration

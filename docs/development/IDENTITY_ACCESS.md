@@ -128,6 +128,23 @@ Member 2 handler and synthetic SQL content/audit adapters to demonstrate common
 context, trusted actor, commit and audit-FK-failure rollback. Those test tables
 are not Village/Audit production persistence or acceptance of its schema.
 
+After integrating approved main through PR #55 (Village persistence) and PR #59
+(Population Domain Core), the same isolated suite also applies both real
+migrations and uses TypeOrmVillageRepository with IdentityUnitOfWork. It verifies
+successful creation and complete seven-table Village rollback on synthetic
+typed-audit failure. This is compatibility evidence, not a production audit
+adapter or registration of Village tables in the running application.
+
+Deferred Village completeness constraints run at database commit, after the
+application's final authorization check. Their failure still rolls back the
+whole transaction; successful final authorization alone is never a commit
+receipt. Advisory locks remain held during this deferred-constraint phase.
+The expiry-to-physical-commit gap and shared/exclusive lock contention remain
+limitations; perform no external I/O or nested exclusive IAM mutation while
+holding the shared lock. Existing statement timeouts bound database statements,
+not an arbitrary application callback's total duration. Direct SQL writers that
+bypass the IAM protocol remain outside its guarantees.
+
 ## Public eligibility before query execution
 
 PublicEligibility checks every selected, filtered, sorted and aggregated field
@@ -189,6 +206,14 @@ real migration twice to check replay behavior, uses synthetic rows, and drops
 only its own schema. It never resets public or existing application tables.
 The foundation smoke test still expects an empty public schema. CI supplies a
 dedicated `qaryati_ci_test` database and the explicit opt-in.
+
+CI sets nonsecret database settings and `IDENTITY_TEST_ALLOW_SCHEMA=true` in
+the job environment, before Jest discovery (including Village suite selection).
+It masks a newly generated password, exports it to later steps with GITHUB_ENV,
+and writes only that password to the ignored Compose `.env`. Thus Compose and
+the host test process use the same database without depending on `.env` loading
+inside a Jest worker. The identity opt-in/name checks and unique-schema cleanup
+are unchanged. Never print the environment or generated password.
 
 - `identity.spec.ts`: trusted provenance, token generation/digest, expiry/replay,
   denial/ambiguity, operation/type/village/object/evidence scopes, privileged

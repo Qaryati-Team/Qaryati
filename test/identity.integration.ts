@@ -32,6 +32,11 @@ import {
   VillageNameRole,
 } from '../src/modules/village/domain';
 import { CREATE_REQUEST } from './support/identity-fixture';
+import {
+  TypeOrmVillageRepository,
+  VILLAGE_ENTITIES,
+  VillagePersistence1794750000000,
+} from '../src/modules/village/infrastructure/persistence';
 
 describe('Isolated PostgreSQL identity/session/authorization integration', () => {
   const schema = `iam_test_${randomUUID().replaceAll('-', '')}`;
@@ -76,14 +81,20 @@ describe('Isolated PostgreSQL identity/session/authorization integration', () =>
         max: 6,
         statement_timeout: 5000,
       },
-      entities: IDENTITY_ENTITIES,
-      migrations: [IdentityAccess1794740000000],
+      entities: [...IDENTITY_ENTITIES, ...VILLAGE_ENTITIES],
+      migrations: [
+        IdentityAccess1794740000000,
+        VillagePersistence1794750000000,
+      ],
     }).initialize();
-    expect(await source.runMigrations()).toHaveLength(1);
+    expect(await source.runMigrations()).toHaveLength(2);
     expect(await source.runMigrations()).toHaveLength(0);
     await source.query('CREATE TABLE synthetic_content (id text PRIMARY KEY)');
     await source.query(
       'CREATE TABLE synthetic_audit (target text NOT NULL REFERENCES synthetic_content(id), actor uuid NOT NULL REFERENCES iam_principal(id), reason text NOT NULL)',
+    );
+    await source.query(
+      'CREATE TABLE synthetic_village_audit (target text NOT NULL REFERENCES village(id), actor uuid NOT NULL REFERENCES iam_principal(id), reason text NOT NULL)',
     );
     work = new IdentityUnitOfWork(source);
     store = new IdentityStore(source, work);
@@ -104,7 +115,10 @@ describe('Isolated PostgreSQL identity/session/authorization integration', () =>
   });
   beforeEach(async () => {
     await source.query(
-      'TRUNCATE synthetic_audit, synthetic_content, iam_authority, iam_session, iam_principal',
+      'TRUNCATE synthetic_audit, synthetic_content, synthetic_village_audit, ' +
+        source.entityMetadatas
+          .map((metadata) => `"${schema}"."${metadata.tableName}"`)
+          .join(', '),
     );
     principalId = randomUUID();
     grantId = randomUUID();
@@ -215,28 +229,30 @@ describe('Isolated PostgreSQL identity/session/authorization integration', () =>
     },
     changeReason: 'Synthetic admission',
   };
-  function handler(failAudit: boolean) {
+  function handler(failAudit: boolean, realVillage = false) {
     return new CreateVillageHandler({
       principalResolver: auth,
       authorization: create,
       unitOfWork: work,
       idSupplier: { next: () => VillageId.from(randomUUID()) },
-      repository: {
-        insert: async (village, tx) => {
-          await work
-            .manager(tx)
-            .query('INSERT INTO synthetic_content(id) VALUES ($1)', [
-              village.id.value,
-            ]);
-        },
-      },
+      repository: realVillage
+        ? new TypeOrmVillageRepository(work)
+        : {
+            insert: async (village, tx) => {
+              await work
+                .manager(tx)
+                .query('INSERT INTO synthetic_content(id) VALUES ($1)', [
+                  village.id.value,
+                ]);
+            },
+          },
       audit: {
         appendVillageCreated: async (input) => {
           const identity = auth.identity(input.actor);
           await work
             .manager(input.transaction)
             .query(
-              'INSERT INTO synthetic_audit(target,actor,reason) VALUES ($1,$2,$3)',
+              `INSERT INTO ${realVillage ? 'synthetic_village_audit' : 'synthetic_audit'}(target,actor,reason) VALUES ($1,$2,$3)`,
               [
                 failAudit ? 'missing-target' : input.target.id.value,
                 identity?.principalId,
@@ -259,6 +275,38 @@ describe('Isolated PostgreSQL identity/session/authorization integration', () =>
       { id: receipt.villageId.value },
     ]);
   });
+  it.each([false, true])(
+    'uses the merged Village repository with the shared IAM transaction (audit failure=%s)',
+    async (failAudit) => {
+      const result = await auth.authenticate(`Bearer ${issued.token}`);
+      if (result.status !== 'authenticated')
+        throw new Error('Fixture authentication failed');
+      const operation = handler(failAudit, true).execute(
+        command,
+        result.context,
+      );
+      if (failAudit) {
+        await expect(operation).rejects.toMatchObject({
+          outcome: 'unavailable',
+        });
+        for (const entity of VILLAGE_ENTITIES)
+          expect(await source.getRepository(entity.options.name).count()).toBe(0);
+        expect(
+          await source.query('SELECT * FROM synthetic_village_audit'),
+        ).toEqual([]);
+      } else {
+        const receipt = await operation;
+        expect(await source.query('SELECT id FROM village')).toEqual([
+          { id: receipt.villageId.value },
+        ]);
+        expect(
+          await source.query(
+            'SELECT actor, reason FROM synthetic_village_audit',
+          ),
+        ).toEqual([{ actor: principalId, reason: command.changeReason }]);
+      }
+    },
+  );
   it('rolls back insertion on required audit target failure', async () => {
     const result = await auth.authenticate(`Bearer ${issued.token}`);
     if (result.status !== 'authenticated') throw new Error();
