@@ -4,9 +4,10 @@ Issue [#26](https://github.com/Qaryati-Team/Qaryati/issues/26) now has executabl
 development infrastructure under `src/modules/identity`. Development authority
 is effective E17-A2, human-merged in
 [PR #52](https://github.com/Qaryati-Team/Qaryati/pull/52) at
-`f31b307c8e19bbbd7fb9ad2e3adcbb99f536149a`. The implementation branch starts at
-`7e79556037928f9de9212457fb23fcaf21f99789`, including Member 2's real
-CreateVillage application core from PR #53. This is development code with
+`f31b307c8e19bbbd7fb9ad2e3adcbb99f536149a`. The original implementation included
+Member 2's real CreateVillage application core from PR #53. This continuation
+starts from approved main `8c4fc732f8c338fe2a66dbf0d72e32c3eeb1f17a`, the human
+merge of PR #54. This is development code with
 synthetic test evidence, not production provisioning, operational authority,
 public classification or final Phase 2/M3 approval.
 
@@ -173,8 +174,9 @@ After integrating approved main through PR #55 (Village persistence) and PR #59
 (Population Domain Core), the same isolated suite also applies both real
 migrations and uses TypeOrmVillageRepository with IdentityUnitOfWork. It verifies
 successful creation and complete seven-table Village rollback on synthetic
-typed-audit failure. This is compatibility evidence, not a production audit
-adapter or registration of Village tables in the running application.
+typed-audit failure. This continuation also registers the existing Village
+mappings and migration in the application; schema synchronization and automatic
+migration execution remain disabled. The audit fixtures remain synthetic.
 
 Deferred Village completeness constraints run at database commit, after the
 application's final authorization check. Their failure still rolls back the
@@ -280,7 +282,7 @@ source rights and deployment retain their separate requirements. Peer review
 is optional under effective E17-A2 and recommended for these shared security
 contracts; no reviewer acceptance is invented here.
 
-Current production dependency audit (`npm audit --omit=dev`, November 15, 2026)
+Current production dependency audit (`npm audit --omit=dev`, November 17, 2026)
 reports three moderate affected package entries: TypeORM and its glob/minimatch
 chain; no high or critical findings. The audit exits 1. These existing findings
 remain unresolved. This change uses explicit entity/migration classes rather
