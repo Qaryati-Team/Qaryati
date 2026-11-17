@@ -69,7 +69,8 @@ npm run build
 npm run lint
 npm run format:check
 npm test
-npm run test:integration
+# Configure a dedicated empty DB_NAME ending in _test first.
+IDENTITY_TEST_ALLOW_SCHEMA=true npm run test:integration
 ```
 
 Unit/HTTP tests use synthetic fixtures and a mocked database to verify validation, readiness failures, error sanitization and routing. The integration suite starts the real AppModule on an ephemeral HTTP port, connects to the database from `.env`, checks readiness and asserts that the `public` schema has no application tables. Use a dedicated empty database for this foundation smoke test. The suite fails on a missing connection and does not silently skip.
@@ -82,7 +83,7 @@ The [component design](../architecture/COMPONENT_AND_MODULE_ARCHITECTURE.md) def
 
 Controllers handle HTTP shape and DTOs. Global validation uses whitelisting and rejects extra fields, with explicit DTO field validators and types. Services coordinate business rules and transactions. Catch known failures at their application boundary, and use meaningful HTTP exceptions. The global exception filter supplies Problem responses and sanitizes 5xx errors. Avoid logging passwords, sessions, headers, source contacts or request bodies. Diagnostic logs are separate from future D11 audit evidence.
 
-The foundation has no domain entities or migration command. TypeORM has `synchronize=false` and `migrationsRun=false`. Future accepted schema changes require an owning module, a reviewed migration, rollback/compatibility consideration and integration tests. Coordinate shared migration ordering and database configuration with the Project Lead and the affected module owners before opening competing PRs.
+The [Identity and Access module](IDENTITY_ACCESS.md) registers three Member 1 entity mappings and one explicit migration. TypeORM retains `synchronize=false` and `migrationsRun=false`: startup creates no tables. `npm run migration:run` explicitly applies reviewed development migrations; no production migration or operational principal is created by onboarding. The identity integration suite requires an isolated database ending in `_test` plus `IDENTITY_TEST_ALLOW_SCHEMA=true`, and creates/removes only its own random schema. Coordinate shared migration ordering and accepted transaction/audit seams with affected module owners.
 
 ## Collaboration
 

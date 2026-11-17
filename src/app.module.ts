@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { validateEnvironment } from './config/environment';
 import { databaseOptions } from './database/database-options';
 import { HealthController } from './health/health.controller';
+import { IdentityModule } from './modules/identity/identity.module';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { HealthController } from './health/health.controller';
       inject: [ConfigService],
       useFactory: databaseOptions,
     }),
+    IdentityModule,
   ],
   controllers: [HealthController],
 })

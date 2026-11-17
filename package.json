@@ -16,7 +16,8 @@
     "format": "prettier --write src test \"*.json\" \"*.mjs\" \"*.cjs\" \"*.yml\" \".github/workflows/*.yml\"",
     "format:check": "prettier --check src test \"*.json\" \"*.mjs\" \"*.cjs\" \"*.yml\" \".github/workflows/*.yml\"",
     "test": "jest --runInBand",
-    "test:integration": "jest --config jest.integration.config.cjs --runInBand"
+    "test:integration": "jest --config jest.integration.config.cjs --runInBand",
+    "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/migration-data-source.ts"
   },
   "dependencies": {
     "@nestjs/common": "11.2.9",

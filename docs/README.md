@@ -22,6 +22,7 @@ Phase 4A foundation onboarding is in the [developer guide](development/ONBOARDIN
 
 | Document | Purpose |
 |---|---|
+| [Identity and Access development implementation](development/IDENTITY_ACCESS.md) | Executable Issue #26 session/authentication, scoped policy, transaction participation, pre-query eligibility, explicit migration and tests under E17-A2; no operational issuance or publication authority. |
 | [Scope baseline](requirements/SCOPE_BASELINE.md) | Objectives, boundaries, mandatory outcomes, deliverables and assumptions. |
 | [Functional requirements](requirements/FUNCTIONAL_REQUIREMENTS.md) | FR-001 through FR-026, priorities, acceptance scenarios and dependencies. |
 | [Non-functional requirements](requirements/NON_FUNCTIONAL_REQUIREMENTS.md) | NFR-001 through NFR-017, quality attributes and verification approaches. |
