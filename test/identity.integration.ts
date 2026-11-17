@@ -290,7 +290,9 @@ describe('Isolated PostgreSQL identity/session/authorization integration', () =>
           outcome: 'unavailable',
         });
         for (const entity of VILLAGE_ENTITIES)
-          expect(await source.getRepository(entity.options.name).count()).toBe(0);
+          expect(await source.getRepository(entity.options.name).count()).toBe(
+            0,
+          );
         expect(
           await source.query('SELECT * FROM synthetic_village_audit'),
         ).toEqual([]);
