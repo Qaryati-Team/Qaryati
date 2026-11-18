@@ -3,6 +3,8 @@ import {
   PopulationAdmissionOutcome,
   PopulationContextEvidenceAssessment,
   PopulationCount,
+  PopulationCoverage,
+  PopulationDefinition,
   PopulationDomainError,
   PopulationIncompletenessReason,
   PopulationObservation,
@@ -541,5 +543,225 @@ describe('Population Domain Core', () => {
 
   it('uses a Population-specific domain error type', () => {
     expect(() => PopulationCount.from(-1)).toThrow(PopulationDomainError);
+  });
+
+  describe('optional definition and coverage', () => {
+    const definition = () =>
+      PopulationDefinition.from('usual-resident population');
+    const coverage = () => PopulationCoverage.from('entire village boundary');
+
+    it('preserves supplied definition and coverage values exactly', () => {
+      const suppliedDefinition = definition();
+      const suppliedCoverage = coverage();
+      const observation = expectAccepted(
+        PopulationObservation.admit({
+          ...admissionInput(),
+          definition: suppliedDefinition,
+          coverage: suppliedCoverage,
+        }),
+      );
+
+      expect(observation.definition).toBe(suppliedDefinition);
+      expect(observation.coverage).toBe(suppliedCoverage);
+      expect(Object.isFrozen(observation)).toBe(true);
+    });
+
+    it('preserves absence without inventing a definition or coverage', () => {
+      const observation = expectAccepted(
+        PopulationObservation.admit(admissionInput()),
+      );
+
+      expect(observation.definition).toBeUndefined();
+      expect(observation.coverage).toBeUndefined();
+    });
+
+    it('accepts one optional value while the other remains absent', () => {
+      const observation = expectAccepted(
+        PopulationObservation.admit({
+          ...admissionInput(),
+          coverage: coverage(),
+        }),
+      );
+
+      expect(observation.definition).toBeUndefined();
+      expect(observation.coverage?.value).toBe('entire village boundary');
+    });
+
+    it.each([
+      [
+        'prototype-forged definition',
+        {
+          definition: Object.freeze(
+            Object.create(PopulationDefinition.prototype),
+          ),
+        },
+        'Population admission requires a valid PopulationDefinition when supplied.',
+      ],
+      [
+        'spread-forged definition',
+        { definition: Object.freeze({ ...definition() }) },
+        'Population admission requires a valid PopulationDefinition when supplied.',
+      ],
+      [
+        'coverage supplied as definition',
+        { definition: coverage() },
+        'Population admission requires a valid PopulationDefinition when supplied.',
+      ],
+      [
+        'null definition',
+        { definition: null },
+        'Population admission requires a valid PopulationDefinition when supplied.',
+      ],
+      [
+        'raw string definition',
+        { definition: 'usual-resident population' },
+        'Population admission requires a valid PopulationDefinition when supplied.',
+      ],
+      [
+        'prototype-forged coverage',
+        {
+          coverage: Object.freeze(Object.create(PopulationCoverage.prototype)),
+        },
+        'Population admission requires a valid PopulationCoverage when supplied.',
+      ],
+      [
+        'Proxy-wrapped coverage',
+        { coverage: new Proxy(coverage(), {}) },
+        'Population admission requires a valid PopulationCoverage when supplied.',
+      ],
+      [
+        'definition supplied as coverage',
+        { coverage: definition() },
+        'Population admission requires a valid PopulationCoverage when supplied.',
+      ],
+      [
+        'null coverage',
+        { coverage: null },
+        'Population admission requires a valid PopulationCoverage when supplied.',
+      ],
+    ])('rejects %s', (_label, override, message) => {
+      expect(() =>
+        PopulationObservation.admit({
+          ...admissionInput(),
+          ...(override as object),
+        }),
+      ).toThrow(new PopulationDomainError(message));
+    });
+
+    it('captures optional definition and coverage exactly once', () => {
+      const valid = admissionInput();
+      const suppliedDefinition = definition();
+      const suppliedCoverage = coverage();
+      const forgedDefinition = Object.freeze(
+        Object.create(PopulationDefinition.prototype),
+      ) as PopulationDefinition;
+      const reads = { definition: 0, coverage: 0 };
+      const input = {
+        ...valid,
+        get definition() {
+          reads.definition += 1;
+          return reads.definition === 1 ? suppliedDefinition : forgedDefinition;
+        },
+        get coverage() {
+          reads.coverage += 1;
+          return reads.coverage === 1 ? suppliedCoverage : undefined;
+        },
+      };
+
+      const observation = expectAccepted(PopulationObservation.admit(input));
+
+      expect(observation.definition).toBe(suppliedDefinition);
+      expect(observation.coverage).toBe(suppliedCoverage);
+      expect(reads).toEqual({ definition: 1, coverage: 1 });
+    });
+
+    describe('D08 regression with definition and coverage supplied', () => {
+      const summarize = (decision: PopulationAdmissionDecision) =>
+        decision.outcome === PopulationAdmissionOutcome.Rejected
+          ? { outcome: decision.outcome, reason: decision.reason }
+          : {
+              outcome: decision.outcome,
+              incompletenessReasons: [...decision.incompletenessReasons],
+            };
+
+      it.each([
+        [
+          'known period and traceable source',
+          {},
+          {
+            outcome: PopulationAdmissionOutcome.Accepted,
+            incompletenessReasons: [],
+          },
+        ],
+        [
+          'known period and unknown source',
+          { source: PopulationSourceContext.unknown() },
+          {
+            outcome: PopulationAdmissionOutcome.AcceptedIncomplete,
+            incompletenessReasons: [
+              PopulationIncompletenessReason.UnknownSource,
+            ],
+          },
+        ],
+        [
+          'known period, unknown source and insufficient context',
+          {
+            source: PopulationSourceContext.unknown(),
+            contextualEvidence:
+              PopulationContextEvidenceAssessment.Insufficient,
+          },
+          {
+            outcome: PopulationAdmissionOutcome.AcceptedIncomplete,
+            incompletenessReasons: [
+              PopulationIncompletenessReason.UnknownSource,
+            ],
+          },
+        ],
+        [
+          'unknown period with traceable and sufficient context',
+          { referencePeriod: PopulationReferencePeriod.unknown() },
+          {
+            outcome: PopulationAdmissionOutcome.AcceptedIncomplete,
+            incompletenessReasons: [
+              PopulationIncompletenessReason.UnknownReferencePeriod,
+            ],
+          },
+        ],
+        [
+          'unknown period and unknown source',
+          {
+            referencePeriod: PopulationReferencePeriod.unknown(),
+            source: PopulationSourceContext.unknown(),
+          },
+          {
+            outcome: PopulationAdmissionOutcome.Rejected,
+            reason: PopulationRejectionReason.UnknownPeriodAndSource,
+          },
+        ],
+        [
+          'unknown period with insufficient context',
+          {
+            referencePeriod: PopulationReferencePeriod.unknown(),
+            contextualEvidence:
+              PopulationContextEvidenceAssessment.Insufficient,
+          },
+          {
+            outcome: PopulationAdmissionOutcome.Rejected,
+            reason: PopulationRejectionReason.InsufficientContext,
+          },
+        ],
+      ])('keeps the D08 outcome for %s', (_label, override, expected) => {
+        const base = { ...admissionInput(), ...override };
+        const withoutValues = PopulationObservation.admit(base);
+        const withValues = PopulationObservation.admit({
+          ...base,
+          definition: definition(),
+          coverage: coverage(),
+        });
+
+        expect(summarize(withoutValues)).toEqual(expected);
+        expect(summarize(withValues)).toEqual(expected);
+      });
+    });
   });
 });
