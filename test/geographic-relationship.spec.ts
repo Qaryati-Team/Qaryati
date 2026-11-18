@@ -28,41 +28,52 @@ const createRelationship = (
   });
 
 describe('GeographicRelationship Domain Core', () => {
-  it('preserves the originating Village, target PlaceReference and supplied meaning', () => {
-    const villageId = origin();
-    const place = target();
-    const relationship = GeographicRelationship.create({
-      originVillageId: villageId,
-      targetPlace: place,
-      meaning: 'separated by a seasonal valley',
-      description: 'Synthetic descriptive context',
-    });
+  it(
+    'preserves the originating Village, target PlaceReference and supplied meaning',
+    () => {
+      const villageId = origin();
+      const place = target();
+      const relationship = GeographicRelationship.create({
+        originVillageId: villageId,
+        targetPlace: place,
+        meaning: 'separated by a seasonal valley',
+        description: 'Synthetic descriptive context',
+      });
 
-    expect(relationship.originVillageId).toBe(villageId);
-    expect(relationship.targetPlace).toBe(place);
-    expect(relationship.meaning).toBe('separated by a seasonal valley');
-    expect(relationship.description).toBe('Synthetic descriptive context');
-  });
+      expect(relationship.originVillageId).toBe(villageId);
+      expect(relationship.targetPlace).toBe(place);
+      expect(relationship.meaning).toBe('separated by a seasonal valley');
+      expect(relationship.description).toBe('Synthetic descriptive context');
+    },
+  );
 
-  it('accepts descriptive meaning without imposing a fixed vocabulary', () => {
-    const relationship = createRelationship({
-      meaning: 'connected by a commonly used local route',
-    });
+  it(
+    'accepts descriptive meaning without imposing a fixed vocabulary',
+    () => {
+      const relationship = createRelationship({
+        meaning: 'connected by a commonly used local route',
+      });
 
-    expect(relationship.meaning).toBe(
-      'connected by a commonly used local route',
-    );
-  });
+      expect(relationship.meaning).toBe(
+        'connected by a commonly used local route',
+      );
+    },
+  );
 
-  it('preserves the exact supplied text instead of trimming or canonicalizing it', () => {
-    const relationship = createRelationship({
-      meaning: '  north-east of the reference point  ',
-      description: '  synthetic note  ',
-    });
+  it(
+    'preserves the exact supplied text instead of trimming or canonicalizing it',
+    () => {
+      const relationship = createRelationship({
+        meaning: '  north-east of the reference point  ',
+        description: '  synthetic note  ',
+      });
 
-    expect(relationship.meaning).toBe('  north-east of the reference point  ');
-    expect(relationship.description).toBe('  synthetic note  ');
-  });
+      expect(relationship.meaning).toBe(
+        '  north-east of the reference point  ',
+      );
+      expect(relationship.description).toBe('  synthetic note  ');
+    },
+  );
 
   it('allows the optional description to be absent', () => {
     const relationship = createRelationship();
@@ -82,9 +93,7 @@ describe('GeographicRelationship Domain Core', () => {
   it.each([null, undefined, [], 'invalid'])(
     'rejects malformed factory input %p',
     (input) => {
-      expect(() =>
-        GeographicRelationship.create(input as never),
-      ).toThrow(
+      expect(() => GeographicRelationship.create(input as never)).toThrow(
         new VillageDomainError(
           'Geographic relationship requires valid input.',
         ),
@@ -119,7 +128,12 @@ describe('GeographicRelationship Domain Core', () => {
   it('captures caller getters exactly once', () => {
     const villageId = origin();
     const place = target();
-    const reads = { originVillageId: 0, targetPlace: 0, meaning: 0, description: 0 };
+    const reads = {
+      originVillageId: 0,
+      targetPlace: 0,
+      meaning: 0,
+      description: 0,
+    };
     const input = {
       get originVillageId() {
         reads.originVillageId += 1;
@@ -162,18 +176,21 @@ describe('GeographicRelationship Domain Core', () => {
     ).toBe(false);
   });
 
-  it('does not invent distance, direction, coordinates or inverse relationships', () => {
-    const relationship = createRelationship();
+  it(
+    'does not invent distance, direction, coordinates or inverse relationships',
+    () => {
+      const relationship = createRelationship();
 
-    expect(Object.keys(relationship).sort()).toEqual([
-      'description',
-      'meaning',
-      'originVillageId',
-      'targetPlace',
-    ]);
-    expect('distance' in relationship).toBe(false);
-    expect('direction' in relationship).toBe(false);
-    expect('coordinates' in relationship).toBe(false);
-    expect('inverse' in relationship).toBe(false);
-  });
+      expect(Object.keys(relationship).sort()).toEqual([
+        'description',
+        'meaning',
+        'originVillageId',
+        'targetPlace',
+      ]);
+      expect('distance' in relationship).toBe(false);
+      expect('direction' in relationship).toBe(false);
+      expect('coordinates' in relationship).toBe(false);
+      expect('inverse' in relationship).toBe(false);
+    },
+  );
 });
