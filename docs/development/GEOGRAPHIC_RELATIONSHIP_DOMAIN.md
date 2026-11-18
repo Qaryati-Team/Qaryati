@@ -51,7 +51,7 @@ This slice does not:
 Self-reference, duplicate and inverse-link rules remain open under OQ-009.
 The relationship's originating Village is explicit in this primitive; later
 aggregate integration must preserve the same village context without creating
-a Village-to-Population dependency.
+cross-capability dependencies or duplicating Village identity.
 
 ## Validation evidence
 
