@@ -60,9 +60,7 @@ describe('GeographicRelationship Domain Core', () => {
       description: '  synthetic note  ',
     });
 
-    expect(relationship.meaning).toBe(
-      '  north-east of the reference point  ',
-    );
+    expect(relationship.meaning).toBe('  north-east of the reference point  ');
     expect(relationship.description).toBe('  synthetic note  ');
   });
 
@@ -85,9 +83,7 @@ describe('GeographicRelationship Domain Core', () => {
     'rejects malformed input %p',
     (input) => {
       expect(() => GeographicRelationship.create(input as never)).toThrow(
-        new VillageDomainError(
-          'Geographic relationship requires valid input.',
-        ),
+        new VillageDomainError('Geographic relationship requires valid input.'),
       );
     },
   );
