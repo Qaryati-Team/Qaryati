@@ -4,6 +4,8 @@ import {
   PopulationSourceContext,
 } from './population-context';
 import { PopulationCount } from './population-count';
+import { PopulationCoverage } from './population-coverage';
+import { PopulationDefinition } from './population-definition';
 import { PopulationDomainError } from './population-domain-error';
 import { PopulationObservationId } from './population-observation-id';
 
@@ -35,6 +37,10 @@ export interface AdmitPopulationObservation {
   readonly referencePeriod: PopulationReferencePeriod;
   readonly source: PopulationSourceContext;
   readonly contextualEvidence: PopulationContextEvidenceAssessment;
+  /** Optional supplied meaning; absence is preserved and never inferred. */
+  readonly definition?: PopulationDefinition;
+  /** Optional supplied coverage; absence is preserved and never inferred. */
+  readonly coverage?: PopulationCoverage;
 }
 
 export type PopulationAdmissionDecision =
@@ -64,6 +70,8 @@ export class PopulationObservation {
     readonly referencePeriod: PopulationReferencePeriod,
     readonly source: PopulationSourceContext,
     readonly contextualEvidence: PopulationContextEvidenceAssessment,
+    readonly definition: PopulationDefinition | undefined,
+    readonly coverage: PopulationCoverage | undefined,
   ) {
     Object.freeze(this);
   }
@@ -91,6 +99,8 @@ export class PopulationObservation {
       snapshot.referencePeriod,
       snapshot.source,
       snapshot.contextualEvidence,
+      snapshot.definition,
+      snapshot.coverage,
     );
     factoryCreatedObservations.add(observation);
 
@@ -148,6 +158,8 @@ function requireAdmissionInput(
     referencePeriod: input.referencePeriod,
     source: input.source,
     contextualEvidence: input.contextualEvidence,
+    definition: input.definition,
+    coverage: input.coverage,
   });
 
   if (!PopulationObservationId.isFactoryCreated(snapshot.id)) {
@@ -187,6 +199,24 @@ function requireAdmissionInput(
   ) {
     throw new PopulationDomainError(
       'Population admission requires a supported contextual-evidence assessment.',
+    );
+  }
+
+  if (
+    snapshot.definition !== undefined &&
+    !PopulationDefinition.isFactoryCreated(snapshot.definition)
+  ) {
+    throw new PopulationDomainError(
+      'Population admission requires a valid PopulationDefinition when supplied.',
+    );
+  }
+
+  if (
+    snapshot.coverage !== undefined &&
+    !PopulationCoverage.isFactoryCreated(snapshot.coverage)
+  ) {
+    throw new PopulationDomainError(
+      'Population admission requires a valid PopulationCoverage when supplied.',
     );
   }
 
