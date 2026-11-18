@@ -4,29 +4,48 @@ import { PopulationObservation } from './population-observation';
 /**
  * Declared purpose of a Population submission (S23-F03 "submission intent").
  *
- * These are inputs. "Exact resubmission" and "corroborating evidence" are not
- * intents: exact resubmission is a classifier outcome, and corroboration is
- * not classified by this module.
+ * Intent is a workflow input, not a semantic dimension of the Population
+ * assertion. It is evaluated as an eligibility precondition (PA-11: "intent
+ * is unchanged resubmission") before any semantic comparison. "Exact
+ * resubmission" is a classification outcome and "corroborating evidence" is
+ * not classified here; neither is an intent.
  */
 export enum PopulationSubmissionIntent {
-  /** Submit an observation as a new assertion (PA-11 "unchanged resubmission" maps here). */
+  /**
+   * Submit a new Population assertion. Not eligible for resubmission
+   * classification: matching semantic dimensions never prove that a new
+   * observation is an unchanged retry.
+   */
   NewObservation = 'new-observation',
-  /** Add evidence to an existing assertion (D03 "adding evidence"). */
+  /**
+   * Resubmit the same meaning and evidence (PA-11 "unchanged resubmission").
+   * The only intent eligible for resubmission classification.
+   */
+  UnchangedResubmission = 'unchanged-resubmission',
+  /**
+   * Add evidence to an existing assertion (D03 "adding evidence"). Not eligible
+   * for resubmission classification; the evidence-addition workflow is
+   * deferred to the accepted F02 citation contract.
+   */
   AdditionalEvidence = 'additional-evidence',
   /**
-   * Declared correction intent for an existing observation (D03/D08).
+   * Declared correction intent for an existing observation (D03/D08). Not
+   * eligible for resubmission classification.
    *
-   * Declaration only: this classifier does not authorize corrections and does
-   * not validate the actor's permissions, scope, target or correction reason.
-   * Authorization belongs to a separate application/security workflow. No
-   * correction workflow is implemented here.
+   * Declaration only: nothing here authorizes corrections or validates the
+   * actor's permissions, scope, target or correction reason. Authorization
+   * belongs to a separate application/security workflow. No correction or
+   * revision workflow is implemented here.
    */
   Correction = 'correction',
 }
 
-/** Semantic comparison dimensions, declared in their fixed reporting order. */
+/**
+ * The six semantic dimensions of a Population assertion (S23-F03), declared
+ * in their fixed reporting order. Submission intent is deliberately not a
+ * dimension.
+ */
 export enum PopulationEquivalenceDimension {
-  SubmissionIntent = 'submissionIntent',
   Village = 'village',
   ReferencePeriod = 'referencePeriod',
   Definition = 'definition',
@@ -37,7 +56,6 @@ export enum PopulationEquivalenceDimension {
 
 export const POPULATION_EQUIVALENCE_DIMENSION_ORDER: readonly PopulationEquivalenceDimension[] =
   Object.freeze([
-    PopulationEquivalenceDimension.SubmissionIntent,
     PopulationEquivalenceDimension.Village,
     PopulationEquivalenceDimension.ReferencePeriod,
     PopulationEquivalenceDimension.Definition,
@@ -56,34 +74,89 @@ export interface ClassifyPopulationSubmission {
 }
 
 /**
- * `not-equivalent` only reports differing dimensions. It does not establish
- * corroboration, a distinct observation, evidence addition or a correction.
+ * Intent-free semantic comparison of two Population assertions over the six
+ * dimensions. It reports facts only and carries no workflow meaning. Both
+ * lists are always reported, so a known difference never hides unresolved
+ * information and vice versa.
+ *
+ * - `equivalent`: every dimension is known and matches.
+ * - `not-equivalent`: at least one known difference; unresolved dimensions
+ *   are still reported.
+ * - `indeterminate`: no known difference, but at least one dimension is
+ *   unresolved, so equivalence cannot be established.
  */
-export type PopulationEquivalenceResult =
-  | { readonly kind: 'exact-resubmission' }
+export type PopulationSemanticComparison =
+  | {
+      readonly kind: 'equivalent';
+      readonly differingDimensions: readonly [];
+      readonly unresolvedDimensions: readonly [];
+    }
   | {
       readonly kind: 'not-equivalent';
       readonly differingDimensions: readonly PopulationEquivalenceDimension[];
+      readonly unresolvedDimensions: readonly PopulationEquivalenceDimension[];
     }
   | {
       readonly kind: 'indeterminate';
+      readonly differingDimensions: readonly [];
+      readonly unresolvedDimensions: readonly PopulationEquivalenceDimension[];
+    };
+
+/**
+ * Resubmission classification of an eligible (`unchanged-resubmission`)
+ * submission.
+ * It mirrors the semantic comparison, with `equivalent` reported as
+ * `exact-resubmission`.
+ *
+ * - `exact-resubmission`: every dimension is known and matches.
+ * - `not-equivalent`: at least one known difference; unresolved dimensions
+ *   are still reported. It only means "not an exact unchanged resubmission".
+ *   It does not establish corroboration, a distinct observation, evidence
+ *   addition or a correction, and it does not decide how a submission is
+ *   stored.
+ * - `indeterminate`: no known difference, but at least one dimension is
+ *   unresolved, so exact equivalence cannot be established.
+ */
+export type PopulationEquivalenceResult =
+  | {
+      readonly kind: 'exact-resubmission';
+      readonly differingDimensions: readonly [];
+      readonly unresolvedDimensions: readonly [];
+    }
+  | {
+      readonly kind: 'not-equivalent';
+      readonly differingDimensions: readonly PopulationEquivalenceDimension[];
+      readonly unresolvedDimensions: readonly PopulationEquivalenceDimension[];
+    }
+  | {
+      readonly kind: 'indeterminate';
+      readonly differingDimensions: readonly [];
       readonly unresolvedDimensions: readonly PopulationEquivalenceDimension[];
     };
 
 type DimensionComparison = 'match' | 'differs' | 'unresolved';
 
+const NO_DIMENSIONS = Object.freeze([]) as readonly [];
+
+const EXACT_RESUBMISSION: PopulationEquivalenceResult = Object.freeze({
+  kind: 'exact-resubmission',
+  differingDimensions: NO_DIMENSIONS,
+  unresolvedDimensions: NO_DIMENSIONS,
+});
+
 /**
- * Classifies whether a candidate submission is an exact unchanged
- * resubmission of an existing observation (D08, S23-F03).
+ * Classifies whether an `unchanged-resubmission` submission is an exact
+ * unchanged resubmission of an existing observation (D08, PA-11, S23-F03).
  *
- * Precedence: any known difference yields `not-equivalent`; otherwise any
- * unresolved (unknown) dimension yields `indeterminate`; otherwise
- * `exact-resubmission`. Unknown values never prove equality or difference.
+ * Submission intent is evaluated first, as an eligibility precondition, and is
+ * never reported as a dimension. Only `unchanged-resubmission` is eligible.
+ * `new-observation`, `additional-evidence` and `correction` are rejected with
+ * a `PopulationDomainError`: no project policy defines a resubmission result
+ * for those workflows, so none is invented here.
  *
- * Proposed slice assumption (not adopted project policy): the existing
- * observation is treated as an original `new-observation` assertion. The
- * observation records no intent, so this is not derived from `admit()`, and it
- * must be revisited when evidence-addition and revision workflows exist.
+ * Eligible submissions are classified from the six-dimension semantic
+ * comparison: `equivalent` is reported as `exact-resubmission`; otherwise the
+ * comparison result is returned unchanged.
  *
  * Observation IDs, object identity and contextual-evidence assessments never
  * affect the result. Nothing is merged, suppressed, selected or deleted.
@@ -91,15 +164,36 @@ type DimensionComparison = 'match' | 'differs' | 'unresolved';
 export function classifyPopulationSubmission(
   input: ClassifyPopulationSubmission,
 ): PopulationEquivalenceResult {
-  const { intent, candidate, existing } = requireClassificationInput(input);
+  const { candidate, existing } = requireClassificationInput(input);
+  const comparison = compareSemantics(candidate, existing);
+  return comparison.kind === 'equivalent' ? EXACT_RESUBMISSION : comparison;
+}
 
+/**
+ * Compares two Population assertions over the six semantic dimensions,
+ * without any submission intent or workflow meaning.
+ *
+ * Precedence: any known difference yields `not-equivalent`; otherwise any
+ * unresolved dimension yields `indeterminate`; otherwise `equivalent`. Both
+ * lists are always reported. Unknown periods, unknown sources and absent
+ * definition or coverage never prove equality or difference (D07; PA-11
+ * requires the population basis to match).
+ */
+export function comparePopulationObservationSemantics(
+  candidate: PopulationObservation,
+  existing: PopulationObservation,
+): PopulationSemanticComparison {
+  requireObservations(candidate, existing);
+  return compareSemantics(candidate, existing);
+}
+
+function compareSemantics(
+  candidate: PopulationObservation,
+  existing: PopulationObservation,
+): PopulationSemanticComparison {
   const comparisons: Readonly<
     Record<PopulationEquivalenceDimension, DimensionComparison>
   > = {
-    [PopulationEquivalenceDimension.SubmissionIntent]:
-      intent === PopulationSubmissionIntent.NewObservation
-        ? 'match'
-        : 'differs',
     [PopulationEquivalenceDimension.Village]:
       candidate.villageId.value === existing.villageId.value
         ? 'match'
@@ -125,22 +219,29 @@ export function classifyPopulationSubmission(
   };
 
   const differingDimensions = dimensionsWith(comparisons, 'differs');
+  const unresolvedDimensions = dimensionsWith(comparisons, 'unresolved');
+
   if (differingDimensions.length > 0) {
     return Object.freeze({
       kind: 'not-equivalent',
       differingDimensions,
-    });
-  }
-
-  const unresolvedDimensions = dimensionsWith(comparisons, 'unresolved');
-  if (unresolvedDimensions.length > 0) {
-    return Object.freeze({
-      kind: 'indeterminate',
       unresolvedDimensions,
     });
   }
 
-  return Object.freeze({ kind: 'exact-resubmission' });
+  if (unresolvedDimensions.length > 0) {
+    return Object.freeze({
+      kind: 'indeterminate',
+      differingDimensions: NO_DIMENSIONS,
+      unresolvedDimensions,
+    });
+  }
+
+  return Object.freeze({
+    kind: 'equivalent',
+    differingDimensions: NO_DIMENSIONS,
+    unresolvedDimensions: NO_DIMENSIONS,
+  });
 }
 
 function requireClassificationInput(
@@ -164,16 +265,28 @@ function requireClassificationInput(
     );
   }
 
-  if (
-    !PopulationObservation.isFactoryCreated(snapshot.candidate) ||
-    !PopulationObservation.isFactoryCreated(snapshot.existing)
-  ) {
+  if (snapshot.intent !== PopulationSubmissionIntent.UnchangedResubmission) {
     throw new PopulationDomainError(
-      'Population submission classification requires valid PopulationObservation values.',
+      'Population submission classification supports only unchanged-resubmission intent; new-observation, additional-evidence and correction are not eligible for resubmission classification.',
     );
   }
 
+  requireObservations(snapshot.candidate, snapshot.existing);
   return snapshot;
+}
+
+function requireObservations(
+  candidate: PopulationObservation,
+  existing: PopulationObservation,
+): void {
+  if (
+    !PopulationObservation.isFactoryCreated(candidate) ||
+    !PopulationObservation.isFactoryCreated(existing)
+  ) {
+    throw new PopulationDomainError(
+      'Population observation comparison requires valid factory-created observations.',
+    );
+  }
 }
 
 /** Unknown on either side is unresolved; known periods compare value and precision exactly. */
@@ -189,11 +302,16 @@ function compareReferencePeriods(
     : 'differs';
 }
 
-/** Both absent match; exactly one absent differs; present values compare exactly. */
+/**
+ * Absence means "not supplied", not a known value: absent on either side is
+ * unresolved, so it never proves a match or a difference. Two supplied
+ * values compare exactly, without normalization.
+ */
 function compareOptionalText(
   left: string | undefined,
   right: string | undefined,
 ): DimensionComparison {
+  if (left === undefined || right === undefined) return 'unresolved';
   return left === right ? 'match' : 'differs';
 }
 
