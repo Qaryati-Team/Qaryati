@@ -1,24 +1,29 @@
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { paths } from '../app/paths';
 import { HeritageImage } from '../components/HeritageImage';
-import { ButtonLink, Container, Eyebrow, PageTitle } from '../components/ui';
+import {
+  ButtonLink,
+  Container,
+  Eyebrow,
+  PageTitle,
+  SandboxBanner,
+} from '../components/ui';
 
 export function HomePage() {
   return (
-    <Container className="section-space">
+    <Container className="page-space grid gap-6 sm:gap-8">
       <PageTitle>Palestinian Heritage Archive</PageTitle>
+      <SandboxBanner />
       <section className="home-hero">
         <div className="home-intro">
-          <Eyebrow>Palestinian Heritage Archive</Eyebrow>
-          <h1 className="display-title">
-            The villages
-            <br className="hidden sm:block" /> we remember.
-          </h1>
+          <Eyebrow>Living Heritage Documentation</Eyebrow>
+          <h1 className="display-title">Every Village Has a Story.</h1>
           <p className="intro-copy">
-            Qaryati is a digital archive for the villages of Palestine, their
-            histories, and the sources that help us understand them.
+            Preserving the collective memory, oral heritage, and historical
+            geography of Palestinian villages through student-led academic
+            documentation.
           </p>
-          <div className="flex flex-wrap gap-3">
+          <div className="home-actions">
             <ButtonLink to={paths.workspace}>
               Contributor workspace <ArrowRight size={18} aria-hidden="true" />
             </ButtonLink>

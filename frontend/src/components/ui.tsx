@@ -1,5 +1,11 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { ChevronRight, CircleAlert, Info, LockKeyhole } from 'lucide-react';
+import {
+  ChevronRight,
+  CircleAlert,
+  GraduationCap,
+  Info,
+  LockKeyhole,
+} from 'lucide-react';
 import { Link } from 'react-router';
 
 type ButtonVariant = 'primary' | 'secondary' | 'quiet';
@@ -109,5 +115,16 @@ export function Breadcrumbs({
         <li aria-current="page">{current}</li>
       </ol>
     </nav>
+  );
+}
+
+export function SandboxBanner() {
+  return (
+    <p className="sandbox-banner">
+      <GraduationCap size={19} aria-hidden="true" />
+      <span>
+        <strong>University Educational Sandbox</strong> · Demonstration Project
+      </span>
+    </p>
   );
 }

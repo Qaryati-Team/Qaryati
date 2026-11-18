@@ -1,5 +1,5 @@
-import '@fontsource-variable/dm-sans/wght.css';
-import '@fontsource/instrument-serif/latin-400.css';
+import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/plus-jakarta-sans/index.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';

@@ -55,15 +55,6 @@ function WorkspaceOverview({ access }: { access: WorkspaceAccess }) {
 
   return (
     <>
-      {!authorized && (
-        <Notice tone="restricted" title="Access restricted">
-          <p>
-            {access.status === 'unavailable'
-              ? 'You’re viewing a preview. Contributor tools require an authorized session and access to the relevant records.'
-              : 'Your account lacks access to the contributor workspace.'}
-          </p>
-        </Notice>
-      )}
       <section aria-labelledby="workspace-tools">
         <h2 id="workspace-tools" tabIndex={-1} className="section-title mb-4">
           Workspace tools
@@ -179,13 +170,23 @@ export default function WorkspacePage() {
     >
       <PageTitle>Contributor workspace</PageTitle>
       <div className="workspace-content">
-        <header>
+        <header className="workspace-heading">
           <h1 id="workspace-overview" tabIndex={-1} className="page-title">
             Contributor workspace
           </h1>
-          <p className="intro-copy mt-3">
+          <p className="intro-copy mt-2">
             Document village records, historical sources, and their evidence.
           </p>
+          {(workspaceAccess.status === 'unavailable' ||
+            workspaceAccess.status === 'restricted') && (
+            <Notice tone="restricted" title="Access restricted">
+              <p>
+                {workspaceAccess.status === 'unavailable'
+                  ? 'You’re viewing a preview. Contributor tools require an authorized session and access to the relevant records.'
+                  : 'Your account lacks access to the contributor workspace.'}
+              </p>
+            </Notice>
+          )}
         </header>
         <WorkspaceOverview access={workspaceAccess} />
       </div>
