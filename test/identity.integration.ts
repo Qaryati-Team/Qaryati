@@ -25,7 +25,7 @@ import {
   PrincipalEntity,
   SessionEntity,
 } from '../src/modules/identity/infrastructure/entities';
-import { IdentityAccess1794740000000 } from '../src/modules/identity/infrastructure/identity.migration';
+import { DATABASE_MIGRATIONS } from '../src/database/database-options';
 import { IdentityStore } from '../src/modules/identity/infrastructure/identity-store';
 import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
 import {
@@ -43,8 +43,22 @@ import { CREATE_REQUEST } from './support/identity-fixture';
 import {
   TypeOrmVillageRepository,
   VILLAGE_ENTITIES,
-  VillagePersistence1794750000000,
 } from '../src/modules/village/infrastructure/persistence';
+
+/**
+ * Village tables reject TRUNCATE (VillageNameRoleIntegrity1794760000000), so
+ * they are cleaned with child-first DELETEs in one READ COMMITTED transaction.
+ * The deferred integrity checks skip Villages whose row was deleted.
+ */
+const VILLAGE_CLEANUP_ORDER = [
+  'village_geographic_proximity_place',
+  'village_geographic_proximity',
+  'village_administrative_affiliation',
+  'village_identity_fact',
+  'village_name_role',
+  'village_name',
+  'village',
+];
 
 @Module({})
 class DatabaseFixtureModule {}
@@ -95,12 +109,12 @@ describe('Isolated PostgreSQL identity/session/authorization integration', () =>
         statement_timeout: 5000,
       },
       entities: [...IDENTITY_ENTITIES, ...VILLAGE_ENTITIES],
-      migrations: [
-        IdentityAccess1794740000000,
-        VillagePersistence1794750000000,
-      ],
+      migrations: [...DATABASE_MIGRATIONS],
     }).initialize();
-    expect(await source.runMigrations()).toHaveLength(2);
+    expect(DATABASE_MIGRATIONS).toHaveLength(3);
+    expect(await source.runMigrations()).toHaveLength(
+      DATABASE_MIGRATIONS.length,
+    );
     expect(await source.runMigrations()).toHaveLength(0);
     await source.query('CREATE TABLE synthetic_content (id text PRIMARY KEY)');
     await source.query(
@@ -127,12 +141,19 @@ describe('Isolated PostgreSQL identity/session/authorization integration', () =>
     }
   });
   beforeEach(async () => {
-    await source.query(
-      'TRUNCATE synthetic_audit, synthetic_content, synthetic_village_audit, ' +
-        source.entityMetadatas
-          .map((metadata) => `"${schema}"."${metadata.tableName}"`)
-          .join(', '),
-    );
+    await source.transaction('READ COMMITTED', async (manager) => {
+      const truncatable = source.entityMetadatas
+        .map((metadata) => metadata.tableName)
+        .filter((table) => !VILLAGE_CLEANUP_ORDER.includes(table));
+      // Referencing synthetic tables are truncated in the same statement.
+      await manager.query(
+        'TRUNCATE synthetic_audit, synthetic_content, synthetic_village_audit, ' +
+          truncatable.map((table) => `"${schema}"."${table}"`).join(', '),
+      );
+      for (const table of VILLAGE_CLEANUP_ORDER) {
+        await manager.query(`DELETE FROM "${schema}"."${table}"`);
+      }
+    });
     principalId = randomUUID();
     grantId = randomUUID();
     await source
@@ -159,6 +180,38 @@ describe('Isolated PostgreSQL identity/session/authorization integration', () =>
     if (result.status !== 'authenticated')
       throw new Error('Authentication failed');
     principal = result.principal;
+  });
+  it('applies the authoritative migration sequence, including Village role integrity', async () => {
+    const executed: { name: string }[] = await source.query(
+      `SELECT name FROM "${schema}"."migrations" ORDER BY id`,
+    );
+    expect(executed.map((row) => row.name)).toEqual(
+      DATABASE_MIGRATIONS.map((migration) => migration.name),
+    );
+    const triggers: { name: string }[] = await source.query(
+      `SELECT t.tgname AS name
+         FROM pg_trigger t
+         JOIN pg_class c ON c.oid = t.tgrelid
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = $1
+          AND t.tgname IN (
+            'trg_village_name_persistence_complete',
+            'trg_village_name_role_reject_truncate'
+          )`,
+      [schema],
+    );
+    expect(triggers.map((row) => row.name).sort()).toEqual([
+      'trg_village_name_persistence_complete',
+      'trg_village_name_role_reject_truncate',
+    ]);
+    await expect(
+      source.query('TRUNCATE village_name_role'),
+    ).rejects.toMatchObject({
+      driverError: {
+        code: '0A000',
+        message: 'TRUNCATE bypasses Village aggregate integrity checks.',
+      },
+    });
   });
   it('persists only digests, authenticates through PostgreSQL, revokes and disables', async () => {
     const row = await source

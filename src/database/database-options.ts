@@ -4,8 +4,16 @@ import { IDENTITY_ENTITIES } from '../modules/identity/infrastructure/entities';
 import { IdentityAccess1794740000000 } from '../modules/identity/infrastructure/identity.migration';
 import {
   VILLAGE_ENTITIES,
+  VillageNameRoleIntegrity1794760000000,
   VillagePersistence1794750000000,
 } from '../modules/village/infrastructure/persistence';
+
+/** Authoritative ordered migration sequence shared by runtime, CLI and tests. */
+export const DATABASE_MIGRATIONS = Object.freeze([
+  IdentityAccess1794740000000,
+  VillagePersistence1794750000000,
+  VillageNameRoleIntegrity1794760000000,
+]);
 
 export function databaseOptions(config: ConfigService): TypeOrmModuleOptions {
   return {
@@ -16,7 +24,7 @@ export function databaseOptions(config: ConfigService): TypeOrmModuleOptions {
     password: config.getOrThrow<string>('DB_PASSWORD'),
     database: config.getOrThrow<string>('DB_NAME'),
     entities: [...IDENTITY_ENTITIES, ...VILLAGE_ENTITIES],
-    migrations: [IdentityAccess1794740000000, VillagePersistence1794750000000],
+    migrations: [...DATABASE_MIGRATIONS],
     synchronize: false,
     migrationsRun: false,
     logging: false,

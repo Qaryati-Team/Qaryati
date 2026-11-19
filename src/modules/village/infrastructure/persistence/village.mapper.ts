@@ -254,7 +254,14 @@ function ordered<T extends Record<K, number>, K extends keyof T>(
   const result = [...values].sort(
     (left, right) => left[ordinal] - right[ordinal],
   );
-  if (result.some((value, index) => value[ordinal] !== index)) {
+  if (
+    result.some(
+      (value, index) =>
+        !Number.isInteger(value[ordinal]) ||
+        value[ordinal] < 0 ||
+        (index > 0 && value[ordinal] === result[index - 1][ordinal]),
+    )
+  ) {
     throw new VillagePersistenceMappingError();
   }
   return result;
