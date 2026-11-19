@@ -9,13 +9,29 @@ import type {
 } from '../src/common/application/security-context';
 import { DATABASE_MIGRATIONS } from '../src/database/database-options';
 import { AuditModule } from '../src/modules/audit/audit.module';
-import { AUDIT_ENTITIES } from '../src/modules/audit/infrastructure/change-audit.entity';
-import { PostgresImportantChangeEvidence } from '../src/modules/audit/infrastructure/postgres-important-change-evidence';
-import { AuthenticationService, SessionIssuer } from '../src/modules/identity/application/authentication';
-import { IMPORTANT_CHANGE_EVIDENCE } from '../src/modules/identity/application/important-change-evidence';
-import { IDENTITY_ENTITIES } from '../src/modules/identity/infrastructure/entities';
-import { IdentityStore } from '../src/modules/identity/infrastructure/identity-store';
-import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
+import {
+  AUDIT_ENTITIES,
+} from '../src/modules/audit/infrastructure/change-audit.entity';
+import {
+  PostgresImportantChangeEvidence,
+} from '../src/modules/audit/infrastructure/postgres-important-change-evidence';
+import {
+  AuthenticationResult,
+  AuthenticationService,
+  SessionIssuer,
+} from '../src/modules/identity/application/authentication';
+import {
+  IMPORTANT_CHANGE_EVIDENCE,
+} from '../src/modules/identity/application/important-change-evidence';
+import {
+  IDENTITY_ENTITIES,
+} from '../src/modules/identity/infrastructure/entities';
+import {
+  IdentityStore,
+} from '../src/modules/identity/infrastructure/identity-store';
+import {
+  IdentityUnitOfWork,
+} from '../src/modules/identity/infrastructure/unit-of-work';
 import {
   CreateVillageCommand,
   CreateVillageHandler,
@@ -26,8 +42,12 @@ import {
   IdentityResolutionStatus,
   VillageNameRole,
 } from '../src/modules/village/domain';
-import { VILLAGE_ENTITIES } from '../src/modules/village/infrastructure/persistence';
-import { VillageIntegrationModule } from '../src/modules/village/village-integration.module';
+import {
+  VILLAGE_ENTITIES,
+} from '../src/modules/village/infrastructure/persistence';
+import {
+  VillageIntegrationModule,
+} from '../src/modules/village/village-integration.module';
 
 @Module({})
 class IsolatedDatabaseModule {}
@@ -41,14 +61,21 @@ describe('AUD-01 real PostgreSQL VillageCreated evidence', () => {
   let provider: PostgresImportantChangeEvidence;
   let principal: TrustedPrincipal;
   let principalId: string;
-  let authenticatedContext: Awaited<ReturnType<AuthenticationService['authenticate']>>;
+  let authenticatedContext: AuthenticationResult;
   let handler: CreateVillageHandler;
 
   const command: CreateVillageCommand = {
-    names: [{ text: 'Synthetic audit Village', roles: [VillageNameRole.CurrentCommon] }],
+    names: [
+      { text: 'Synthetic audit Village', roles: [VillageNameRole.CurrentCommon] },
+    ],
     identityContext: {
       status: IdentityResolutionStatus.Resolved,
-      facts: [{ kind: IdentityContextKind.Place, description: 'Synthetic place context' }],
+      facts: [
+        {
+          kind: IdentityContextKind.Place,
+          description: 'Synthetic place context',
+        },
+      ],
     },
     geography: {
       administrativeAffiliation: { state: GeographicKnowledgeState.Unknown },
@@ -92,7 +119,9 @@ describe('AUD-01 real PostgreSQL VillageCreated evidence', () => {
         statement_timeout: 5000,
       },
     }).initialize();
-    expect(await source.runMigrations()).toHaveLength(DATABASE_MIGRATIONS.length);
+    expect(await source.runMigrations()).toHaveLength(
+      DATABASE_MIGRATIONS.length,
+    );
     expect(await source.runMigrations()).toHaveLength(0);
 
     principalId = randomUUID();
@@ -109,7 +138,10 @@ describe('AUD-01 real PostgreSQL VillageCreated evidence', () => {
       [
         randomUUID(),
         principalId,
-        JSON.stringify({ kind: 'creation', authorityScope: 'synthetic-audit-scope' }),
+        JSON.stringify({
+          kind: 'creation',
+          authorityScope: 'synthetic-audit-scope',
+        }),
         new Date(Date.now() - 1000),
         new Date(Date.now() + 300000),
       ],
@@ -155,7 +187,10 @@ describe('AUD-01 real PostgreSQL VillageCreated evidence', () => {
     }
   });
 
-  async function insertValidVillage(transaction: TransactionContext, id: string) {
+  async function insertValidVillage(
+    transaction: TransactionContext,
+    id: string,
+  ) {
     const manager = work.manager(transaction);
     await manager.query(
       "INSERT INTO village (id, identity_status) VALUES ($1, 'resolved')",
@@ -183,12 +218,15 @@ describe('AUD-01 real PostgreSQL VillageCreated evidence', () => {
     );
   }
 
-  it('registers the actual provider and creates Village + audit in one transaction', async () => {
+  it('commits Village and audit in one transaction', async () => {
     expect(provider).toBeInstanceOf(PostgresImportantChangeEvidence);
     expect(authenticatedContext.status).toBe('authenticated');
     if (authenticatedContext.status !== 'authenticated') throw new Error();
     const start = Date.now();
-    const receipt = await handler.execute(command, authenticatedContext.context);
+    const receipt = await handler.execute(
+      command,
+      authenticatedContext.context,
+    );
     const rows: {
       actor_id: string;
       action: string;
@@ -206,14 +244,20 @@ describe('AUD-01 real PostgreSQL VillageCreated evidence', () => {
       village_id: receipt.villageId.value,
       reason: command.changeReason,
     });
-    expect(new Date(rows[0].occurred_at).getTime()).toBeGreaterThanOrEqual(start - 2000);
-    expect(new Date(rows[0].occurred_at).getTime()).toBeLessThanOrEqual(Date.now() + 2000);
+    expect(new Date(rows[0].occurred_at).getTime()).toBeGreaterThanOrEqual(
+      start - 2000,
+    );
+    expect(new Date(rows[0].occurred_at).getTime()).toBeLessThanOrEqual(
+      Date.now() + 2000,
+    );
     expect(
-      await source.query('SELECT id FROM village WHERE id = $1', [receipt.villageId.value]),
+      await source.query('SELECT id FROM village WHERE id = $1', [
+        receipt.villageId.value,
+      ]),
     ).toHaveLength(1);
   });
 
-  it('rolls back Village insertion and audit on a missing typed target', async () => {
+  it('rolls back the Village when the typed target is missing', async () => {
     const id = `opaque::missing-target/${randomUUID()}`;
     await expect(
       work.run(async (transaction) => {
@@ -227,11 +271,18 @@ describe('AUD-01 real PostgreSQL VillageCreated evidence', () => {
         });
       }),
     ).rejects.toThrow();
-    expect(await source.query('SELECT id FROM village WHERE id = $1', [id])).toEqual([]);
-    expect(await source.query('SELECT id FROM change_audit_event WHERE village_id = $1', [id])).toEqual([]);
+    expect(
+      await source.query('SELECT id FROM village WHERE id = $1', [id]),
+    ).toEqual([]);
+    expect(
+      await source.query(
+        'SELECT id FROM change_audit_event WHERE village_id = $1',
+        [id],
+      ),
+    ).toEqual([]);
   });
 
-  it('poisons a transaction even when the caller catches invalid evidence', async () => {
+  it('poisons the transaction after a caught audit failure', async () => {
     const id = `opaque::caught/${randomUUID()}`;
     await expect(
       work.run(async (transaction) => {
@@ -249,10 +300,12 @@ describe('AUD-01 real PostgreSQL VillageCreated evidence', () => {
         }
       }),
     ).rejects.toThrow();
-    expect(await source.query('SELECT id FROM village WHERE id = $1', [id])).toEqual([]);
+    expect(
+      await source.query('SELECT id FROM village WHERE id = $1', [id]),
+    ).toEqual([]);
   });
 
-  it('refuses fabricated actor attribution and rolls back staged content', async () => {
+  it('rejects forged actor attribution and rolls back', async () => {
     const id = `opaque::forged/${randomUUID()}`;
     await expect(
       work.run(async (transaction) => {
@@ -266,10 +319,12 @@ describe('AUD-01 real PostgreSQL VillageCreated evidence', () => {
         });
       }),
     ).rejects.toThrow();
-    expect(await source.query('SELECT id FROM village WHERE id = $1', [id])).toEqual([]);
+    expect(
+      await source.query('SELECT id FROM village WHERE id = $1', [id]),
+    ).toEqual([]);
   });
 
-  it('enforces append-only retention for UPDATE, DELETE and TRUNCATE', async () => {
+  it('blocks UPDATE, DELETE and TRUNCATE on audit evidence', async () => {
     await expect(
       source.query("UPDATE change_audit_event SET reason = 'tampered'"),
     ).rejects.toMatchObject({ driverError: { code: '55000' } });
