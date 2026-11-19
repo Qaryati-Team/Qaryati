@@ -2,6 +2,10 @@
 
 These instructions apply to this repository and future Codex work within it. They record the project owner's mandatory Git/GitHub policy and supersede the original bootstrap exception. There is no agent exception for an empty remote.
 
+## Current delivery scope
+
+Deliver the assignment as a backend-only system. The optional frontend work packages (#31–#34) are retired from the delivery backlog. Backend work continues under Issues #26–#29 and the [assignment scope baseline](docs/requirements/SCOPE_BASELINE.md). Earlier approvals and merged PRs remain historical records.
+
 ## Mandatory workflow
 
 - Never commit directly to `main`.
@@ -73,7 +77,7 @@ The Project Owner `@Ahmad501-ai` explicitly authorized the narrowly bounded [E15
 **PROPOSED AMENDMENT — EFFECTIVE ONLY AFTER AUTHORIZED HUMAN MERGE.** The connected repository admin `@alaa452` explicitly directed that independent human review is **not required** for routine team feature work. All four verified GitHub Admin members are equal engineering contributors; module ownership is for coordination. See the [E17 policy and E17-A2 activation rule](docs/planning/PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17.md).
 
 - **Historical accuracy:** PR #50 and corrective PR #51 were both merged without recorded independent peer review. Earlier E17 text required it, so those two merges alone did **not** establish earlier E17 activation. The [original remediation packet](docs/planning/E17_INDEPENDENT_REVIEW_REMEDIATION.md) is a historical record, not proof that a review occurred.
-- **New prospective decision:** after an authorized human GitHub admin merges this E17-A2 amendment PR into verified approved `main`, all four team admins may immediately start and implement any existing assignment-aligned backend/frontend feature (#26–#29, #31–#34), including NestJS modules, synthetic identity/session code, scoped authorization, application logic, PostgreSQL/TypeORM local/test schemas, safe migrations, REST, React and executable tests. Neither an additional independent reviewer nor separate feature-by-feature coding authorization is necessary under project policy.
+- **New prospective decision:** after an authorized human GitHub admin merges this E17-A2 amendment PR into verified approved `main`, all four team admins may immediately start and implement any existing assignment-aligned backend feature in the current delivery (#26–#29), including NestJS modules, synthetic identity/session code, scoped authorization, application logic, PostgreSQL/TypeORM local/test schemas, safe migrations, REST and executable tests. Neither an additional independent reviewer nor separate feature-by-feature coding authorization is necessary under project policy.
 - **PR process:** always use a dedicated branch, actual checks, truthful change/security reporting and a PR targeting `main`. Peer review is **optional, strongly recommended** for sensitive integration; an authorized **human** alone merges, subject to any GitHub-enforced branch protections, required checks and reviewers. No agent may merge, auto-merge or bypass platform rules.
 - **Supersession:** old E12–E16 blanket development restrictions, stale planning-only issue language and the historical E17 review-remediation requirement do **not** block covered development after verified E17-A2 activation. Earlier decisions and missing human reviews remain recorded accurately; E17-A2 does not retroactively create signatures, grant operational privileges or mark Phase 2/M3 PASS.
 - **Non-negotiable application security:** exact D09 authorization/default deny, D11/D13 trusted attribution/atomic audit, D14/U01 real privilege approval and separation, D15/U02 safe disclosure, U04 source rights, F04 real credential provisioning and production controls continue to apply. GitHub Admin is not Qaryati user authority; never bypass 401/403.

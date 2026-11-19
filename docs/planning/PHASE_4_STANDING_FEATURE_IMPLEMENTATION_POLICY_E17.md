@@ -1,5 +1,7 @@
 # E17 — Equal-Admin Standing Feature Implementation Policy
 
+The current Qaryati delivery covers the assignment-aligned backend backlog (#26–#29). E17-A2 previously covered the optional frontend packages (#31–#34), including the implementation merged in [PR #65](https://github.com/Qaryati-Team/Qaryati/pull/65). Those packages are historical. See the [scope baseline](../requirements/SCOPE_BASELINE.md) for the assignment requirements.
+
 **E17-A2 equal-admin decision (November 15, 2026): MANDATORY INDEPENDENT HUMAN PR REVIEW WAIVED FOR FUTURE DEVELOPMENT.** The connected repository administrator `@alaa452` explicitly confirmed that independent human review is **not required** for the team workflow. The existing mandatory branch, actual validation, PR creation, **authorized human merge**, and GitHub-enforced protection rules are retained. **The new decision is effective prospectively only after an authorized human merges this amendment PR into approved `main`; it is not active merely because this text exists on a branch.**
 
 [PR #50](https://github.com/Qaryati-Team/Qaryati/pull/50) and [PR #51](https://github.com/Qaryati-Team/Qaryati/pull/51) were merged without recorded independent human review. The former E17 review-before-merge condition was not satisfied; the historical [remediation packet](E17_INDEPENDENT_REVIEW_REMEDIATION.md) records that fact. This new administrator decision **changes the prospective review requirement**; it does not invent, backdate, or claim prior reviewer approval, or assert a formal Phase 2/M3 PASS.
@@ -17,9 +19,9 @@ This establishes **equal development and governance participation within this re
 
 ## 1. Purpose: no blanket "implementation not authorized" for team features
 
-Earlier E12–E16 decisions intentionally restricted source-code work to documentation, setup and a bounded Village Domain Core. The Backend Issues #26–#29 and paired Frontend Issues #31–#34 still contain historical planning-only warnings. Those warnings must not keep blocking ordinary project development once this later standing policy becomes effective.
+Earlier E12–E16 decisions intentionally restricted source-code work to documentation, setup and a bounded Village Domain Core. Backend Issues #26–#29 were originally created with planning-only warnings. Once the standing policy became effective, those warnings ceased to block covered implementation.
 
-**Standing rule after activation:** any of the four verified equal team admins may initiate, implement, test, refactor and submit **any assignment-aligned feature** in the existing Qaryati backend/frontend backlog. No feature-by-feature "Project Owner approval", extra E18/E19 exception, module-owner veto, or separate "permission to start coding" is required.
+**Standing rule after activation:** any of the four verified equal team admins may initiate, implement, test, refactor and submit **any assignment-aligned feature** in the current Qaryati backend backlog. No feature-by-feature "Project Owner approval", extra E18/E19 exception, module-owner veto, or separate "permission to start coding" is required.
 
 The listed primary module owners remain coordination contacts and default work assignments, not exclusive write permissions or a hierarchy between equal admins. An admin may work in another module; coordinate API/interface changes and invite its usual owner to review to prevent conflicts.
 
@@ -30,7 +32,7 @@ The listed primary module owners remain coordination contacts and default work a
 1. The connected repository administrator `@alaa452` has explicitly directed that the four verified Qaryati GitHub Admin members may develop covered project features and **need not obtain independent human PR review or another person's signoff as a prerequisite**. This is an actual user-provided workflow decision, **not** a statement about any previous reviewer.
 2. The E17-A2 policy amendment must be submitted through a dedicated PR from the verified approved `main`, with the exact changes, checks and unresolved limitations disclosed.
 3. An authorized **human** GitHub admin merges that amendment PR into `main` without bypassing any existing branch protection, repository ruleset, or GitHub-enforced required checks or approvals. The **human merge** is the prospective E17 activation point; no further review-only or authorization-only PR is necessary for routine covered work.
-4. After verifying the merged amendment exists in approved `main`, agents may immediately implement any existing assignment-aligned backend/frontend feature under Sections 3–7. **Do not demand an independent review record for PR #50, PR #51, this amendment, or each future feature PR as an additional repository-policy permission gate.**
+4. After verifying the merged amendment exists in approved `main`, agents may immediately implement any existing assignment-aligned backend feature under Sections 3–7. **Do not demand an independent review record for PR #50, PR #51, this amendment, or each future feature PR as an additional repository-policy permission gate.**
 5. Peer review remains welcome and recommended for sensitive or cross-module changes, but it is **optional under team policy**. If GitHub actually enforces mandatory reviewers or specific approvals, those platform rules must still be satisfied; this document does not modify GitHub settings or authorize bypass.
 
 **Before this amendment's human merge**, the former E17 review condition remains unresolved and prior E12–E16 limits control as applicable. **After that merge**, E17-A2 supersedes the earlier reviewer-as-activation-prerequisite language for prospective covered development. Historical missing reviews remain accurately recorded.
@@ -52,7 +54,6 @@ After E17 activates, ordinary Qaryati **development** is allowed for all four eq
 - PostgreSQL/TypeORM entities, repositories, reviewed schema changes and migrations for **isolated development/test databases**; no automatic production schema synchronization, destructive migration or real-data import.
 - Opaque bearer/revocable-session **development implementations using synthetic identities**, trusted-principal and policy interfaces, expiry/revocation and negative-security tests. Real credentials/operational provisioning remain separately protected.
 - Transactional UnitOfWork, audit adapters, typed audit references, immutable evidence, concurrency, verification, population/history/source workflows and comprehensive automated tests with synthetic data.
-- React/TypeScript frontend implementation for #31–#34, accessible responsive views, agreed visual conventions, mocked/synthetic states and integration with validated backend contracts.
 - Documentation, refactoring, bug fixes, API documentation, test integration, local CI, performance tests and related assignment-aligned tooling.
 
 **Work can start immediately after activation** without waiting for a final overall Phase 2/M3 sign-off or a special implementation permission for each feature. Keep those governance statuses honest and do not mistake implementation progress for their formal closure.
@@ -68,7 +69,7 @@ Existing technical proposals, including F02/F03/F04/F05, API and ERD proposals, 
 | Member 3 — @AmeerSawafta | Sources, provenance and history | May implement any in-scope Qaryati feature |
 | Member 4 — @Abdulrhman-Sawalmeh | Verification, atomic audit and quality | May implement any in-scope Qaryati feature |
 
-Frontend #31–#34 and backend #26–#29 are all eligible development tracks. No member is required to obtain a "Project Owner coding authorization" from another member before opening their feature branch.
+Backend Issues #26–#29 are the active development tracks. No member is required to obtain a "Project Owner coding authorization" from another member before opening their feature branch.
 
 ## 4. Future Codex agent behavior
 
@@ -103,7 +104,7 @@ A real HTTP 401/403 response for unauthorized **application users** is correct s
 
 - E12–E15 remain historically accurate decisions governing earlier stages. On activation, **E17 supersedes their blanket prohibitions on local/test implementation** for the current assignment-aligned features.
 - E16 retains its historically accurate **PROPOSED / NOT EFFECTIVE** status. An E17-covered CreateVillage **development** slice no longer needs E16 activation before code is written or tested. Member 1/2/4 contracts and shared UnitOfWork/audit semantics still require accurate documented technical acceptance and demonstrated tests **before dependent integrated behavior is merged/used**, without a mandatory independent peer-review gate.
-- Backend Issues #26–#29 and Frontend Issues #31–#34 were created as planning work packages. After activation, any stale "planning-only" notice is **superseded for the development scope** by E17. Their issue bodies may be updated to point to E17 in a separate coordinated task once activation is verified. Historical wording must not override the later effective policy.
+- Backend Issues #26–#29 were created as planning work packages. After activation, E17 superseded their planning-only notices for covered development.
 - Formal Phase 2 Exit and final M3 do not become PASS simply because code is allowed. Keep the documented actual verdicts and unresolved U01/U02/U04/U05 reviews accurate.
 
 ## 7. Accountability, optional peer review and exceptions

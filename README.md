@@ -2,7 +2,7 @@
 
 Qaryati is a versioned REST backend for knowledge about Palestinian villages. This Phase 4A foundation provides NestJS/TypeScript, PostgreSQL/TypeORM connectivity, local Docker services and development checks under [E14](docs/planning/PHASE_4_SETUP_AUTHORIZATION_E14.md), human-merged in [PR #25](https://github.com/Qaryati-Team/Qaryati/pull/25).
 
-The React application lives in [`frontend/`](frontend/README.md). Run `npm ci` and `npm run dev` there to open the shared shell, sign-in concept, and contributor workspace.
+Qaryati's delivery is backend-only. The original assignment places UI development outside mandatory scope. The [scope baseline](docs/requirements/SCOPE_BASELINE.md) lists the required product and engineering deliverables.
 
 ## Start locally
 
