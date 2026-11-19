@@ -23,10 +23,6 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Show VER-01 Prettier-only changes (temporary diagnostics)
-        run: |
-          npx prettier --write src/modules/verification/domain/verification-assessment.ts test/verification-domain.spec.ts
-          git diff -- src/modules/verification/domain/verification-assessment.ts test/verification-domain.spec.ts
       - run: npm run typecheck && npm run build && npm run lint && npm run format:check && npm test
       - name: Prepare isolated local configuration
         run: |

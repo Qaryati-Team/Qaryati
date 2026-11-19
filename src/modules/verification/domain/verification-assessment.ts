@@ -102,13 +102,13 @@ function principalId(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function validMaterialEditors(
-  value: unknown,
-): value is readonly string[] {
+function validMaterialEditors(value: unknown): value is readonly string[] {
   return Array.isArray(value) && value.every(principalId);
 }
 
-const deny = (reason: VerificationDenialReason): IndependentAssessmentDecision =>
+const deny = (
+  reason: VerificationDenialReason,
+): IndependentAssessmentDecision =>
   Object.freeze({ outcome: 'denied', reason });
 
 /**
@@ -159,7 +159,9 @@ export function evaluateIndependentAssessment(
 
   if (
     request.trustedVerifierPrincipalId === target.authorPrincipalId ||
-    target.materialEditorPrincipalIds.includes(request.trustedVerifierPrincipalId)
+    target.materialEditorPrincipalIds.includes(
+      request.trustedVerifierPrincipalId,
+    )
   ) {
     return deny(VerificationDenialReason.SelfVerification);
   }
@@ -191,7 +193,10 @@ export function evaluateIndependentAssessment(
  */
 export function assessmentAppliesToMeaning(
   candidate: VerificationAssessmentCandidate,
-  current: Pick<CurrentKnowledgeAssessmentTarget, 'claimId' | 'meaningRevision'>,
+  current: Pick<
+    CurrentKnowledgeAssessmentTarget,
+    'claimId' | 'meaningRevision'
+  >,
 ): boolean {
   return (
     KnowledgeClaimId.isFactoryCreated(candidate?.claimId) &&

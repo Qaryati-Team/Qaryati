@@ -196,14 +196,17 @@ describe('VER-01 independent Knowledge claim assessment domain core', () => {
     { field: 'authorPrincipalId', value: ' ' },
     { field: 'materialEditorPrincipalIds', value: undefined },
     { field: 'materialEditorPrincipalIds', value: [''] },
-  ])('refuses incomplete or forged trusted target: $field', ({ field, value }) => {
-    expect(() =>
-      evaluateIndependentAssessment({
-        ...input(),
-        target: { ...input().target, [field]: value },
-      }),
-    ).toThrow(VerificationDomainError);
-  });
+  ])(
+    'refuses incomplete or forged trusted target: $field',
+    ({ field, value }) => {
+      expect(() =>
+        evaluateIndependentAssessment({
+          ...input(),
+          target: { ...input().target, [field]: value },
+        }),
+      ).toThrow(VerificationDomainError);
+    },
+  );
 
   it('does not invoke untrusted accessor fields or accept inherited properties', () => {
     const bad = { ...input() };
@@ -213,9 +216,9 @@ describe('VER-01 independent Knowledge claim assessment domain core', () => {
       VerificationDomainError,
     );
     expect(getter).not.toHaveBeenCalled();
-    expect(() =>
-      evaluateIndependentAssessment(Object.create(input())),
-    ).toThrow(VerificationDomainError);
+    expect(() => evaluateIndependentAssessment(Object.create(input()))).toThrow(
+      VerificationDomainError,
+    );
   });
 
   it('rejects unsupported fields that could impersonate approval or publication', () => {
