@@ -9,29 +9,17 @@ import type {
 } from '../src/common/application/security-context';
 import { DATABASE_MIGRATIONS } from '../src/database/database-options';
 import { AuditModule } from '../src/modules/audit/audit.module';
-import {
-  AUDIT_ENTITIES,
-} from '../src/modules/audit/infrastructure/change-audit.entity';
-import {
-  PostgresImportantChangeEvidence,
-} from '../src/modules/audit/infrastructure/postgres-important-change-evidence';
+import { AUDIT_ENTITIES } from '../src/modules/audit/infrastructure/change-audit.entity';
+import { PostgresImportantChangeEvidence } from '../src/modules/audit/infrastructure/postgres-important-change-evidence';
 import {
   AuthenticationResult,
   AuthenticationService,
   SessionIssuer,
 } from '../src/modules/identity/application/authentication';
-import {
-  IMPORTANT_CHANGE_EVIDENCE,
-} from '../src/modules/identity/application/important-change-evidence';
-import {
-  IDENTITY_ENTITIES,
-} from '../src/modules/identity/infrastructure/entities';
-import {
-  IdentityStore,
-} from '../src/modules/identity/infrastructure/identity-store';
-import {
-  IdentityUnitOfWork,
-} from '../src/modules/identity/infrastructure/unit-of-work';
+import { IMPORTANT_CHANGE_EVIDENCE } from '../src/modules/identity/application/important-change-evidence';
+import { IDENTITY_ENTITIES } from '../src/modules/identity/infrastructure/entities';
+import { IdentityStore } from '../src/modules/identity/infrastructure/identity-store';
+import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
 import {
   CreateVillageCommand,
   CreateVillageHandler,
@@ -42,12 +30,8 @@ import {
   IdentityResolutionStatus,
   VillageNameRole,
 } from '../src/modules/village/domain';
-import {
-  VILLAGE_ENTITIES,
-} from '../src/modules/village/infrastructure/persistence';
-import {
-  VillageIntegrationModule,
-} from '../src/modules/village/village-integration.module';
+import { VILLAGE_ENTITIES } from '../src/modules/village/infrastructure/persistence';
+import { VillageIntegrationModule } from '../src/modules/village/village-integration.module';
 
 @Module({})
 class IsolatedDatabaseModule {}
@@ -66,7 +50,10 @@ describe('AUD-01 real PostgreSQL VillageCreated evidence', () => {
 
   const command: CreateVillageCommand = {
     names: [
-      { text: 'Synthetic audit Village', roles: [VillageNameRole.CurrentCommon] },
+      {
+        text: 'Synthetic audit Village',
+        roles: [VillageNameRole.CurrentCommon],
+      },
     ],
     identityContext: {
       status: IdentityResolutionStatus.Resolved,

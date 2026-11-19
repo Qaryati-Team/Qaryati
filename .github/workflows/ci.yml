@@ -23,10 +23,6 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Show audit-test Prettier correction (temporary diagnostics)
-        run: |
-          npx prettier --write test/audit.integration.ts
-          git diff -- test/audit.integration.ts
       - run: npm run typecheck && npm run build && npm run lint && npm run format:check && npm test
       - name: Prepare isolated local configuration
         run: |
