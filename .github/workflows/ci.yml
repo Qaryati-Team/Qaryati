@@ -23,6 +23,10 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Show TEST-01 Prettier corrections (temporary)
+        run: |
+          npx prettier --write test/verification-security.spec.ts
+          git diff -- test/verification-security.spec.ts
       - run: npm run typecheck && npm run build && npm run lint && npm run format:check && npm test
       - name: Prepare isolated local configuration
         run: |
