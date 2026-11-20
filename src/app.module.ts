@@ -5,6 +5,7 @@ import { validateEnvironment } from './config/environment';
 import { databaseOptions } from './database/database-options';
 import { HealthController } from './health/health.controller';
 import { IdentityModule } from './modules/identity/identity.module';
+import { AuditModule } from './modules/audit/audit.module';
 import { VillageIntegrationModule } from './modules/village/village-integration.module';
 
 @Module({
@@ -15,7 +16,7 @@ import { VillageIntegrationModule } from './modules/village/village-integration.
       useFactory: databaseOptions,
     }),
     IdentityModule,
-    VillageIntegrationModule.register(),
+    VillageIntegrationModule.register([AuditModule]),
   ],
   controllers: [HealthController],
 })

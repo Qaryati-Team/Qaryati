@@ -111,7 +111,7 @@ describe('Isolated PostgreSQL identity/session/authorization integration', () =>
       entities: [...IDENTITY_ENTITIES, ...VILLAGE_ENTITIES],
       migrations: [...DATABASE_MIGRATIONS],
     }).initialize();
-    expect(DATABASE_MIGRATIONS).toHaveLength(3);
+    expect(DATABASE_MIGRATIONS).toHaveLength(4);
     expect(await source.runMigrations()).toHaveLength(
       DATABASE_MIGRATIONS.length,
     );
@@ -144,7 +144,10 @@ describe('Isolated PostgreSQL identity/session/authorization integration', () =>
     await source.transaction('READ COMMITTED', async (manager) => {
       const truncatable = source.entityMetadatas
         .map((metadata) => metadata.tableName)
-        .filter((table) => !VILLAGE_CLEANUP_ORDER.includes(table));
+        .filter(
+          (table) =>
+            !VILLAGE_CLEANUP_ORDER.includes(table) && table !== 'iam_principal',
+        );
       // Referencing synthetic tables are truncated in the same statement.
       await manager.query(
         'TRUNCATE synthetic_audit, synthetic_content, synthetic_village_audit, ' +
@@ -153,6 +156,9 @@ describe('Isolated PostgreSQL identity/session/authorization integration', () =>
       for (const table of VILLAGE_CLEANUP_ORDER) {
         await manager.query(`DELETE FROM "${schema}"."${table}"`);
       }
+      // Required audit FK references principals even when the audit table is empty;
+      // delete principals after their dependents rather than TRUNCATE CASCADE.
+      await manager.query(`DELETE FROM "${schema}"."iam_principal"`);
     });
     principalId = randomUUID();
     grantId = randomUUID();
