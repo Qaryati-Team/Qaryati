@@ -1,4 +1,7 @@
-import type { TransactionContext, TrustedPrincipal } from '../src/common/application/security-context';
+import type {
+  TransactionContext,
+  TrustedPrincipal,
+} from '../src/common/application/security-context';
 import { SessionIssuer } from '../src/modules/identity/application/authentication';
 import type {
   EffectiveAuthority,
@@ -125,15 +128,18 @@ describe('TEST-01 trusted Verifier authority security', () => {
   it.each([
     ['author', ['synthetic-principal', 'another-editor']],
     ['material editor', ['another-author', 'synthetic-principal']],
-  ])('denies a same-principal %s despite V authority', async (_label, editors) => {
-    const f = await identityFixture();
-    const req = verificationRequest();
-    f.data.grants = [verifierGrant(req)];
-    f.data.editors = editors;
+  ])(
+    'denies a same-principal %s despite V authority',
+    async (_label, editors) => {
+      const f = await identityFixture();
+      const req = verificationRequest();
+      f.data.grants = [verifierGrant(req)];
+      f.data.editors = editors;
 
-    await expect(f.evaluate(req)).rejects.toThrow();
-    expect(f.commits).not.toHaveBeenCalled();
-  });
+      await expect(f.evaluate(req)).rejects.toThrow();
+      expect(f.commits).not.toHaveBeenCalled();
+    },
+  );
 
   it('does not permit session switching to bypass self-verification', async () => {
     const f = await identityFixture();
@@ -145,9 +151,7 @@ describe('TEST-01 trusted Verifier authority security', () => {
       'synthetic-principal',
       60000,
     );
-    const second = await f.auth.authenticate(
-      `Bearer ${alternative.token}`,
-    );
+    const second = await f.auth.authenticate(`Bearer ${alternative.token}`);
     if (second.status !== 'authenticated') {
       throw new Error('Synthetic session setup failed.');
     }
