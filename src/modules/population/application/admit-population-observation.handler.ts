@@ -288,15 +288,69 @@ function captureCommand(
     if (snapshot.existingObservationId !== undefined) {
       throw new AdmitPopulationObservationError('invalid-observation');
     }
-    return snapshot as CapturedCommand;
+    return withNestedSnapshots(snapshot);
   }
   if (snapshot.intent === PopulationSubmissionIntent.UnchangedResubmission) {
     if (snapshot.existingObservationId === undefined) {
       throw new AdmitPopulationObservationError('invalid-observation');
     }
-    return snapshot as CapturedCommand;
+    return withNestedSnapshots(snapshot);
   }
   throw new AdmitPopulationObservationError('invalid-observation');
+}
+
+/**
+ * Replaces the caller's nested reference-period and source objects with new,
+ * frozen copies, synchronously and before any await, so later mutation of the
+ * caller's objects cannot change what is authorized and admitted. Each nested
+ * property is read exactly once; caller-owned objects are never frozen or
+ * written. Shapes are not validated here: the domain factories still reject
+ * invalid values at the same later point. A nested read that throws (a
+ * getter or Proxy) is malformed input.
+ */
+function withNestedSnapshots(
+  snapshot: Omit<CapturedCommand, 'intent'> & { readonly intent: unknown },
+): CapturedCommand {
+  let referencePeriod: unknown;
+  let source: unknown;
+  try {
+    referencePeriod = snapshotReferencePeriod(snapshot.referencePeriod);
+    source = snapshotSource(snapshot.source);
+  } catch {
+    throw new AdmitPopulationObservationError('invalid-observation');
+  }
+  return Object.freeze({
+    ...snapshot,
+    referencePeriod,
+    source,
+  }) as CapturedCommand;
+}
+
+/** True for values whose properties can be read (and could change later). */
+const isReadable = (value: unknown): value is Record<string, unknown> =>
+  (typeof value === 'object' && value !== null) || typeof value === 'function';
+
+function snapshotReferencePeriod(input: unknown): unknown {
+  // Primitives (including null/undefined) are already immutable.
+  if (!isReadable(input)) return input;
+  const state = input.state;
+  if (state === 'known') {
+    const value = input.value;
+    const precision = input.precision;
+    return Object.freeze({ state, value, precision });
+  }
+  return Object.freeze({ state });
+}
+
+function snapshotSource(input: unknown): unknown {
+  if (!isReadable(input)) return input;
+  const state = input.state;
+  if (state === 'traceable') {
+    const sourceReference = input.sourceReference;
+    const citationContext = input.citationContext;
+    return Object.freeze({ state, sourceReference, citationContext });
+  }
+  return Object.freeze({ state });
 }
 
 function admitCandidate(

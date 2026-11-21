@@ -770,6 +770,254 @@ describe('AdmitPopulationObservationHandler (POP-02)', () => {
   });
 });
 
+describe('AdmitPopulationObservationHandler command snapshot (nested values)', () => {
+  /** A caller-owned, fully mutable view of the nested command objects. */
+  type MutablePeriod = { state: string; value?: string; precision?: string };
+  type MutableSource = {
+    state: string;
+    sourceReference?: string;
+    citationContext?: string;
+  };
+  const periodOf = (target: AdmitPopulationObservationCommand) =>
+    target.referencePeriod as unknown as MutablePeriod;
+  const sourceOf = (target: AdmitPopulationObservationCommand) =>
+    target.source as unknown as MutableSource;
+
+  function deferred<T = void>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((onResolve) => {
+      resolve = onResolve;
+    });
+    return { promise, resolve };
+  }
+
+  type PausePoint = 'principal resolution' | 'commit authorization';
+
+  /**
+   * Holds the handler at a real await point: `reached` settles once the
+   * handler is waiting there, and the handler continues only after `release`.
+   * Fully deterministic; no timers.
+   */
+  function pauseAt(context: ReturnType<typeof setup>, point: PausePoint) {
+    const reached = deferred();
+    const gate = deferred();
+    if (point === 'principal resolution') {
+      context.principalResolver.resolve.mockImplementationOnce(async () => {
+        reached.resolve();
+        await gate.promise;
+        return { status: 'resolved' as const, principal };
+      });
+    } else {
+      context.authorization.authorizeForCommit.mockImplementationOnce(
+        async () => {
+          reached.resolve();
+          await gate.promise;
+          return { effect: 'allow' as const };
+        },
+      );
+    }
+    return { reached: reached.promise, release: () => gate.resolve() };
+  }
+
+  const pausePoints: PausePoint[] = [
+    'principal resolution',
+    'commit authorization',
+  ];
+
+  it.each(pausePoints)(
+    'admits the captured reference period when the caller mutates it during %s',
+    async (point) => {
+      const context = setup();
+      const caller = command();
+      const pause = pauseAt(context, point);
+
+      const pending = context.handler.execute(caller, trustedContext);
+      await pause.reached;
+      const period = periodOf(caller);
+      period.value = '1999';
+      period.precision = PopulationReferencePeriodPrecision.Month;
+      // Unsnapshotted, this would make the period unknown (and unavailable).
+      period.state = 'unknown';
+      pause.release();
+      const result = await pending;
+
+      expect(result.outcome).toBe('accepted');
+      const [admitted] = [...context.database.committed.values()];
+      expect(admitted.referencePeriod).toMatchObject({
+        state: 'known',
+        value: '2000',
+        precision: PopulationReferencePeriodPrecision.Year,
+      });
+      expect(context.database.committed.size).toBe(1);
+    },
+  );
+
+  it.each(pausePoints)(
+    'admits the captured source when the caller mutates it during %s',
+    async (point) => {
+      const context = setup();
+      const caller = command();
+      const pause = pauseAt(context, point);
+
+      const pending = context.handler.execute(caller, trustedContext);
+      await pause.reached;
+      const source = sourceOf(caller);
+      source.sourceReference = 'source::synthetic/tampered';
+      source.citationContext = 'Tampered citation';
+      source.state = 'unknown';
+      pause.release();
+      await pending;
+
+      const [admitted] = [...context.database.committed.values()];
+      expect(admitted.source).toMatchObject({
+        state: 'traceable',
+        sourceReference: 'source::synthetic/census',
+        citationContext: 'Synthetic table 3, row 12',
+      });
+    },
+  );
+
+  it('classifies the captured resubmission even if the caller mutates it afterwards', async () => {
+    const context = setup();
+    const created = await context.handler.execute(command(), trustedContext);
+    context.database.repository.insert.mockClear();
+    const caller = command({
+      intent: Intent.UnchangedResubmission,
+      existingObservationId: created.observationId.value,
+    });
+    const pause = pauseAt(context, 'commit authorization');
+
+    const pending = context.handler.execute(caller, trustedContext);
+    await pause.reached;
+    // Would no longer be an exact resubmission if read now.
+    periodOf(caller).value = '1999';
+    sourceOf(caller).citationContext = 'Tampered citation';
+    pause.release();
+    const result = await pending;
+
+    expect(result).toEqual({
+      observationId: expect.objectContaining({
+        value: created.observationId.value,
+      }),
+      outcome: 'unchanged-resubmission',
+      incompletenessReasons: [],
+    });
+    expect(context.database.repository.insert).not.toHaveBeenCalled();
+    expect(context.database.committed.size).toBe(1);
+  });
+
+  /** Counts every property read on a caller-owned nested object. */
+  function tracked<T extends object>(target: T) {
+    const reads = new Map<string, number>();
+    const proxy = new Proxy(target, {
+      get(object, property, receiver) {
+        reads.set(String(property), (reads.get(String(property)) ?? 0) + 1);
+        return Reflect.get(object, property, receiver) as unknown;
+      },
+    });
+    return { proxy, reads };
+  }
+
+  it('reads every nested property exactly once', async () => {
+    const { handler } = setup();
+    const base = command();
+    const period = tracked(base.referencePeriod);
+    const source = tracked(base.source);
+
+    await handler.execute(
+      { ...base, referencePeriod: period.proxy, source: source.proxy },
+      trustedContext,
+    );
+
+    expect(Object.fromEntries(period.reads)).toEqual({
+      state: 1,
+      value: 1,
+      precision: 1,
+    });
+    expect(Object.fromEntries(source.reads)).toEqual({
+      state: 1,
+      sourceReference: 1,
+      citationContext: 1,
+    });
+  });
+
+  it('reads only the state of an unknown source', async () => {
+    const { handler } = setup();
+    const source = tracked({ state: 'unknown' as const });
+
+    await handler.execute(command({ source: source.proxy }), trustedContext);
+
+    expect(Object.fromEntries(source.reads)).toEqual({ state: 1 });
+  });
+
+  it('never freezes or modifies caller-owned objects', async () => {
+    const { handler } = setup();
+    const caller = command();
+    const before = structuredClone(caller);
+
+    await handler.execute(caller, trustedContext);
+
+    expect(caller).toEqual(before);
+    expect(Object.isFrozen(caller)).toBe(false);
+    expect(Object.isFrozen(caller.referencePeriod)).toBe(false);
+    expect(Object.isFrozen(caller.source)).toBe(false);
+  });
+
+  it.each([
+    [
+      'reference period',
+      {
+        referencePeriod: {
+          state: 'known',
+          precision: PopulationReferencePeriodPrecision.Year,
+          get value(): string {
+            throw new Error('synthetic getter failure');
+          },
+        },
+      },
+    ],
+    [
+      'source',
+      {
+        source: {
+          state: 'traceable',
+          sourceReference: 'source::synthetic/census',
+          get citationContext(): string {
+            throw new Error('synthetic getter failure');
+          },
+        },
+      },
+    ],
+    [
+      'source state (Proxy)',
+      {
+        source: new Proxy(
+          {},
+          {
+            get() {
+              throw new Error('synthetic proxy failure');
+            },
+          },
+        ),
+      },
+    ],
+  ])(
+    'rejects an unreadable nested %s before any identity or transaction work',
+    async (_label, overrides) => {
+      const { database, handler, principalResolver } = setup();
+
+      await expect(
+        handler.execute(
+          command(overrides as Partial<AdmitPopulationObservationCommand>),
+          trustedContext,
+        ),
+      ).rejects.toEqual(failure('invalid-observation'));
+      expect(principalResolver.resolve).not.toHaveBeenCalled();
+      expect(database.commits + database.rollbacks).toBe(0);
+    },
+  );
+});
+
 describe('PolicyPopulationAuthorization', () => {
   const request = (villageId: string) =>
     ({
