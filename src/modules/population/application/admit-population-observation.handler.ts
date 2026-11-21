@@ -1,0 +1,382 @@
+import { VillageDomainError, VillageId } from '../../village/domain';
+import {
+  classifyPopulationSubmission,
+  PopulationAdmissionDecision,
+  PopulationAdmissionOutcome,
+  PopulationCount,
+  PopulationCoverage,
+  PopulationDefinition,
+  PopulationDomainError,
+  PopulationObservation,
+  PopulationObservationId,
+  PopulationReferencePeriod,
+  PopulationSourceContext,
+  PopulationSubmissionIntent,
+  requirePopulationNonBlank,
+} from '../domain';
+import {
+  AdmitPopulationObservationCommand,
+  AdmitPopulationObservationError,
+  AdmitPopulationObservationResult,
+} from './admit-population-observation.contracts';
+import {
+  PopulationAuthorization,
+  PopulationObservationAudit,
+  PopulationObservationIdConflictError,
+  PopulationObservationIdSupplier,
+  PopulationObservationRepository,
+  PopulationVillageNotFoundError,
+  TransactionContext,
+  TrustedExecutionContext,
+  TrustedPrincipal,
+  TrustedPrincipalResolver,
+  UnitOfWork,
+} from './admit-population-observation.ports';
+
+export interface AdmitPopulationObservationDependencies {
+  readonly principalResolver: TrustedPrincipalResolver;
+  readonly authorization: PopulationAuthorization;
+  readonly unitOfWork: UnitOfWork;
+  readonly idSupplier: PopulationObservationIdSupplier;
+  readonly repository: PopulationObservationRepository;
+  /** Absent until an accepted D11 audit contract exists: new writes fail closed. */
+  readonly audit?: PopulationObservationAudit;
+}
+
+type SupportedIntent =
+  | PopulationSubmissionIntent.NewObservation
+  | PopulationSubmissionIntent.UnchangedResubmission;
+
+interface CapturedCommand extends Omit<
+  AdmitPopulationObservationCommand,
+  'intent'
+> {
+  readonly intent: SupportedIntent;
+}
+
+/**
+ * POP-02 initial Population admission.
+ *
+ * - `new-observation` always creates a separate assertion, even when it
+ *   matches an existing observation (PA-12). It requires D11 audit evidence in
+ *   the same transaction.
+ * - `unchanged-resubmission` creates nothing (PA-11). It returns the existing
+ *   observation only when classification is `exact-resubmission`, and
+ *   otherwise rejects without overwriting or re-creating anything.
+ * - `additional-evidence` and `correction` are deferred workflows.
+ * - An unknown-period observation that D08 would accept is `unavailable`.
+ *   Its acceptance would rest only on the caller-asserted contextual-evidence
+ *   assessment, and no authoritative assessment contract exists yet. D08
+ *   rejections are still reported as rejections.
+ */
+export class AdmitPopulationObservationHandler {
+  constructor(
+    private readonly dependencies: AdmitPopulationObservationDependencies,
+  ) {}
+
+  async execute(
+    command: AdmitPopulationObservationCommand,
+    trustedContext: TrustedExecutionContext,
+  ): Promise<AdmitPopulationObservationResult> {
+    const input = captureCommand(command);
+    const principal = await this.resolvePrincipal(trustedContext);
+    const audit = this.dependencies.audit;
+    if (input.intent === PopulationSubmissionIntent.NewObservation && !audit) {
+      // Fail closed before any transaction or persistence work.
+      throw new AdmitPopulationObservationError('unavailable');
+    }
+
+    try {
+      return await this.dependencies.unitOfWork.run((transaction) =>
+        this.admitInsideTransaction(input, principal, transaction, audit),
+      );
+    } catch (error) {
+      throw error instanceof AdmitPopulationObservationError
+        ? error
+        : new AdmitPopulationObservationError('unavailable');
+    }
+  }
+
+  private async resolvePrincipal(
+    trustedContext: TrustedExecutionContext,
+  ): Promise<TrustedPrincipal> {
+    let resolution: Awaited<ReturnType<TrustedPrincipalResolver['resolve']>>;
+    try {
+      resolution =
+        await this.dependencies.principalResolver.resolve(trustedContext);
+    } catch {
+      throw new AdmitPopulationObservationError('unavailable');
+    }
+    if (resolution?.status === 'unavailable') {
+      throw new AdmitPopulationObservationError('unavailable');
+    }
+    if (
+      resolution?.status !== 'resolved' ||
+      !resolution.principal ||
+      typeof resolution.principal !== 'object'
+    ) {
+      throw new AdmitPopulationObservationError('not-authorized');
+    }
+    return resolution.principal;
+  }
+
+  private async admitInsideTransaction(
+    input: CapturedCommand,
+    principal: TrustedPrincipal,
+    transaction: TransactionContext,
+    audit: PopulationObservationAudit | undefined,
+  ): Promise<AdmitPopulationObservationResult> {
+    const villageId = invalidOnDomainError(() =>
+      VillageId.from(input.villageId),
+    );
+    const authorization =
+      await this.dependencies.authorization.authorizeForCommit(
+        Object.freeze({
+          operation: 'Add / Correct Population',
+          permission: 'W',
+          informationType: 'Population Information',
+          scope: Object.freeze({ kind: 'village', villageId: villageId.value }),
+        }),
+        principal,
+        transaction,
+      );
+    if (authorization?.effect !== 'allow') {
+      throw new AdmitPopulationObservationError('not-authorized');
+    }
+
+    if (input.intent === PopulationSubmissionIntent.UnchangedResubmission) {
+      return this.classifyResubmission(input, villageId, transaction);
+    }
+
+    const id = this.supplyId();
+    const observation = requireAdmitted(
+      invalidOnDomainError(() => admitCandidate(input, id, villageId)),
+    );
+    if (!observation.observation.referencePeriod.isKnown) {
+      // The command's contextual-evidence assessment is an untrusted caller
+      // assertion, and admitting an unknown period depends on it (D08). With
+      // no accepted authoritative assessment contract, fail closed before any
+      // persistence or audit. Known periods do not depend on that assessment.
+      throw new AdmitPopulationObservationError('unavailable');
+    }
+    const reason = invalidOnDomainError(() =>
+      requirePopulationNonBlank(input.changeReason, 'Change reason'),
+    );
+
+    try {
+      await this.dependencies.repository.insert(
+        observation.observation,
+        transaction,
+      );
+    } catch (error) {
+      if (error instanceof PopulationVillageNotFoundError) {
+        throw new AdmitPopulationObservationError('village-not-found');
+      }
+      if (error instanceof PopulationObservationIdConflictError) {
+        throw new AdmitPopulationObservationError('observation-id-conflict');
+      }
+      throw new AdmitPopulationObservationError('unavailable');
+    }
+
+    try {
+      if (!audit) throw new Error('Required audit dependency unavailable.');
+      await audit.appendObservationAdmitted({
+        target: observation.observation,
+        actor: principal,
+        reason,
+        transaction,
+      });
+    } catch {
+      throw new AdmitPopulationObservationError('unavailable');
+    }
+
+    return Object.freeze({
+      observationId: observation.observation.id,
+      outcome: observation.outcome,
+      incompletenessReasons: Object.freeze([
+        ...observation.incompletenessReasons,
+      ]),
+    });
+  }
+
+  private async classifyResubmission(
+    input: CapturedCommand,
+    villageId: VillageId,
+    transaction: TransactionContext,
+  ): Promise<AdmitPopulationObservationResult> {
+    const existingId = invalidOnDomainError(() =>
+      PopulationObservationId.from(input.existingObservationId as string),
+    );
+    // The candidate reuses the target ID; identity never affects comparison.
+    const candidate = requireAdmitted(
+      invalidOnDomainError(() => admitCandidate(input, existingId, villageId)),
+    );
+
+    let existing: PopulationObservation | undefined;
+    try {
+      existing = await this.dependencies.repository.findInVillage(
+        existingId,
+        villageId,
+        transaction,
+      );
+    } catch {
+      throw new AdmitPopulationObservationError('unavailable');
+    }
+    if (!existing) {
+      throw new AdmitPopulationObservationError(
+        'resubmission-target-not-found',
+      );
+    }
+
+    const classification = classifyPopulationSubmission({
+      intent: PopulationSubmissionIntent.UnchangedResubmission,
+      candidate: candidate.observation,
+      existing,
+    });
+    if (classification.kind !== 'exact-resubmission') {
+      throw new AdmitPopulationObservationError('resubmission-not-exact');
+    }
+
+    return Object.freeze({
+      observationId: existing.id,
+      outcome: 'unchanged-resubmission',
+      incompletenessReasons: Object.freeze([]),
+    });
+  }
+
+  private supplyId(): PopulationObservationId {
+    let id: PopulationObservationId;
+    try {
+      id = this.dependencies.idSupplier.next();
+    } catch {
+      throw new AdmitPopulationObservationError('unavailable');
+    }
+    if (!PopulationObservationId.isFactoryCreated(id)) {
+      throw new AdmitPopulationObservationError('unavailable');
+    }
+    return id;
+  }
+}
+
+/** Reads every command property exactly once and validates the intent. */
+function captureCommand(
+  command: AdmitPopulationObservationCommand,
+): CapturedCommand {
+  if (!command || typeof command !== 'object' || Array.isArray(command)) {
+    throw new AdmitPopulationObservationError('invalid-observation');
+  }
+  const snapshot = Object.freeze({
+    intent: command.intent,
+    villageId: command.villageId,
+    count: command.count,
+    referencePeriod: command.referencePeriod,
+    source: command.source,
+    contextualEvidence: command.contextualEvidence,
+    definition: command.definition,
+    coverage: command.coverage,
+    existingObservationId: command.existingObservationId,
+    changeReason: command.changeReason,
+  });
+
+  if (
+    snapshot.intent === PopulationSubmissionIntent.AdditionalEvidence ||
+    snapshot.intent === PopulationSubmissionIntent.Correction
+  ) {
+    throw new AdmitPopulationObservationError('unsupported-intent');
+  }
+  if (snapshot.intent === PopulationSubmissionIntent.NewObservation) {
+    if (snapshot.existingObservationId !== undefined) {
+      throw new AdmitPopulationObservationError('invalid-observation');
+    }
+    return snapshot as CapturedCommand;
+  }
+  if (snapshot.intent === PopulationSubmissionIntent.UnchangedResubmission) {
+    if (snapshot.existingObservationId === undefined) {
+      throw new AdmitPopulationObservationError('invalid-observation');
+    }
+    return snapshot as CapturedCommand;
+  }
+  throw new AdmitPopulationObservationError('invalid-observation');
+}
+
+function admitCandidate(
+  input: CapturedCommand,
+  id: PopulationObservationId,
+  villageId: VillageId,
+): PopulationAdmissionDecision {
+  return PopulationObservation.admit({
+    id,
+    villageId,
+    count: PopulationCount.from(input.count),
+    referencePeriod: referencePeriodFrom(input.referencePeriod),
+    source: sourceFrom(input.source),
+    contextualEvidence: input.contextualEvidence,
+    definition:
+      input.definition === undefined
+        ? undefined
+        : PopulationDefinition.from(input.definition),
+    coverage:
+      input.coverage === undefined
+        ? undefined
+        : PopulationCoverage.from(input.coverage),
+  });
+}
+
+function referencePeriodFrom(
+  input: AdmitPopulationObservationCommand['referencePeriod'],
+): PopulationReferencePeriod {
+  if (input?.state === 'known') {
+    return PopulationReferencePeriod.known({
+      value: input.value,
+      precision: input.precision,
+    });
+  }
+  if (input?.state === 'unknown') return PopulationReferencePeriod.unknown();
+  throw new PopulationDomainError(
+    'Population reference period state must be supported.',
+  );
+}
+
+function sourceFrom(
+  input: AdmitPopulationObservationCommand['source'],
+): PopulationSourceContext {
+  if (input?.state === 'traceable') {
+    return PopulationSourceContext.traceable({
+      sourceReference: input.sourceReference,
+      citationContext: input.citationContext,
+    });
+  }
+  if (input?.state === 'unknown') return PopulationSourceContext.unknown();
+  throw new PopulationDomainError('Population source state must be supported.');
+}
+
+function requireAdmitted(decision: PopulationAdmissionDecision) {
+  if (decision.outcome === PopulationAdmissionOutcome.Rejected) {
+    throw new AdmitPopulationObservationError(
+      'rejected-observation',
+      decision.reason,
+    );
+  }
+  return {
+    observation: decision.observation,
+    outcome:
+      decision.outcome === PopulationAdmissionOutcome.Accepted
+        ? ('accepted' as const)
+        : ('accepted-incomplete' as const),
+    incompletenessReasons: decision.incompletenessReasons,
+  };
+}
+
+function invalidOnDomainError<T>(work: () => T): T {
+  try {
+    return work();
+  } catch (error) {
+    if (
+      error instanceof PopulationDomainError ||
+      error instanceof VillageDomainError
+    ) {
+      throw new AdmitPopulationObservationError('invalid-observation');
+    }
+    throw error;
+  }
+}
