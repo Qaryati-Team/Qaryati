@@ -111,7 +111,7 @@ describe('Isolated PostgreSQL identity/session/authorization integration', () =>
       entities: [...IDENTITY_ENTITIES, ...VILLAGE_ENTITIES],
       migrations: [...DATABASE_MIGRATIONS],
     }).initialize();
-    expect(DATABASE_MIGRATIONS).toHaveLength(4);
+    expect(DATABASE_MIGRATIONS).toHaveLength(5);
     expect(await source.runMigrations()).toHaveLength(
       DATABASE_MIGRATIONS.length,
     );
