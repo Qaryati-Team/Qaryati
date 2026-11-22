@@ -29,7 +29,8 @@ export type AssessKnowledgeResult =
       assessedEvidenceVersion: number;
     }>
   | Readonly<{
-      status: 'invalid-intent' | 'denied' | 'missing' | 'conflict' | 'unavailable';
+      status:
+        'invalid-intent' | 'denied' | 'missing' | 'conflict' | 'unavailable';
     }>;
 
 export type VerificationTargetLoad =

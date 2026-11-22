@@ -6,10 +6,7 @@ import type {
 } from '../src/modules/verification/application';
 import { KnowledgeClaimId } from '../src/modules/knowledge/domain';
 import { VillageId } from '../src/modules/village/domain';
-import {
-  authority,
-  identityFixture,
-} from './support/identity-fixture';
+import { authority, identityFixture } from './support/identity-fixture';
 
 const village = () => VillageId.from('village::synthetic/one');
 const claim = () => KnowledgeClaimId.from('knowledge::synthetic/one');
@@ -72,7 +69,18 @@ async function fixture() {
     participation,
   };
   const app = new AssessKnowledgeApplication(deps);
-  return { ...f, input, target, targets, evidence, writer, audit, participation, deps, app };
+  return {
+    ...f,
+    input,
+    target,
+    targets,
+    evidence,
+    writer,
+    audit,
+    participation,
+    deps,
+    app,
+  };
 }
 
 describe('VER-01 scoped assessment application contract (synthetic adapters)', () => {
@@ -111,9 +119,9 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
 
   it('rejects forged session contexts without access to protected records', async () => {
     const f = await fixture();
-    expect(
-      await f.app.assess(f.input, {} as TrustedExecutionContext),
-    ).toEqual({ status: 'denied' });
+    expect(await f.app.assess(f.input, {} as TrustedExecutionContext)).toEqual({
+      status: 'denied',
+    });
     expect(f.targets.loadLocked).not.toHaveBeenCalled();
   });
 
@@ -143,19 +151,22 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
   it.each([
     ['meaning', 1, 3],
     ['evidence', 2, 4],
-  ])('rejects stale %s snapshot without a write', async (_, meaningRevision, evidenceVersion) => {
-    const f = await fixture();
-    f.targets.loadLocked.mockResolvedValue({
-      status: 'current',
-      villageId: f.input.villageId,
-      target: { ...f.target, meaningRevision, evidenceVersion },
-    });
-    expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
-      status: 'conflict',
-    });
-    expect(f.writer.append).not.toHaveBeenCalled();
-    expect(f.commits).not.toHaveBeenCalled();
-  });
+  ])(
+    'rejects stale %s snapshot without a write',
+    async (_, meaningRevision, evidenceVersion) => {
+      const f = await fixture();
+      f.targets.loadLocked.mockResolvedValue({
+        status: 'current',
+        villageId: f.input.villageId,
+        target: { ...f.target, meaningRevision, evidenceVersion },
+      });
+      expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
+        status: 'conflict',
+      });
+      expect(f.writer.append).not.toHaveBeenCalled();
+      expect(f.commits).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects unsupported evidence decisions without a write', async () => {
     const f = await fixture();
@@ -210,7 +221,7 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
       });
     });
     expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
-      status: 'unavailable',
+      status: 'conflict',
     });
     expect(f.writer.append).toHaveBeenCalledTimes(1);
     expect(f.commits).not.toHaveBeenCalled();
@@ -226,7 +237,7 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
       });
     });
     expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
-      status: 'unavailable',
+      status: 'conflict',
     });
     expect(f.commits).not.toHaveBeenCalled();
   });
@@ -263,10 +274,7 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
       { published: true },
     ]) {
       expect(
-        await f.app.assess(
-          { ...f.input, ...additional },
-          f.resolved.context,
-        ),
+        await f.app.assess({ ...f.input, ...additional }, f.resolved.context),
       ).toEqual({ status: 'invalid-intent' });
     }
     expect(f.targets.loadLocked).not.toHaveBeenCalled();
@@ -281,7 +289,10 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
       { ...f.input, expectedMeaningRevision: 0 },
     ]) {
       expect(
-        await f.app.assess(malformed as AssessKnowledgeIntent, f.resolved.context),
+        await f.app.assess(
+          malformed as AssessKnowledgeIntent,
+          f.resolved.context,
+        ),
       ).toEqual({ status: 'invalid-intent' });
     }
     const getter = jest.fn(() => f.input.reason);

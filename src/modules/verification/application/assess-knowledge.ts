@@ -19,7 +19,9 @@ import type {
 } from './assess-knowledge.ports';
 
 class Rejected extends Error {
-  constructor(readonly status: Exclude<AssessKnowledgeResult['status'], 'assessed'>) {
+  constructor(
+    readonly status: Exclude<AssessKnowledgeResult['status'], 'assessed'>,
+  ) {
     super('Assessment rejected.');
   }
 }
@@ -130,7 +132,9 @@ function currentTarget(
  * editor source, so operational V remains denied.
  */
 export class AssessKnowledgeApplication {
-  constructor(private readonly dependencies: VerificationApplicationDependencies) {}
+  constructor(
+    private readonly dependencies: VerificationApplicationDependencies,
+  ) {}
 
   async assess(
     input: AssessKnowledgeIntent,
@@ -145,7 +149,13 @@ export class AssessKnowledgeApplication {
 
     const d = this.dependencies;
     try {
-      if (!d.targets || !d.evidence || !d.writer || !d.audit || !d.participation) {
+      if (
+        !d.targets ||
+        !d.evidence ||
+        !d.writer ||
+        !d.audit ||
+        !d.participation
+      ) {
         throw new Rejected('unavailable');
       }
       const resolved = await d.authentication.resolve(context);
@@ -166,10 +176,12 @@ export class AssessKnowledgeApplication {
       return await d.work.run(async (transaction: TransactionContext) => {
         try {
           if (
-            (await d.policy.evaluate(request, {
-              principal: resolved.principal,
-              transaction,
-            })).effect !== 'allow'
+            (
+              await d.policy.evaluate(request, {
+                principal: resolved.principal,
+                transaction,
+              })
+            ).effect !== 'allow'
           ) {
             throw new Rejected('denied');
           }
@@ -217,7 +229,7 @@ export class AssessKnowledgeApplication {
           if (decision.outcome === 'denied') {
             throw new Rejected(
               decision.reason === VerificationDenialReason.StaleMeaning ||
-              decision.reason === VerificationDenialReason.StaleEvidence
+                decision.reason === VerificationDenialReason.StaleEvidence
                 ? 'conflict'
                 : 'denied',
             );
@@ -230,13 +242,17 @@ export class AssessKnowledgeApplication {
             const next = evaluate(latest);
             if (
               next.outcome !== 'eligible' ||
-              next.candidate.verifierPrincipalId !== candidate.verifierPrincipalId
+              next.candidate.verifierPrincipalId !==
+                candidate.verifierPrincipalId
             ) {
               throw new Rejected('conflict');
             }
             if (
-              (await d.evidence!.recheck(evidenceReview, latest, transaction)) !==
-              true
+              (await d.evidence!.recheck(
+                evidenceReview,
+                latest,
+                transaction,
+              )) !== true
             ) {
               throw new Rejected('denied');
             }
