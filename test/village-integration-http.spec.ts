@@ -10,6 +10,7 @@ import { Test } from '@nestjs/testing';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import type { Request } from 'express';
 import request from 'supertest';
+import { QueryFailedError } from 'typeorm';
 import { configureApp } from '../src/config/configure-app';
 import { AuthenticationService } from '../src/modules/identity/application/authentication';
 import { IMPORTANT_CHANGE_EVIDENCE } from '../src/modules/identity/application/important-change-evidence';
@@ -201,7 +202,13 @@ describe('Composed business-use-case HTTP security (test routes only)', () => {
     async (mode) => {
       await start(mode !== 'missing');
       if (mode === 'failure')
-        append.mockRejectedValue(new Error('private storage details'));
+        append.mockRejectedValue(
+          new QueryFailedError(
+            'INSERT INTO change_audit_event',
+            ['private audit reason'],
+            new Error('private storage constraint'),
+          ),
+        );
       if (mode === 'expired-before-commit')
         append.mockImplementation(async () => {
           f.data.now = Date.now() + 120000;
@@ -211,7 +218,12 @@ describe('Composed business-use-case HTTP security (test routes only)', () => {
         .set('Authorization', `Bearer ${f.issued.token}`)
         .send(villageCommand)
         .expect(503);
-      expect(JSON.stringify(response.body)).not.toContain('private');
+      expect(response.body).toEqual({
+        type: 'about:blank',
+        title: 'Service Unavailable',
+        status: 503,
+        detail: 'The request could not be completed.',
+      });
       expect(f.commits).not.toHaveBeenCalled();
     },
   );

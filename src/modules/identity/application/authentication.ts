@@ -77,7 +77,8 @@ export class AuthenticationService implements TrustedPrincipalResolver {
       if (
         !current ||
         current.sessionId !== state.sessionId ||
-        current.principalId !== state.principalId
+        current.principalId !== state.principalId ||
+        current.kind !== state.kind
       )
         return { status: 'not-authenticated' };
       const principal = Object.freeze({}) as TrustedPrincipal;

@@ -109,7 +109,9 @@ The model should test record **visibility** and field **sensitivity** independen
 
 ## 6. Security test design — future acceptance matrix
 
-All tests below are **PLANNED / NOT EXECUTED**. PA/PM case identifiers are existing policy specifications, not runtime test results.
+The table defines the full acceptance scenarios. The SEC-02 development guide
+maps executable evidence to the covered CreateVillage, identity and audit
+boundaries and identifies the outstanding cases. [SEC-02 test traceability](../development/IDENTITY_ACCESS.md#executable-validation-and-coverage-limits)
 
 | Test ID | Fixture / action | Required oracle | Policy trace |
 |---|---|---|---|
