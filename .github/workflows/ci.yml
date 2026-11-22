@@ -25,6 +25,10 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Show VER-01 application formatting corrections (temporary)
+        run: |
+          npx prettier --write src/modules/verification/application/assess-knowledge.ts src/modules/verification/application/assess-knowledge.ports.ts test/verification-application.spec.ts
+          git diff -- src/modules/verification/application/assess-knowledge.ts src/modules/verification/application/assess-knowledge.ports.ts test/verification-application.spec.ts
       - run: npm run typecheck && npm run build && npm run lint && npm run format:check && npm test
   integration:
     needs: quality
