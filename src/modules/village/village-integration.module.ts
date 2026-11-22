@@ -12,6 +12,7 @@ import { VillageAuditBridge } from '../identity/infrastructure/village-audit.bri
 import { CreateVillageHandler } from './application';
 import { VillageId } from './domain';
 import { TypeOrmVillageRepository } from './infrastructure/persistence';
+import { VillageController } from './interface/http/village.controller';
 
 @Module({})
 export class VillageIntegrationModule {
@@ -22,6 +23,7 @@ export class VillageIntegrationModule {
     return {
       module: VillageIntegrationModule,
       imports: [IdentityModule, ...auditImports],
+      controllers: [VillageController],
       providers: [
         {
           provide: TypeOrmVillageRepository,
