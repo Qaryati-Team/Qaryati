@@ -15,6 +15,11 @@ import { IdentityStore } from '../src/modules/identity/infrastructure/identity-s
 import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
 import { VILLAGE_ENTITIES } from '../src/modules/village/infrastructure/persistence';
 import { VillageIntegrationModule } from '../src/modules/village/village-integration.module';
+import { runCleanup, villageHttpCleanupSteps } from './support/cleanup';
+import {
+  OwnedTestSchema,
+  VILLAGE_HTTP_TEST_SCHEMA,
+} from './support/owned-test-schema';
 
 @Module({})
 class IsolatedDatabaseModule {}
@@ -27,6 +32,7 @@ class IsolatedDatabaseModule {}
 describe('POST /api/v1/villages on real PostgreSQL (synthetic identities)', () => {
   const schema = `village_http_test_${randomUUID().replaceAll('-', '')}`;
   let bootstrap: DataSource;
+  let owned: OwnedTestSchema | undefined;
   let source: DataSource;
   let app: NestExpressApplication;
   let grantedId: string;
@@ -98,7 +104,9 @@ describe('POST /api/v1/villages on real PostgreSQL (synthetic identities)', () =
       );
     }
     bootstrap = await new DataSource(connection()).initialize();
-    await bootstrap.query(`CREATE SCHEMA "${schema}"`);
+    // Created together with a per-run ownership marker; never reuses a name.
+    owned = new OwnedTestSchema(bootstrap, schema, VILLAGE_HTTP_TEST_SCHEMA);
+    await owned.create();
     source = await new DataSource({
       ...connection(),
       schema,
@@ -158,14 +166,12 @@ describe('POST /api/v1/villages on real PostgreSQL (synthetic identities)', () =
     await app.init();
   }, 30000);
 
-  afterAll(async () => {
-    if (app) await app.close();
-    if (source?.isInitialized) await source.destroy();
-    if (bootstrap?.isInitialized) {
-      await bootstrap.query(`DROP SCHEMA "${schema}" CASCADE`);
-      await bootstrap.destroy();
-    }
-  });
+  // Shared teardown: every step runs even if an earlier one fails; failures
+  // are reported together. The drop is marker-verified and never skipped
+  // silently while an owner exists.
+  afterAll(() =>
+    runCleanup(villageHttpCleanupSteps({ app, source, owned, bootstrap })),
+  );
 
   it('creates the Village and its VillageCreated audit atomically (201)', async () => {
     const before = await counts();
