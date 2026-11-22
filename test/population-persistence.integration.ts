@@ -1,0 +1,1274 @@
+import { randomUUID } from 'node:crypto';
+import { ConnectionIsNotSetError, DataSource } from 'typeorm';
+import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
+import {
+  AdmitPopulationObservationCommand,
+  AdmitPopulationObservationHandler,
+  PopulationObservationAudit,
+  TransactionContext,
+  TrustedExecutionContext,
+  TrustedPrincipal,
+} from '../src/modules/population/application';
+import {
+  PopulationContextEvidenceAssessment,
+  PopulationObservationId,
+  PopulationReferencePeriodPrecision,
+  PopulationSubmissionIntent,
+} from '../src/modules/population/domain';
+import {
+  POPULATION_ENTITIES,
+  PopulationObservationPersistence1794780000000,
+  TypeOrmPopulationObservationRepository,
+} from '../src/modules/population/infrastructure/persistence';
+import {
+  AdministrativeAffiliation,
+  GeographicProximity,
+  IdentityContextKind,
+  Village,
+  VillageGeography,
+  VillageId,
+  VillageIdentityContext,
+  VillageName,
+  VillageNameRole,
+} from '../src/modules/village/domain';
+import {
+  TypeOrmVillageRepository,
+  VILLAGE_ENTITIES,
+  VillageNameRoleIntegrity1794760000000,
+  VillagePersistence1794750000000,
+} from '../src/modules/village/infrastructure/persistence';
+import { OwnedSchema } from './support/owned-schema';
+import { settleAll, throwCollected } from './support/settle-all';
+
+const TEST_DATABASE_NAME = /^[A-Za-z0-9_]+_test$/;
+
+/**
+ * Fails the suite, rather than skipping it, unless an explicitly identified,
+ * dedicated `_test` database is configured. Runs before any connection, so
+ * driver defaults (localhost, PG* variables) can never pick the target.
+ * Messages name the requirement only, never configured values.
+ */
+function requireDedicatedTestDatabase(): void {
+  const missing = ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_NAME'].filter(
+    (name) => !process.env[name]?.trim(),
+  );
+  if (missing.length > 0) {
+    throw new Error(
+      `Population PostgreSQL integration requires an explicit dedicated test database; missing ${missing.join(', ')}.`,
+    );
+  }
+  if (!TEST_DATABASE_NAME.test(process.env.DB_NAME ?? '')) {
+    throw new Error(
+      'Population PostgreSQL integration refuses to run: DB_NAME must identify a dedicated, disposable database ending in _test.',
+    );
+  }
+  if (!/^\d+$/.test(process.env.DB_PORT ?? '')) {
+    throw new Error(
+      'Population PostgreSQL integration requires a numeric DB_PORT.',
+    );
+  }
+}
+
+/**
+ * Driver-level bounds (TypeORM 0.3.31, pg 8.23.1, pg-pool 3.14.0).
+ *
+ * - CONNECT_TIMEOUT_MS: TypeORM maps connectTimeoutMS to pg-pool
+ *   connectionTimeoutMillis. It bounds opening a client (the socket is
+ *   destroyed) and waiting to acquire one from the pool.
+ * - statement_timeout: a PostgreSQL startup parameter that pg sends for every
+ *   pooled client, so the server cancels any statement, including TypeORM's
+ *   own initialization queries, that runs too long. Primary protection.
+ * - query_timeout: pg's client-side read timeout, a backstop for a server that
+ *   stops responding. It is always longer than statement_timeout, so a
+ *   responsive server cancels first.
+ */
+const CONNECT_TIMEOUT_MS = 3000;
+/** Administration: identity query, CREATE SCHEMA and DROP SCHEMA only. */
+const ADMIN_STATEMENT_TIMEOUT_MS = 2000;
+const ADMIN_QUERY_TIMEOUT_MS = 2500;
+/** Per-test schema: TypeORM init, migrations and test SQL, statement by statement. */
+const SCHEMA_STATEMENT_TIMEOUT_MS = 2500;
+const SCHEMA_QUERY_TIMEOUT_MS = 3500;
+
+/**
+ * Allowance for closing one pool (pg-pool end(): terminate and wait for each
+ * socket to close). Normally milliseconds, but NOT bounded by the driver
+ * options above: it is an estimate, so no budget below is a guaranteed maximum.
+ */
+const POOL_CLOSE_ALLOWANCE_MS = 5000;
+/** Jest timeouts are watchdogs set 25% above the budget, rounded up to 10 s. */
+const watchdog = (budgetMs: number) =>
+  Math.ceil((budgetMs * 1.25) / 10000) * 10000;
+
+/**
+ * Setup / cleanup hook budget (administration connection).
+ *
+ * Normal, stable connection: one connect, then the 3 TypeORM metadata queries
+ * and the identity query on the same reused idle client; milliseconds.
+ *
+ * Degraded estimate through driver bounds:
+ *   3000       first connect
+ * + 3 x 2500   metadata queries (query_timeout backstop; the server's
+ *              statement_timeout of 2000 normally ends them first)
+ * + 3000       possible additional acquisition in TypeORM afterConnect()
+ * + 3000       possible additional acquisition before the identity query
+ * + 2500       identity query
+ * = 19000 ms until initialize() or the identity check has settled, then
+ * + 5000       pool-close allowance after a setup failure (estimate)
+ * = 24000 ms, so HOOK_TIMEOUT = watchdog(24000) = 30000 ms.
+ *
+ * afterAll waits for a setup Jest abandoned (estimated settled by 24000 ms,
+ * before the 30000 ms beforeAll watchdog), then closes the pool after every
+ * schema lifecycle has settled (TEARDOWN_TIMEOUT). Pool closing remains the
+ * one step not bounded by driver options.
+ */
+const HOOK_TIMEOUT = watchdog(
+  CONNECT_TIMEOUT_MS +
+    3 * ADMIN_QUERY_TIMEOUT_MS +
+    2 * CONNECT_TIMEOUT_MS +
+    ADMIN_QUERY_TIMEOUT_MS +
+    POOL_CLOSE_ALLOWANCE_MS,
+);
+
+/**
+ * Client round trips (sequential statements), counted from the code paths:
+ *
+ * - MIGRATION_STATEMENTS (39): 31 migration statements (Village 9 + 5 trigger
+ *   loop = 14; role integrity 5 + 7 truncate triggers = 12; Population 5)
+ *   plus 8 TypeORM 0.3.31 bookkeeping statements on a fresh schema:
+ *   migrations-table check, its single CREATE TABLE (no enum, generated
+ *   column, index or comment), executed-migration SELECT, START TRANSACTION,
+ *   one INSERT per migration (3) and COMMIT ("all" transaction mode). The
+ *   DataSource `schema` option names the migrations schema, so there is no
+ *   current-schema lookup; beforeMigration and afterMigration are no-ops for
+ *   PostgreSQL; no entity has generated columns, so no metadata table.
+ * - Other migration calls: no pending migration = 2 (table check, SELECT);
+ *   undo = 2 + START, down, DELETE, COMMIT; re-applying one migration = 2 +
+ *   START, up, INSERT, COMMIT; a refused undo stops at the raising statement
+ *   and ends with ROLLBACK.
+ * - VILLAGE_INSERT_STATEMENTS (9): START TRANSACTION, SET TRANSACTION, 6
+ *   INSERTs, COMMIT. Deferred constraint triggers run inside COMMIT and add no
+ *   round trip.
+ * - WRITE_STATEMENTS (5): one handler write: START TRANSACTION, SET
+ *   TRANSACTION, observation INSERT, audit INSERT, COMMIT (a rejected write
+ *   issues no more: ROLLBACK replaces COMMIT).
+ * - READ_STATEMENTS (4): a scoped lookup transaction: START, SET, SELECT,
+ *   COMMIT.
+ * - COMPOSE_STATEMENTS (1): CREATE TABLE IF NOT EXISTS for the synthetic audit.
+ */
+const MIGRATION_STATEMENTS = 39;
+const VILLAGE_INSERT_STATEMENTS = 9;
+const WRITE_STATEMENTS = 5;
+const READ_STATEMENTS = 4;
+const COMPOSE_STATEMENTS = 1;
+
+/** One administration statement, with a possible fresh acquisition: 5500. */
+const ADMIN_ROUND_TRIP_MS = CONNECT_TIMEOUT_MS + ADMIN_QUERY_TIMEOUT_MS;
+/**
+ * Opening a migrated schema (`withSchema` up to its work):
+ *   2 x 5500       admin absence check and the single marked-creation
+ *                  statement (CREATE SCHEMA + COMMENT in one DO) (11000)
+ * + 3000 + 3 x 3500 + 3000
+ *                  connect, TypeORM metadata queries, possible afterConnect
+ *                  acquisition (16500)
+ * + (39 + 9) x 3500
+ *                  migrations and the default synthetic Village (168000)
+ * = 195500 ms. Every per-schema statement is bounded by query_timeout 3500
+ * (the server's statement_timeout of 2500 normally ends it first).
+ */
+const SCHEMA_OPEN_BUDGET_MS =
+  2 * ADMIN_ROUND_TRIP_MS +
+  2 * CONNECT_TIMEOUT_MS +
+  3 * SCHEMA_QUERY_TIMEOUT_MS +
+  (MIGRATION_STATEMENTS + VILLAGE_INSERT_STATEMENTS) * SCHEMA_QUERY_TIMEOUT_MS;
+/**
+ * Closing: pool-close allowance (estimate) + one admin marker-verified
+ * DROP SCHEMA statement (a single DO) = 10500 ms.
+ */
+const SCHEMA_CLOSE_BUDGET_MS = POOL_CLOSE_ALLOWANCE_MS + ADMIN_ROUND_TRIP_MS;
+
+/**
+ * Seventeen cases share ONE migrated schema, opened in beforeAll and dropped
+ * in afterAll, instead of migrating a schema per case. Isolation:
+ * - Jest runs this file's tests one at a time, and afterEach awaits any work
+ *   a timed-out test left running before the next test starts.
+ * - Each case that writes and asserts rows uses its own Village, and every
+ *   row or audit assertion is scoped to that Village (audit rows through
+ *   their observation FK). Cases asserting that nothing was written compare
+ *   whole-table counts before and after, which is as strict as the original
+ *   "count is 0" on an empty table.
+ * - Observations are append-only in the database itself, so no case can
+ *   alter or remove another case's rows.
+ * Watchdog setup budget: open 195500 + failure close 10500 = 206000 -> 260000.
+ */
+const SHARED_SETUP_TIMEOUT = watchdog(
+  SCHEMA_OPEN_BUDGET_MS + SCHEMA_CLOSE_BUDGET_MS,
+);
+/**
+ * A shared-schema case: one possible re-acquisition (pg-pool reaps clients
+ * idle for 10 s), one more for parallel work, plus its sequential statements.
+ * Parallel work on separate clients counts only its longest path; settleAll
+ * keeps the case open until every sibling has settled.
+ */
+const sharedTestTimeout = (statements: number, parallel = false) =>
+  watchdog(
+    (parallel ? 2 : 1) * CONNECT_TIMEOUT_MS +
+      statements * SCHEMA_QUERY_TIMEOUT_MS,
+  );
+/**
+ * Reversal keeps its own isolated schema (it needs an empty table), in one
+ * lifecycle: undo while empty (9: bookkeeping 5 incl. DELETE, down 4),
+ * to_regclass (1), re-apply Population (10: bookkeeping 5 incl. INSERT, up
+ * 5), compose (1), write (5), DROP TABLE (1), refused undo (6: table check,
+ * SELECT, START, LOCK, the raising DO block, ROLLBACK) and a count (1) = 34.
+ * Budget 195500 + 34 x 3500 + 10500 = 325000 ms; watchdog 410000 ms.
+ */
+const REVERSAL_STATEMENTS = 34;
+const REVERSAL_TEST_TIMEOUT = watchdog(
+  SCHEMA_OPEN_BUDGET_MS +
+    REVERSAL_STATEMENTS * SCHEMA_QUERY_TIMEOUT_MS +
+    SCHEMA_CLOSE_BUDGET_MS,
+);
+/**
+ * afterEach awaits work a timed-out test left running. By the time a test
+ * watchdog fires, that work's estimate has elapsed, so what remains is
+ * normally only an isolated schema's close: 10500 -> 20000 ms.
+ */
+const AFTER_EACH_TIMEOUT = watchdog(SCHEMA_CLOSE_BUDGET_MS);
+/**
+ * afterAll: close the shared schema (10500), an isolated lifecycle afterEach
+ * could not finish (10500), and the administration pool (5000) = 26000 ->
+ * 40000 ms.
+ */
+const TEARDOWN_TIMEOUT = watchdog(
+  2 * SCHEMA_CLOSE_BUDGET_MS + POOL_CLOSE_ALLOWANCE_MS,
+);
+
+/** pg startup statement_timeout, strictly below the client-side backstop. */
+function boundedQueries(statementTimeoutMs: number, queryTimeoutMs: number) {
+  if (!(statementTimeoutMs > 0 && statementTimeoutMs < queryTimeoutMs)) {
+    throw new Error(
+      'statement_timeout must be positive and shorter than query_timeout.',
+    );
+  }
+  return {
+    statement_timeout: statementTimeoutMs,
+    query_timeout: queryTimeoutMs,
+  };
+}
+
+const MIGRATIONS = [
+  VillagePersistence1794750000000,
+  VillageNameRoleIntegrity1794760000000,
+  PopulationObservationPersistence1794780000000,
+];
+const VILLAGE = 'village::population/alpha';
+const principal = Object.freeze({}) as TrustedPrincipal;
+const trustedContext = Object.freeze({}) as TrustedExecutionContext;
+const immutable = { driverError: { code: '0A000' } };
+
+function connectionOptions() {
+  return {
+    type: 'postgres' as const,
+    host: process.env.DB_HOST,
+    port: Number(process.env.DB_PORT),
+    username: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+    connectTimeoutMS: CONNECT_TIMEOUT_MS,
+    synchronize: false,
+    migrationsRun: false,
+    logging: false,
+  };
+}
+
+/**
+ * Closes a DataSource whatever its initialization outcome (TypeORM 0.3.31).
+ * Never call it while `initialize()` is still pending.
+ *
+ * - Initialized: the public `destroy()`.
+ * - `initialize()` rejected after `PostgresDriver.connect()` had assigned its
+ *   pool (a driver metadata query failed): `isInitialized` stays false and
+ *   `destroy()` throws, so the pool is closed through the public
+ *   `Driver.disconnect()`.
+ * - No pool was ever assigned: `disconnect()` throws `ConnectionIsNotSetError`,
+ *   which means there is nothing to close.
+ */
+async function closeDataSource(source: DataSource): Promise<void> {
+  if (source.isInitialized) {
+    await source.destroy();
+    return;
+  }
+  try {
+    await source.driver.disconnect();
+  } catch (error) {
+    if (!(error instanceof ConnectionIsNotSetError)) throw error;
+  }
+}
+
+const syntheticVillage = (id: string): Village =>
+  Village.admit({
+    id: VillageId.from(id),
+    names: [
+      VillageName.create({
+        text: 'Synthetic Population Village',
+        roles: [VillageNameRole.CurrentCommon],
+      }),
+    ],
+    identityContext: VillageIdentityContext.resolved([
+      { kind: IdentityContextKind.Place, description: 'Synthetic place' },
+    ]),
+    geography: VillageGeography.create({
+      administrativeAffiliation: AdministrativeAffiliation.unknown(),
+      proximity: GeographicProximity.unknown(),
+    }),
+  });
+
+const command = (
+  overrides: Partial<AdmitPopulationObservationCommand> = {},
+): AdmitPopulationObservationCommand => ({
+  intent: PopulationSubmissionIntent.NewObservation,
+  villageId: VILLAGE,
+  count: '1200',
+  referencePeriod: {
+    state: 'known',
+    value: '2000-07',
+    precision: PopulationReferencePeriodPrecision.Month,
+  },
+  source: {
+    state: 'traceable',
+    sourceReference: 'source::synthetic/census',
+    citationContext: 'Synthetic table 3, row 12',
+  },
+  contextualEvidence: PopulationContextEvidenceAssessment.Sufficient,
+  definition: ' usual-resident ',
+  coverage: 'entire village boundary',
+  changeReason: 'Synthetic PostgreSQL admission',
+  ...overrides,
+});
+
+describe('Population PostgreSQL persistence (POP-02)', () => {
+  /** Assigned only after the connected database identity is verified. */
+  let administration: DataSource | undefined;
+  /** Retained before initialize(), so cleanup always owns the connection. */
+  let candidate: DataSource | undefined;
+  /** The whole setup lifecycle, awaited by afterAll even after a Jest timeout. */
+  let setup: Promise<void> | undefined;
+  let candidateClosure: Promise<void> | undefined;
+  let tearingDown = false;
+  /** The migrated schema shared by compatible cases; set only after setup. */
+  let sharedSchema: DataSource | undefined;
+  let releaseSharedSchema: () => void = () => undefined;
+  const sharedSchemaReleased = new Promise<void>((resolve) => {
+    releaseSharedSchema = resolve;
+  });
+
+  /**
+   * Jest never cancels a timed-out test, so its database work keeps running.
+   * Every schema lifecycle (until its schema is dropped) and every test's
+   * database work (until it settles) stays registered here; afterEach and
+   * afterAll await them instead of assuming they stopped.
+   */
+  const lifecycles = new Set<Promise<void>>();
+  const testWork = new Set<Promise<void>>();
+  /**
+   * Every connection-close and DROP SCHEMA failure. afterEach and afterAll
+   * report them again, so one that settles after Jest abandoned its test is
+   * never lost; a cleanup failure the test itself observed appears twice.
+   */
+  const cleanupFailures: unknown[] = [];
+
+  /** Registers an operation until it settles; the handler also prevents an unhandled rejection. */
+  function register(
+    registry: Set<Promise<void>>,
+    operation: Promise<void>,
+  ): Promise<void> {
+    registry.add(operation);
+    const settled = () => {
+      registry.delete(operation);
+    };
+    operation.then(settled, settled);
+    return operation;
+  }
+
+  /** Waits until every registered operation, including late ones, settled. Never rejects. */
+  async function drain(registry: Set<Promise<void>>): Promise<void> {
+    while (registry.size > 0) await Promise.allSettled([...registry]);
+  }
+
+  /** Idempotent: the candidate is closed at most once. */
+  function closeCandidate(): Promise<void> {
+    if (!candidate) return Promise.resolve();
+    candidateClosure ??= closeDataSource(candidate);
+    return candidateClosure;
+  }
+
+  /** Construct, initialize, verify identity, then promote. */
+  async function establishAdministration(): Promise<void> {
+    requireDedicatedTestDatabase();
+    try {
+      candidate = new DataSource({
+        ...connectionOptions(),
+        extra: boundedQueries(
+          ADMIN_STATEMENT_TIMEOUT_MS,
+          ADMIN_QUERY_TIMEOUT_MS,
+        ),
+      });
+      await candidate.initialize();
+      // Defence in depth: the server-side database must be exactly the
+      // configured, already-validated DB_NAME before any DDL or migration.
+      const [{ name }] = (await candidate.query(
+        'SELECT current_database() AS name',
+      )) as { name: string }[];
+      if (!TEST_DATABASE_NAME.test(name) || name !== process.env.DB_NAME) {
+        throw new Error(
+          'Population PostgreSQL integration refuses to run: the connected database is not exactly the configured dedicated _test database.',
+        );
+      }
+      // A setup that finishes after Jest abandoned it is never promoted;
+      // afterAll closes it instead.
+      if (!tearingDown) administration = candidate;
+    } catch (error) {
+      // An unverified or partially initialized connection is closed at once.
+      await closeCandidate().catch((cleanupError: unknown) => {
+        throw new AggregateError(
+          [error, cleanupError],
+          'Population integration database verification failed, and closing the unverified connection also failed.',
+        );
+      });
+      throw error;
+    }
+  }
+
+  beforeAll(async () => {
+    setup = establishAdministration();
+    await setup;
+  }, HOOK_TIMEOUT);
+
+  beforeAll(async () => {
+    // The shared lifecycle stays open, holding its work, until afterAll
+    // releases it; then it closes its connection and drops its schema.
+    const source = await new Promise<DataSource>((resolve, reject) => {
+      withSchema('shared', (migrated) => {
+        resolve(migrated);
+        return sharedSchemaReleased;
+      }).catch(reject);
+    });
+    if (!tearingDown) sharedSchema = source;
+  }, SHARED_SETUP_TIMEOUT);
+
+  afterEach(async () => {
+    // Never start the next test while a timed-out test's work is running.
+    await drain(testWork);
+    throwCollected(
+      cleanupFailures.splice(0),
+      'Population integration schema cleanup failed.',
+    );
+  }, AFTER_EACH_TIMEOUT);
+
+  afterAll(async () => {
+    tearingDown = true;
+    administration = undefined;
+    sharedSchema = undefined;
+    releaseSharedSchema();
+    // No lifecycle may still need the administration connection when it
+    // closes: await abandoned test work, then every schema lifecycle through
+    // its DROP SCHEMA.
+    await drain(testWork);
+    await drain(lifecycles);
+    // Let setup settle first, even when Jest abandoned beforeAll on timeout,
+    // so initialize() is never pending while the candidate is closed. A setup
+    // failure is not swallowed: Jest already reported it through beforeAll.
+    await setup?.catch(() => undefined);
+    const failures = cleanupFailures.splice(0);
+    await closeCandidate().catch((error: unknown) => failures.push(error));
+    throwCollected(
+      failures,
+      'Population integration schema and/or administration cleanup failed.',
+    );
+  }, TEARDOWN_TIMEOUT);
+
+  /** A test's work on the shared migrated schema, registered until it settles. */
+  function inSharedSchema(
+    work: (source: DataSource) => Promise<void>,
+  ): Promise<void> {
+    return register(
+      testWork,
+      Promise.resolve().then(async () => {
+        const source = sharedSchema;
+        if (!source?.isInitialized) {
+          throw new Error(
+            'Population integration has no migrated shared schema.',
+          );
+        }
+        await work(source);
+      }),
+    );
+  }
+
+  /** A test's own isolated schema lifecycle, registered until its schema is dropped. */
+  const inIsolatedSchema = (
+    label: string,
+    work: (source: DataSource) => Promise<void>,
+  ): Promise<void> => register(testWork, withSchema(label, work));
+
+  /**
+   * Runs `work` in a uniquely named schema of the verified _test database,
+   * registered in `lifecycles` before the schema is created (it starts one
+   * microtask later) until its connection is closed and its schema dropped.
+   */
+  function withSchema(
+    label: string,
+    work: (source: DataSource) => Promise<void>,
+    migrate = true,
+  ): Promise<void> {
+    return register(
+      lifecycles,
+      Promise.resolve().then(() => schemaLifecycle(label, work, migrate)),
+    );
+  }
+
+  /**
+   * Every cleanup step is attempted even when the test or an earlier cleanup
+   * step fails; no error is swallowed.
+   */
+  async function schemaLifecycle(
+    label: string,
+    work: (source: DataSource) => Promise<void>,
+    migrate: boolean,
+  ): Promise<void> {
+    const admin = administration;
+    if (!admin?.isInitialized) {
+      throw new Error(
+        'Population integration has no verified administration connection.',
+      );
+    }
+    // Validates the name and draws a fresh ownership marker before any query;
+    // see OwnedSchema for the absent / ambiguous / created ownership rules.
+    const owned = new OwnedSchema(
+      admin,
+      `population_persistence_${label}_${process.pid}_${Date.now()}`,
+    );
+    const schema = owned.name;
+    let source: DataSource | undefined;
+    const failures: unknown[] = [];
+    try {
+      // Refuses a pre-existing name; creates the schema and its marker in one
+      // statement, so only a schema carrying this marker is ever dropped.
+      await owned.create();
+      source = new DataSource({
+        ...connectionOptions(),
+        schema,
+        entities: [...VILLAGE_ENTITIES, ...POPULATION_ENTITIES],
+        migrations: MIGRATIONS,
+        extra: {
+          options: `-c search_path=${schema}`,
+          max: 8,
+          ...boundedQueries(
+            SCHEMA_STATEMENT_TIMEOUT_MS,
+            SCHEMA_QUERY_TIMEOUT_MS,
+          ),
+        },
+      });
+      await source.initialize();
+      if (migrate) {
+        expect(await source.runMigrations()).toHaveLength(MIGRATIONS.length);
+        await insertVillage(source, VILLAGE);
+      }
+      await work(source);
+    } catch (error) {
+      failures.push(error);
+    } finally {
+      const cleanupFailed = (error: unknown) => {
+        failures.push(error);
+        cleanupFailures.push(error);
+      };
+      // Each step is attempted independently of the other's outcome.
+      // initialize() has settled here; a partially created pool is closed too.
+      if (source) await closeDataSource(source).catch(cleanupFailed);
+      // Marker-verified: a schema not carrying this lifecycle's marker is never
+      // dropped (the refusal is reported); a never-owned name is not touched.
+      await owned.drop().catch(cleanupFailed);
+    }
+    throwCollected(
+      failures,
+      'Population integration test and/or its schema cleanup failed.',
+    );
+  }
+
+  async function insertVillage(source: DataSource, id: string): Promise<void> {
+    const work = new IdentityUnitOfWork(source);
+    const villages = new TypeOrmVillageRepository(work);
+    await work.run((transaction) =>
+      villages.insert(syntheticVillage(id), transaction),
+    );
+  }
+
+  /** Handler on the real UnitOfWork with a synthetic same-transaction audit. */
+  async function compose(
+    source: DataSource,
+    options: { failAudit?: boolean } = {},
+  ) {
+    await source.query(
+      `CREATE TABLE IF NOT EXISTS synthetic_population_audit (
+         observation_id text NOT NULL REFERENCES population_observation(id),
+         reason text NOT NULL)`,
+    );
+    const work = new IdentityUnitOfWork(source);
+    const audit: PopulationObservationAudit = {
+      appendObservationAdmitted: async ({ target, reason, transaction }) => {
+        await work
+          .manager(transaction as TransactionContext)
+          .query(
+            'INSERT INTO synthetic_population_audit (observation_id, reason) VALUES ($1, $2)',
+            [target.id.value, reason],
+          );
+        if (options.failAudit) throw new Error('synthetic audit failure');
+      },
+    };
+    const repository = new TypeOrmPopulationObservationRepository(work);
+    const handler = new AdmitPopulationObservationHandler({
+      principalResolver: {
+        resolve: async () => ({ status: 'resolved', principal }),
+      },
+      authorization: { authorizeForCommit: async () => ({ effect: 'allow' }) },
+      unitOfWork: work,
+      idSupplier: {
+        next: () => PopulationObservationId.from(`population::${randomUUID()}`),
+      },
+      repository,
+      audit,
+    });
+    return { handler, repository, work };
+  }
+
+  const firstCount = (rows: unknown) => (rows as { n: number }[])[0].n;
+  /** Whole-table count. */
+  const count = async (source: DataSource, table: string) =>
+    firstCount(await source.query(`SELECT count(*)::int AS n FROM ${table}`));
+  /** Observations of one Village. */
+  const observationsIn = async (source: DataSource, villageId: string) =>
+    firstCount(
+      await source.query(
+        'SELECT count(*)::int AS n FROM population_observation WHERE village_id = $1',
+        [villageId],
+      ),
+    );
+  /** Audit rows of one Village, through their observation foreign key. */
+  const auditsIn = async (source: DataSource, villageId: string) =>
+    firstCount(
+      await source.query(
+        `SELECT count(*)::int AS n FROM synthetic_population_audit a
+           JOIN population_observation o ON o.id = a.observation_id
+          WHERE o.village_id = $1`,
+        [villageId],
+      ),
+    );
+  /** A case's own Village in the shared schema (VILLAGE_INSERT_STATEMENTS). */
+  async function ownVillage(source: DataSource, label: string) {
+    const id = `village::population/${label}`;
+    await insertVillage(source, id);
+    return id;
+  }
+
+  it(
+    'applies the migrations once and replays nothing',
+    async () => {
+      // The shared setup asserted that all MIGRATIONS ran exactly once.
+      await inSharedSchema(async (source) => {
+        expect(await source.runMigrations()).toHaveLength(0);
+        expect(
+          await source.query(
+            "SELECT to_regclass('population_observation') IS NOT NULL AS present",
+          ),
+        ).toEqual([{ present: true }]);
+      });
+    },
+    // No pending migration (table check, SELECT) + to_regclass.
+    sharedTestTimeout(3),
+  );
+
+  it(
+    'persists an exact observation and its audit evidence in one transaction',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const village = await ownVillage(source, 'exact');
+        const { handler, repository, work } = await compose(source);
+        const exact = '900719925474099312345678901234567890';
+
+        const result = await handler.execute(
+          command({ villageId: village, count: exact }),
+          trustedContext,
+        );
+
+        const [row] = await source.query(
+          `SELECT population_count::text AS count, reference_period_value,
+                reference_period_precision, source_reference, citation_context,
+                contextual_evidence, definition, coverage
+           FROM population_observation WHERE id = $1`,
+          [result.observationId.value],
+        );
+        expect(row).toEqual({
+          count: exact,
+          reference_period_value: '2000-07',
+          reference_period_precision: 'month',
+          source_reference: 'source::synthetic/census',
+          citation_context: 'Synthetic table 3, row 12',
+          contextual_evidence: 'sufficient',
+          definition: ' usual-resident ',
+          coverage: 'entire village boundary',
+        });
+        expect(await auditsIn(source, village)).toBe(1);
+        const restored = await work.run((transaction) =>
+          repository.findInVillage(
+            result.observationId,
+            VillageId.from(village),
+            transaction,
+          ),
+        );
+        expect(restored?.count.toString()).toBe(exact);
+      });
+    },
+    // Village, compose, write, SELECT, audit count, scoped lookup.
+    sharedTestTimeout(
+      VILLAGE_INSERT_STATEMENTS +
+        COMPOSE_STATEMENTS +
+        WRITE_STATEMENTS +
+        2 +
+        READ_STATEMENTS,
+    ),
+  );
+
+  it(
+    'round-trips zero, an unknown source and absent definition/coverage',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const village = await ownVillage(source, 'zero');
+        const { handler } = await compose(source);
+
+        const result = await handler.execute(
+          command({
+            villageId: village,
+            count: 0,
+            source: { state: 'unknown' },
+            definition: undefined,
+            coverage: undefined,
+          }),
+          trustedContext,
+        );
+
+        expect(result.outcome).toBe('accepted-incomplete');
+        expect(
+          await source.query(
+            `SELECT population_count::text AS count, source_state, source_reference,
+                  definition, coverage
+             FROM population_observation WHERE village_id = $1`,
+            [village],
+          ),
+        ).toEqual([
+          {
+            count: '0',
+            source_state: 'unknown',
+            source_reference: null,
+            definition: null,
+            coverage: null,
+          },
+        ]);
+      });
+    },
+    // Village, compose, write, SELECT.
+    sharedTestTimeout(
+      VILLAGE_INSERT_STATEMENTS + COMPOSE_STATEMENTS + WRITE_STATEMENTS + 1,
+    ),
+  );
+
+  it(
+    'enforces the real Village foreign key',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const { handler } = await compose(source);
+        const before = await count(source, 'population_observation');
+
+        await expect(
+          handler.execute(
+            command({ villageId: 'village::population/missing' }),
+            trustedContext,
+          ),
+        ).rejects.toMatchObject({ outcome: 'village-not-found' });
+        // Nothing was written anywhere in the table.
+        expect(await count(source, 'population_observation')).toBe(before);
+      });
+    },
+    // Compose, count, rejected write, count.
+    sharedTestTimeout(COMPOSE_STATEMENTS + 1 + WRITE_STATEMENTS + 1),
+  );
+
+  it(
+    'rolls back the observation when the required audit append fails',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const { handler } = await compose(source, { failAudit: true });
+        const observations = await count(source, 'population_observation');
+        const audits = await count(source, 'synthetic_population_audit');
+
+        await expect(
+          handler.execute(command(), trustedContext),
+        ).rejects.toMatchObject({ outcome: 'unavailable' });
+        // Neither the observation nor its audit row survived anywhere.
+        expect(await count(source, 'population_observation')).toBe(
+          observations,
+        );
+        expect(await count(source, 'synthetic_population_audit')).toBe(audits);
+      });
+    },
+    // Compose, 2 counts, rolled-back write, 2 counts.
+    sharedTestTimeout(COMPOSE_STATEMENTS + 2 + WRITE_STATEMENTS + 2),
+  );
+
+  it(
+    'keeps independent and competing same-period observations',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const village = await ownVillage(source, 'independent');
+        const { handler } = await compose(source);
+
+        await handler.execute(command({ villageId: village }), trustedContext);
+        await handler.execute(command({ villageId: village }), trustedContext);
+        await handler.execute(
+          command({ villageId: village, count: '1450' }),
+          trustedContext,
+        );
+
+        expect(
+          (
+            (await source.query(
+              'SELECT population_count::text AS count FROM population_observation WHERE village_id = $1 ORDER BY population_count',
+              [village],
+            )) as { count: string }[]
+          ).map((row) => row.count),
+        ).toEqual(['1200', '1200', '1450']);
+      });
+    },
+    // Village, compose, 3 writes, SELECT.
+    sharedTestTimeout(
+      VILLAGE_INSERT_STATEMENTS + COMPOSE_STATEMENTS + 3 * WRITE_STATEMENTS + 1,
+    ),
+  );
+
+  it(
+    'never creates rows for concurrent unchanged resubmissions',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const village = await ownVillage(source, 'resubmission');
+        const { handler } = await compose(source);
+        const created = await handler.execute(
+          command({ villageId: village }),
+          trustedContext,
+        );
+
+        // settleAll: no resubmission may outlive this case after a sibling fails.
+        const results = await settleAll(
+          Array.from({ length: 5 }, () =>
+            handler.execute(
+              command({
+                villageId: village,
+                intent: PopulationSubmissionIntent.UnchangedResubmission,
+                existingObservationId: created.observationId.value,
+              }),
+              trustedContext,
+            ),
+          ),
+          'Concurrent unchanged resubmissions failed.',
+        );
+
+        expect(
+          results.map((result) => [result.outcome, result.observationId.value]),
+        ).toEqual(
+          Array(5).fill([
+            'unchanged-resubmission',
+            created.observationId.value,
+          ]),
+        );
+        expect(await observationsIn(source, village)).toBe(1);
+        expect(await auditsIn(source, village)).toBe(1);
+      });
+    },
+    // Village, compose, write, 5 parallel lookups (longest path 4), 2 counts.
+    sharedTestTimeout(
+      VILLAGE_INSERT_STATEMENTS +
+        COMPOSE_STATEMENTS +
+        WRITE_STATEMENTS +
+        READ_STATEMENTS +
+        2,
+      true,
+    ),
+  );
+
+  it(
+    'keeps concurrent new observations as separate rows',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const village = await ownVillage(source, 'concurrent_new');
+        const { handler } = await compose(source);
+
+        // settleAll: neither write may outlive this case after the other fails.
+        await settleAll(
+          [
+            handler.execute(command({ villageId: village }), trustedContext),
+            handler.execute(command({ villageId: village }), trustedContext),
+          ],
+          'Concurrent new observations failed.',
+        );
+
+        expect(await observationsIn(source, village)).toBe(2);
+      });
+    },
+    // Village, compose, 2 parallel writes (longest path 5), count.
+    sharedTestTimeout(
+      VILLAGE_INSERT_STATEMENTS + COMPOSE_STATEMENTS + WRITE_STATEMENTS + 1,
+      true,
+    ),
+  );
+
+  it(
+    'rejects UPDATE, DELETE and TRUNCATE of persisted observations',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const village = await ownVillage(source, 'immutable');
+        const { handler } = await compose(source);
+        const created = await handler.execute(
+          command({ villageId: village }),
+          trustedContext,
+        );
+        const id = created.observationId.value;
+
+        await expect(
+          source.query(
+            'UPDATE population_observation SET population_count = 1 WHERE id = $1',
+            [id],
+          ),
+        ).rejects.toMatchObject(immutable);
+        await expect(
+          source.query('DELETE FROM population_observation WHERE id = $1', [
+            id,
+          ]),
+        ).rejects.toMatchObject(immutable);
+        await expect(
+          source.query('TRUNCATE population_observation CASCADE'),
+        ).rejects.toMatchObject(immutable);
+        expect(await observationsIn(source, village)).toBe(1);
+      });
+    },
+    // Village, compose, write, 3 rejected statements, count.
+    sharedTestTimeout(
+      VILLAGE_INSERT_STATEMENTS + COMPOSE_STATEMENTS + WRITE_STATEMENTS + 4,
+    ),
+  );
+
+  it.each([
+    [
+      'negative count',
+      { population_count: '-1' },
+      'ck_population_observation_count',
+    ],
+    [
+      'fractional count',
+      { population_count: '1.5' },
+      'ck_population_observation_count',
+    ],
+    [
+      'NaN count',
+      { population_count: 'NaN' },
+      'ck_population_observation_count',
+    ],
+    [
+      'unknown period without sufficient traceable context',
+      {
+        reference_period_state: 'unknown',
+        reference_period_value: null,
+        reference_period_precision: null,
+        contextual_evidence: 'insufficient',
+      },
+      'ck_population_observation_d08',
+    ],
+    [
+      'mismatched precision',
+      { reference_period_precision: 'year' },
+      'ck_population_observation_period',
+    ],
+    [
+      'blank coverage',
+      { coverage: '   ' },
+      'ck_population_observation_coverage',
+    ],
+  ])(
+    'rejects a raw row with %s at the database level',
+    async (_label, overrides, constraint) => {
+      await inSharedSchema(async (source) => {
+        const row: Record<string, string | null> = {
+          id: `population::raw/${randomUUID()}`,
+          village_id: VILLAGE,
+          population_count: '1200',
+          reference_period_state: 'known',
+          reference_period_value: '2000-07',
+          reference_period_precision: 'month',
+          source_state: 'traceable',
+          source_reference: 'source::raw',
+          citation_context: 'Raw citation',
+          contextual_evidence: 'sufficient',
+          definition: null,
+          coverage: null,
+          ...overrides,
+        };
+        const columns = Object.keys(row);
+
+        await expect(
+          source.query(
+            `INSERT INTO population_observation (${columns.join(', ')})
+             VALUES (${columns.map((_, index) => `$${index + 1}`).join(', ')})`,
+            Object.values(row),
+          ),
+        ).rejects.toMatchObject({ driverError: { code: '23514', constraint } });
+      });
+    },
+    // One rejected INSERT.
+    sharedTestTimeout(1),
+  );
+
+  it(
+    'enforces calendar-valid reference periods at the database level',
+    async () => {
+      const PERIOD = 'ck_population_observation_period';
+      const cases: [string, string, 'accepted' | typeof PERIOD][] = [
+        ['2024-02-29', 'day', 'accepted'],
+        ['2000-02-29', 'day', 'accepted'],
+        ['2024-04-30', 'day', 'accepted'],
+        ['2023-12-31', 'day', 'accepted'],
+        ['2024', 'year', 'accepted'],
+        ['2024-02', 'month', 'accepted'],
+        ['2023-02-29', 'day', PERIOD],
+        ['1900-02-29', 'day', PERIOD],
+        ['2023-02-31', 'day', PERIOD],
+        ['2024-02-30', 'day', PERIOD],
+        ['2024-04-31', 'day', PERIOD],
+        ['2024-00-10', 'day', PERIOD],
+        ['2024-13', 'month', PERIOD],
+        ['2024-02', 'year', PERIOD],
+      ];
+
+      await inSharedSchema(async (source) => {
+        const outcomes: [string, string, string][] = [];
+        for (const [value, precision] of cases) {
+          const outcome = await source
+            .query(
+              `INSERT INTO population_observation (
+               id, village_id, population_count, reference_period_state,
+               reference_period_value, reference_period_precision,
+               source_state, source_reference, citation_context,
+               contextual_evidence)
+             VALUES ($1, $2, '1200', 'known', $3, $4, 'traceable',
+                     'source::raw', 'Raw citation', 'sufficient')`,
+              [
+                `population::calendar/${randomUUID()}`,
+                VILLAGE,
+                value,
+                precision,
+              ],
+            )
+            .then(
+              () => 'accepted',
+              (error: {
+                driverError?: { code?: string; constraint?: string };
+              }) =>
+                error.driverError?.code === '23514'
+                  ? String(error.driverError.constraint)
+                  : `unexpected ${error.driverError?.code}`,
+            );
+          outcomes.push([value, precision, outcome]);
+        }
+
+        expect(outcomes).toEqual(cases);
+      });
+    },
+    // One INSERT per case.
+    sharedTestTimeout(14),
+  );
+
+  it(
+    'never lets NULL components satisfy the period or source checks',
+    async () => {
+      const PERIOD = 'ck_population_observation_period';
+      const SOURCE = 'ck_population_observation_source';
+      // Every row is valid except the fields under test, so only the named
+      // constraint can reject it. Known periods keep the D08 check TRUE.
+      const valid: Record<string, string | null> = {
+        population_count: '1200',
+        reference_period_state: 'known',
+        reference_period_value: '2000-07',
+        reference_period_precision: 'month',
+        source_state: 'traceable',
+        source_reference: 'source::raw',
+        citation_context: 'Raw citation',
+        contextual_evidence: 'sufficient',
+      };
+      const cases: [
+        string,
+        Record<string, string | null>,
+        'accepted' | typeof PERIOD | typeof SOURCE,
+      ][] = [
+        // POP02-R01B: known periods need explicit precision and value.
+        [
+          'known period with NULL precision',
+          { reference_period_precision: null },
+          PERIOD,
+        ],
+        [
+          'known year with NULL value',
+          { reference_period_precision: 'year', reference_period_value: null },
+          PERIOD,
+        ],
+        [
+          'known month with NULL value',
+          { reference_period_precision: 'month', reference_period_value: null },
+          PERIOD,
+        ],
+        [
+          'known day with NULL value',
+          { reference_period_precision: 'day', reference_period_value: null },
+          PERIOD,
+        ],
+        [
+          'known with NULL precision and value',
+          { reference_period_precision: null, reference_period_value: null },
+          PERIOD,
+        ],
+        [
+          'valid year',
+          {
+            reference_period_precision: 'year',
+            reference_period_value: '2000',
+          },
+          'accepted',
+        ],
+        ['valid month', {}, 'accepted'],
+        [
+          'valid day',
+          {
+            reference_period_precision: 'day',
+            reference_period_value: '2024-02-29',
+          },
+          'accepted',
+        ],
+        [
+          'unknown period with NULL components',
+          {
+            reference_period_state: 'unknown',
+            reference_period_value: null,
+            reference_period_precision: null,
+          },
+          'accepted',
+        ],
+        [
+          'unknown period carrying a value',
+          {
+            reference_period_state: 'unknown',
+            reference_period_value: '2000',
+            reference_period_precision: null,
+          },
+          PERIOD,
+        ],
+        // POP02-R04: traceable sources need explicit reference and citation.
+        [
+          'traceable with NULL source_reference',
+          { source_reference: null },
+          SOURCE,
+        ],
+        [
+          'traceable with NULL citation_context',
+          { citation_context: null },
+          SOURCE,
+        ],
+        [
+          'traceable with both NULL',
+          { source_reference: null, citation_context: null },
+          SOURCE,
+        ],
+        ['valid traceable source', {}, 'accepted'],
+        [
+          'unknown source with NULL fields',
+          {
+            source_state: 'unknown',
+            source_reference: null,
+            citation_context: null,
+          },
+          'accepted',
+        ],
+        [
+          'unknown source carrying a reference',
+          { source_state: 'unknown', citation_context: null },
+          SOURCE,
+        ],
+      ];
+
+      await inSharedSchema(async (source) => {
+        const outcomes: [string, Record<string, string | null>, string][] = [];
+        for (const [label, overrides] of cases) {
+          const row: Record<string, string | null> = {
+            id: `population::null-check/${randomUUID()}`,
+            village_id: VILLAGE,
+            ...valid,
+            ...overrides,
+          };
+          const columns = Object.keys(row);
+          const outcome = await source
+            .query(
+              `INSERT INTO population_observation (${columns.join(', ')})
+             VALUES (${columns.map((_, index) => `$${index + 1}`).join(', ')})`,
+              Object.values(row),
+            )
+            .then(
+              () => 'accepted',
+              (error: {
+                driverError?: { code?: string; constraint?: string };
+              }) =>
+                error.driverError?.code === '23514'
+                  ? String(error.driverError.constraint)
+                  : `unexpected ${error.driverError?.code}`,
+            );
+          outcomes.push([label, overrides, outcome]);
+        }
+
+        expect(outcomes).toEqual(cases);
+      });
+    },
+    // One INSERT per case.
+    sharedTestTimeout(16),
+  );
+
+  it(
+    'reverses safely only while no observation exists',
+    async () => {
+      await inIsolatedSchema('reversal', async (source) => {
+        // Empty: the reversal succeeds.
+        await source.undoLastMigration();
+        expect(
+          await source.query(
+            "SELECT to_regclass('population_observation') IS NULL AS absent",
+          ),
+        ).toEqual([{ absent: true }]);
+
+        // With an observation: re-apply, write, and the reversal is refused.
+        expect(await source.runMigrations()).toHaveLength(1);
+        const { handler } = await compose(source);
+        await handler.execute(command(), trustedContext);
+        await source.query('DROP TABLE synthetic_population_audit');
+
+        await expect(source.undoLastMigration()).rejects.toMatchObject({
+          driverError: { code: '55000' },
+        });
+        expect(await count(source, 'population_observation')).toBe(1);
+      });
+    },
+    REVERSAL_TEST_TIMEOUT,
+  );
+});

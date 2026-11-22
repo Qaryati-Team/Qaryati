@@ -6,17 +6,18 @@ on:
     branches: [main]
 permissions:
   contents: read
+# Shared by both jobs, so unit tests see the same environment as before.
+env:
+  DB_HOST: 127.0.0.1
+  DB_PORT: '5432'
+  DB_NAME: qaryati_ci_test
+  DB_USER: qaryati_dev
+  IDENTITY_TEST_ALLOW_SCHEMA: 'true'
+  SOURCE_TEST_ALLOW_SCHEMA: 'true'
 jobs:
-  foundation:
+  quality:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      DB_HOST: 127.0.0.1
-      DB_PORT: '5432'
-      DB_NAME: qaryati_ci_test
-      DB_USER: qaryati_dev
-      IDENTITY_TEST_ALLOW_SCHEMA: 'true'
-      SOURCE_TEST_ALLOW_SCHEMA: 'true'
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.1.0
@@ -25,6 +26,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck && npm run build && npm run lint && npm run format:check && npm test
+  integration:
+    needs: quality
+    runs-on: ubuntu-latest
+    # Worst-case bound, not a normal run: the CI-executed suites' Jest
+    # watchdogs total 44.5 min, the Compose health wait is capped at 3 min,
+    # and install, image build and teardown are allowed about 17 min.
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
       - name: Prepare isolated local configuration
         run: |
           db_password="$(openssl rand -hex 24)"
@@ -32,8 +47,10 @@ jobs:
           printf 'DB_PASSWORD=%s\n' "$db_password" >> "$GITHUB_ENV"
           printf 'DB_PASSWORD=%s\n' "$db_password" > .env
       - name: Build and start Compose services
+        # --wait blocks until the PostgreSQL 18 healthcheck reports healthy.
         run: docker compose up --build --wait --wait-timeout 180
       - name: Check health and real database integration
+        # test:integration runs every suite serially (--runInBand).
         run: |
           curl --fail http://127.0.0.1:3000/api/v1/health
           npm run test:integration

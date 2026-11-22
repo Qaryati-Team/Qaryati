@@ -1,6 +1,9 @@
 import { ConfigService } from '@nestjs/config';
 import { validateEnvironment } from '../src/config/environment';
-import { databaseOptions } from '../src/database/database-options';
+import {
+  DATABASE_MIGRATIONS,
+  databaseOptions,
+} from '../src/database/database-options';
 
 const environment = {
   DB_HOST: '127.0.0.1',
@@ -46,7 +49,23 @@ describe('Environment and database configuration', () => {
       migrationsRun: false,
       logging: false,
     });
-    expect(databaseOptions(config).entities).toHaveLength(11);
-    expect(databaseOptions(config).migrations).toHaveLength(4);
+    expect(databaseOptions(config).entities).toHaveLength(12);
+    expect(databaseOptions(config).migrations).toHaveLength(5);
+  });
+
+  it('registers migrations with unique timestamps in execution order', () => {
+    // TypeORM rejects duplicate names only, then sorts by the trailing
+    // 13-digit timestamp, so equal timestamps would make the order ambiguous.
+    const names = DATABASE_MIGRATIONS.map((migration) => migration.name);
+    const timestamps = names.map((name) => Number(name.slice(-13)));
+    expect(new Set(timestamps).size).toBe(timestamps.length);
+    expect([...timestamps].sort((a, b) => a - b)).toEqual(timestamps);
+    expect(names).toEqual([
+      'IdentityAccess1794740000000',
+      'VillagePersistence1794750000000',
+      'VillageNameRoleIntegrity1794760000000',
+      'AuditVillageCreated1794770000000',
+      'PopulationObservationPersistence1794780000000',
+    ]);
   });
 });
