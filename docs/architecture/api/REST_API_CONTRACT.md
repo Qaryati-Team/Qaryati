@@ -1,9 +1,10 @@
 # Phase 3 Step 3.4 — REST API Design and Contract Review
 
 - **Status:** PROPOSED — requires owner/team review. A merged documentation PR is **not** final API or technology approval.
+- **Implementation status (November 22, 2026):** exactly **one** operation, `POST /api/v1/villages`, is implemented. See [§2.1](#21-implemented-post-apiv1villages). Every other operation in this document and in the OpenAPI draft remains **PROPOSED / NOT IMPLEMENTED**.
 - **Date:** November 6, 2026
 - **E13 tool decision (November 8, 2026):** Project Owner explicitly selected **API-Dog** for documentation and approved the focused API-refinement direction M3-D10. The **exact 16-operation contract, schema fields and client credential flow remain PROPOSED**, and no API-Dog import or endpoint test has been performed. [E13 decision](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
-- **Design artifact:** [OpenAPI 3.1 JSON draft](openapi-proposal.json) (machine-readable, 14 path templates / 18 candidate operations / 31 schema definitions after optional W-scoped citation-state read refinement). This is a **design specification**, not application code.
+- **Design artifact:** [OpenAPI 3.1 JSON draft](openapi-proposal.json) (machine-readable, 14 path templates / 18 candidate operations / 33 schema definitions after optional W-scoped citation-state read refinement and the implemented `VillageCreationReceipt` and `ProblemResponse` schemas). This is a **design specification**, not application code.
 - **Authority:** [E12 restricted Phase 3 design authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md), already human-merged as PR #10.
 - **Related designs:** [ADR-001](../adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [Component architecture](../COMPONENT_AND_MODULE_ARCHITECTURE.md), [ADR-002](../adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md), [proposed ERD](../DATABASE_ERD_AND_DATA_INTEGRITY.md); **all remain PROPOSED unless an actual adoption decision is separately recorded.**
 - **Domain authority:** [D01–D16](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [37 PA + 56 PM cases](../../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md), [15 UCs](../../analysis/USE_CASES.md). CON-004 mandates `/api/v1`; CON-008 requires **API-Dog or an agreed equivalent**—export/import tooling decision is still pending.
@@ -23,7 +24,7 @@ Every path begins `/api/v1`. The table enumerates **all 18 operations in the Ope
 | Method | Route suffix after /api/v1 | Goal / major guard | Use Case |
 |---|---|---|---|
 | GET | `/villages` | Public-eligible search/filter/sort/cursor; D15 before query execution | UC-001 |
-| POST | `/villages` | `W` village scope; D01/D02 identifiable context + name; D11 audit | UC-004 |
+| POST | `/villages` | **IMPLEMENTED** ([§2.1](#21-implemented-post-apiv1villages)): `W` creation scope; D01/D02 identifiable context + name; D11 audit | UC-004 |
 | GET | `/villages/{villageId}` | Eligible record+fields only; no source/principal leaks | UC-002 |
 | PATCH | `/villages/{villageId}` | `W` and `expectedRevision`; D07 geography/context; D11 audit | UC-005 |
 | GET | `/villages/{villageId}/population-observations` | All eligible independent history, conflicts and incomplete context | UC-003 |
@@ -46,6 +47,70 @@ The two citation-attachment routes remain **optional candidate hosts** rather th
 No standalone `/conflict-resolutions` or `/enrichment` route: UC-012 conflict/incompleteness stays inside authorized writes and UC-009 external enrichment stays inside a selected host operation. A future external API adapter must actually improve village information while containing failure, but provider, host and source rights are still unselected. No public registration, mandatory `/login`, broad user CRUD or unapproved admin route is implied by UC-010/015.
 
 **Deferred interface candidates (not in the OpenAPI draft):** bounded `G` audit inspection and D14 scoped `S` access assignment could use API endpoints **or** an authorized operational procedure. Neither requires a standalone public API by policy and neither can execute without U01 real evidence. Their actual interface, recipient scopes and auth design belong to ADR-003.
+
+## 2.1 Implemented: `POST /api/v1/villages`
+
+This is the only implemented operation. `VillageController` (`src/modules/village/interface/http/`) is a thin adapter over the existing `CreateVillageHandler`. Admission, authorization, persistence and audit are unchanged and stay in the application layer.
+
+### Request
+
+The body is the `VillageCreate` schema, which mirrors the `CreateVillageCommand` application contract:
+- `names[]`: `text`, `roles[]` and an optional `context` with `language`, `script` and `temporalContext`;
+- `identityContext`: `status` `resolved` with `facts[]`, or `unresolved` with an optional `reason` and optional `facts[]`;
+- `geography.administrativeAffiliation`: a `state`, plus `place` when the state is `known` or `not-verified`;
+- `geography.proximity`: a `state`, plus `places[]` when the state is `known` or `not-verified`;
+- `changeReason`.
+
+### Response
+
+| Status | When |
+|---|---|
+| `201` | The Village and its `VillageCreated` audit evidence committed together. Body `{ "villageId": "<opaque id>" }` only, with `Cache-Control: no-store`. |
+| `400` | The body is malformed (the HTTP DTO validation listed below failed). |
+| `401` | The bearer session is missing, unknown, expired or revoked, or several `Authorization` headers were sent. |
+| `403` | The application returned `not-authorized`. |
+| `409` | The application returned `village-id-conflict`. |
+| `422` | The application returned `invalid-village`. |
+| `503` | The application returned `unavailable` (persistence, authority or mandatory audit failed, and the transaction rolled back), or authentication was unavailable. |
+| `500` | Anything else; the detail is generic. |
+
+All error bodies are `application/problem+json` with `type`, `title`, `status` and `detail`, which is the `ProblemResponse` schema. The richer proposed `Problem` fields `code`, `invalidParams` and `requestId` are **not implemented**.
+
+### Validation split
+
+The HTTP DTOs (class-validator, global `ValidationPipe` with `whitelist` and `forbidNonWhitelisted`) check structure only. They reject with `400`:
+- wrong types, unsupported enums and explicit `null`;
+- missing required fields;
+- arrays where an object is expected;
+- unknown properties at any depth;
+- fields a state does not allow: a `place` or `places` for `unknown`/`not-applicable`, a missing one for `known`/`not-verified`, and a `reason` on a `resolved` identity.
+
+Domain invariants are not duplicated at the HTTP layer and return `422`:
+- blank text;
+- empty `names`, `roles`, `facts` or `places`;
+- no `current-common` name (D02);
+- an unresolved identity (D01).
+
+### Security boundaries
+
+- **Trusted context:** obtained only from the global `AuthenticationGuard`, through `authenticatedRequest(request).context`.
+- **Nothing caller-supplied is trusted:** body fields such as `actorId`, `principalId`, `roles`, `permissions`, `scope`, `villageId` or timestamps are rejected as unknown properties. Headers such as `x-role` or `x-actor-id` are ignored.
+- **Authorization:** the exact `Create Village Information` / `W` / `Village Information` grant with a trusted creation scope. It is evaluated inside the creation transaction and revalidated at commit (D09 default deny).
+- **Order of checks:** authentication and request validation run before the handler. Inside the handler, authorization runs before domain admission. An unauthorized caller therefore never reaches persistence or audit, and gets `403` even for domain-invalid content.
+- **Atomic audit:** the Village row and its `VillageCreated` audit commit atomically. A failed or missing audit rolls the transaction back (D11).
+
+### Verification
+
+- `test/village-http.spec.ts`: HTTP tests through the real route, guard, pipe and filter, using synthetic sessions and grants.
+- `test/village-http.integration.ts`: the same route against real PostgreSQL, with the real policy, repository and `AuditModule`. It runs in the CI integration job.
+
+### Limits that remain
+
+- **Session provisioning:** there is no session issuance, login or provisioning endpoint. Sessions exist only through out-of-band provisioning, and the tests use synthetic ones. The `ProposedBearer` security scheme describes the transport only.
+- **U01:** real grant appointments are still missing, so only synthetic grants exist.
+- **U02 and U04:** unchanged. The receipt exposes only the generated ID.
+- **Not implemented:** `GET /villages` or any public projection.
+- **API-Dog:** no import or publication has been performed.
 
 ## 3. Request and response schemas
 
@@ -201,7 +266,7 @@ An otherwise valid authentication credential **grants zero protected permissions
 | Invalid query and structured errors | FR-006/025/026 | Stable parameters/error format, no private-data leakage |
 | External integration errors | FR-020/NFR-001–005 | Host behavior remains useful/controlled; no rights-blind automatic import |
 
-All cases currently remain **NOT EXECUTED — SPECIFICATION ONLY**. The implementation phase will turn approved contract examples into unit, HTTP/integration and security tests; actual measurements/k6 are later work.
+All cases currently remain **NOT EXECUTED — SPECIFICATION ONLY**, except the `POST /api/v1/villages` HTTP cases recorded in [§2.1](#21-implemented-post-apiv1villages) (D02 creation without a current/common name, D11 audit failure and rollback, and caller-supplied authority). The implementation phase will turn approved contract examples into unit, HTTP/integration and security tests; actual measurements/k6 are later work.
 
 ## 8. Open decisions and M3 acceptance questions
 

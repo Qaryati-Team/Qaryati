@@ -4,7 +4,7 @@
     "title": "Qaryati — REST API Contract (DESIGN PROPOSAL)",
     "version": "0.0.0-design",
     "summary": "Step 3.4 proposed API, not a live service or agreed final contract.",
-    "description": "E12 design documents only. Public read schemas are CONDITIONAL on U02 field approval; protected operations are CONDITIONAL on real U01 grants/scopes and later security decision ADR-003. U04 real source rights are unresolved. No backend, migrations, tokens or real data have been issued. M3-F02/F03/F05 proposed refinement: append-only citation evidence with separate head concurrency, typed audit-target integrity and operation-specific status sets. This is still not approved for implementation. E13 accepted technical directions, but final detailed M3/OpenAPI review pending. Public GET schemas deliberately exclude authenticated writer evidenceVersion; create/revise responses use authenticated receipt schemas. Two optional protected citation-head GET helpers provide concurrency read after lost writer receipt; require explicit W Maintain Source Attribution scope and are not public, operational or accepted final API."
+    "description": "E12 design documents only. Public read schemas are CONDITIONAL on U02 field approval; protected operations are CONDITIONAL on real U01 grants/scopes and later security decision ADR-003. U04 real source rights are unresolved. No backend, migrations, tokens or real data have been issued. M3-F02/F03/F05 proposed refinement: append-only citation evidence with separate head concurrency, typed audit-target integrity and operation-specific status sets. This is still not approved for implementation. E13 accepted technical directions, but final detailed M3/OpenAPI review pending. Public GET schemas deliberately exclude authenticated writer evidenceVersion; create/revise responses use authenticated receipt schemas. Two optional protected citation-head GET helpers provide concurrency read after lost writer receipt; require explicit W Maintain Source Attribution scope and are not public, operational or accepted final API. Implementation status: exactly one operation, POST /api/v1/villages, is IMPLEMENTED (x-implementation-status) with the VillageCreate, VillageCreationReceipt and ProblemResponse schemas; every other operation remains a PROPOSED design."
   },
   "servers": [
     {
@@ -145,12 +145,12 @@
         "tags": [
           "Village"
         ],
-        "summary": "Create identified village with name uses",
+        "summary": "Create identified village with name uses (IMPLEMENTED)",
         "operationId": "createVillage",
-        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "description": "IMPLEMENTED (UC-004). Authentication: a revocable server-side session presented as `Authorization: Bearer <opaque token>`, checked by the global AuthenticationGuard; sessions are provisioned out of band and no token-issuance endpoint exists. Authorization: the exact Create Village Information / W / Village Information grant with a trusted creation scope, evaluated inside the creation transaction and revalidated at commit (D09 default deny). The Village row and its VillageCreated audit evidence commit atomically or not at all (D11). Processing order: 401/503 authentication, then 400 request validation, then 403 authorization, then 422 domain admission, then 409/503 persistence and audit.",
         "requestBody": {
           "required": true,
-          "description": "Request data; identity/privileges never accepted from client fields.",
+          "description": "Content-only creation intent; identity and privileges are never accepted from client fields or headers.",
           "content": {
             "application/json": {
               "schema": {
@@ -166,102 +166,101 @@
         ],
         "responses": {
           "201": {
-            "description": "Accepted content under all applicable guards (hypothetical)",
+            "description": "Village and VillageCreated audit committed together.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VillageView"
+                  "$ref": "#/components/schemas/VillageCreationReceipt"
                 }
               }
             }
           },
           "400": {
-            "description": "Standardized problem response; safe details only",
+            "description": "Malformed body: wrong type or enum, missing or state-forbidden field, or unknown property at any depth. `detail` lists the validation messages without echoing submitted values.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "Standardized problem response; safe details only",
+            "description": "Missing, duplicated, unknown, expired or revoked bearer session.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           },
           "403": {
-            "description": "Standardized problem response; safe details only",
+            "description": "Authenticated principal lacks the exact Create Village grant; nothing is persisted or audited.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Standardized problem response; safe details only",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           },
           "409": {
-            "description": "Standardized problem response; safe details only",
+            "description": "The generated Village ID already exists; the transaction is rolled back.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           },
           "422": {
-            "description": "Standardized problem response; safe details only",
+            "description": "Domain admission failed (for example a blank name or reason, no current-common name, an unresolved identity, or empty facts/places).",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Throttled request; safe retry guidance only, no private metadata.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           },
           "500": {
-            "description": "Standardized problem response; safe details only",
+            "description": "Unexpected failure; generic detail only.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication, authorization, persistence or mandatory audit evidence unavailable; the transaction is rolled back and the detail is generic.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           }
         },
-        "x-policy-guard": "W; D01/D02 required contextual identity and current/common name; D11 atomic audit",
+        "x-policy-guard": "W; D01 resolved identity and D02 current/common name; D09 commit-time authorization; D11 atomic audit",
         "x-unresolved-gates": [
-          "U01 scope evidence",
-          "U02 response projection"
+          "U01 real grant appointments (synthetic grants only so far)",
+          "U02 response projection (receipt exposes only villageId)"
         ],
-        "x-policy-gate": "Requires real D09 scoped authority; pending U01 where operational grants apply and U04 for any real sources."
+        "x-policy-gate": "Requires real D09 scoped authority; pending U01 where operational grants apply and U04 for any real sources.",
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/api/v1/villages/{villageId}": {
@@ -2323,73 +2322,188 @@
       },
       "VillageCreate": {
         "type": "object",
+        "description": "IMPLEMENTED request body of POST /api/v1/villages (UC-004). Mirrors the CreateVillageCommand application contract. Unknown properties at any depth are rejected with 400; no actor, principal, role, permission, scope, Village ID or timestamp is accepted from the caller. Blank/empty values pass HTTP validation and are rejected by the Village domain as 422. Admission additionally requires a resolved identity (D01) and at least one current-common name (D02).",
         "properties": {
-          "identityContext": {
-            "type": "string",
-            "minLength": 1
-          },
           "names": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/NameUse"
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "roles": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "current-common",
+                      "english",
+                      "alternative",
+                      "transliterated",
+                      "historical"
+                    ]
+                  }
+                },
+                "context": {
+                  "type": "object",
+                  "properties": {
+                    "language": {
+                      "type": "string"
+                    },
+                    "script": {
+                      "type": "string"
+                    },
+                    "temporalContext": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "text",
+                "roles"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "identityContext": {
+            "type": "object",
+            "description": "`facts` is required when status is `resolved`; `reason` is allowed only when status is `unresolved`. An unresolved identity is structurally valid but not admissible (422).",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "resolved",
+                  "unresolved"
+                ]
+              },
+              "facts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "place",
+                        "administrative-affiliation",
+                        "geographic-context"
+                      ]
+                    },
+                    "description": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "description"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "reason": {
+                "type": "string"
+              }
             },
-            "minItems": 1
+            "required": [
+              "status"
+            ],
+            "additionalProperties": false
           },
-          "administrativeAffiliations": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "placeLabel": {
-                  "type": "string",
-                  "minLength": 1
+          "geography": {
+            "type": "object",
+            "properties": {
+              "administrativeAffiliation": {
+                "type": "object",
+                "description": "`place` is required for `known`/`not-verified` and rejected for `unknown`/`not-applicable`.",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "known",
+                      "unknown",
+                      "not-applicable",
+                      "not-verified"
+                    ]
+                  },
+                  "place": {
+                    "type": "object",
+                    "properties": {
+                      "designation": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "designation"
+                    ],
+                    "additionalProperties": false
+                  }
                 },
-                "context": {
-                  "type": "string"
-                }
+                "required": [
+                  "state"
+                ],
+                "additionalProperties": false
               },
-              "required": [
-                "placeLabel"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "geographicRelationships": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "relationType": {
-                  "type": "string",
-                  "minLength": 1
+              "proximity": {
+                "type": "object",
+                "description": "`places` is required for `known`/`not-verified` and rejected for `unknown`/`not-applicable`.",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "known",
+                      "unknown",
+                      "not-applicable",
+                      "not-verified"
+                    ]
+                  },
+                  "places": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "designation": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "designation"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
                 },
-                "placeLabel": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "context": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "relationType",
-                "placeLabel"
-              ],
-              "additionalProperties": false
-            }
+                "required": [
+                  "state"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "administrativeAffiliation",
+              "proximity"
+            ],
+            "additionalProperties": false
           },
           "changeReason": {
-            "type": "string",
-            "minLength": 1
+            "type": "string"
           }
         },
         "required": [
-          "identityContext",
           "names",
+          "identityContext",
+          "geography",
           "changeReason"
         ],
-        "additionalProperties": false,
-        "description": "At least one name role current/common is required at admission. Server checks context and roles transactionally; JSON Schema cannot enforce all cross-row constraints."
+        "additionalProperties": false
       },
       "VillagePatch": {
         "type": "object",
@@ -3315,6 +3429,49 @@
           "evidenceVersion"
         ],
         "description": "PROPOSED authenticated source-attribution W-scoped concurrency read only. Not public R or G audit inspection; no citations, private source contacts, principal or audit records."
+      },
+      "VillageCreationReceipt": {
+        "type": "object",
+        "description": "IMPLEMENTED protected 201 receipt. Only the server-generated opaque Village ID; no entity, actor, transaction or audit details. Sent with Cache-Control: no-store.",
+        "properties": {
+          "villageId": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "villageId"
+        ],
+        "additionalProperties": false
+      },
+      "ProblemResponse": {
+        "type": "object",
+        "description": "IMPLEMENTED error body produced today by the global HttpExceptionFilter (application/problem+json). The richer proposed `Problem` schema (code, invalidParams, requestId) is NOT implemented.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail"
+        ],
+        "additionalProperties": false
       }
     },
     "securitySchemes": {
