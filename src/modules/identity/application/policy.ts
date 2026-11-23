@@ -2,7 +2,10 @@ import type {
   TransactionContext,
   TrustedPrincipal,
 } from '../../../common/application/security-context';
-import type { CreateVillageAuthorization } from '../../village/application/create-village.ports';
+import {
+  CREATE_VILLAGE_AUTHORIZATION_REQUEST,
+  type CreateVillageAuthorization,
+} from '../../village/application/create-village.ports';
 import { AuthenticationService, AuthenticatedIdentity } from './authentication';
 import {
   AuthorizationDeniedError,
@@ -18,7 +21,10 @@ export interface AuthorizationContext {
   readonly transaction: TransactionContext;
 }
 export interface TransactionParticipation {
-  register(transaction: TransactionContext, check: () => Promise<void>): void;
+  registerAuthorization(
+    transaction: TransactionContext,
+    check: () => Promise<void>,
+  ): void;
   deny(transaction: TransactionContext): void;
 }
 export interface AuthorityState {
@@ -50,29 +56,16 @@ export class PolicyDecision {
 
   async evaluate(
     input: PolicyRequest,
-    context: AuthorizationContext,
+    { principal, transaction }: AuthorizationContext,
   ): Promise<PolicyResult> {
     try {
-      if (!validRequest(input)) throw new AuthorizationDeniedError();
       const request: PolicyRequest = structuredClone(input);
-      await this.state.lock(context.transaction);
+      const identity = this.authentication.identity(principal);
+      if (!identity || !validRequest(request))
+        throw new AuthorizationDeniedError();
+      const isCreation = request.operation === 'Create Village Information';
+      await this.state.lock(transaction);
       const check = async () => {
-        const identity = this.authentication.identity(context.principal);
-        const now = await this.state.now(context.transaction);
-        if (
-          !identity ||
-          !(await this.state.activeIdentity(identity, context.transaction, now))
-        )
-          throw new AuthorizationDeniedError();
-        const matches = (
-          await this.state.authorities(
-            identity.principalId,
-            context.transaction,
-          )
-        ).filter((g) =>
-          matchingAuthority(request, g, identity.principalId, now),
-        );
-        if (matches.length !== 1) throw new AuthorizationDeniedError();
         if (
           ['S', 'T_C', 'G'].includes(request.permission) &&
           !this.privilegedDevelopmentFixtures
@@ -81,20 +74,57 @@ export class PolicyDecision {
         if (request.permission === 'V') {
           const editors = await this.state.materialEditors(
             request,
-            context.transaction,
+            transaction,
           );
           if (!editors || editors.includes(identity.principalId))
             throw new AuthorizationDeniedError();
         }
+        const grants = await this.state.authorities(
+          identity.principalId,
+          transaction,
+        );
+        const now = await this.state.now(transaction);
+        if (!(await this.state.activeIdentity(identity, transaction, now)))
+          throw new AuthorizationDeniedError();
+        const matches = grants.filter((grant) =>
+          isCreation
+            ? matchesCreationAuthority(grant, identity.principalId, now)
+            : matchingAuthority(request, grant, identity.principalId, now),
+        );
+        if (
+          matches.length !== 1 ||
+          (isCreation &&
+            !matchingAuthority(request, matches[0], identity.principalId, now))
+        )
+          throw new AuthorizationDeniedError();
+        return matches[0].id;
       };
-      await check();
-      this.transactions.register(context.transaction, check);
+      const grantId = await check();
+      this.transactions.registerAuthorization(transaction, async () => {
+        if ((await check()) !== grantId) throw new AuthorizationDeniedError();
+      });
       return { effect: 'allow' };
     } catch {
-      this.transactions.deny(context.transaction);
+      this.transactions.deny(transaction);
       return { effect: 'deny' };
     }
   }
+}
+
+function matchesCreationAuthority(
+  grant: EffectiveAuthority,
+  principalId: string,
+  now: number,
+): boolean {
+  return (
+    grant?.scope?.kind === 'creation' &&
+    matchingAuthority(
+      { ...CREATE_VILLAGE_AUTHORIZATION_REQUEST, scope: grant.scope },
+      grant,
+      principalId,
+      now,
+    )
+  );
 }
 
 export class CreationScopeResolver {
@@ -121,13 +151,8 @@ export class CreationScopeResolver {
         throw new AuthorizationDeniedError();
       const grants = (
         await this.state.authorities(identity.principalId, context.transaction)
-      ).filter(
-        (g) =>
-          g.operation === 'Create Village Information' &&
-          g.permission === 'W' &&
-          g.informationType === 'Village Information' &&
-          g.scope?.kind === 'creation' &&
-          matchingAuthority(g, g, identity.principalId, now),
+      ).filter((grant) =>
+        matchesCreationAuthority(grant, identity.principalId, now),
       );
       if (grants.length !== 1 || grants[0].scope.kind !== 'creation')
         throw new AuthorizationDeniedError();
@@ -165,7 +190,10 @@ export class CreateVillagePolicy implements CreateVillageAuthorization {
     const context = { principal, transaction };
     const scope = await this.scopes.resolve(context);
     return scope.effect === 'resolved'
-      ? this.policy.evaluate({ ...request, scope: scope.scope }, context)
+      ? this.policy.evaluate(
+          { ...CREATE_VILLAGE_AUTHORIZATION_REQUEST, scope: scope.scope },
+          context,
+        )
       : { effect: 'deny' };
   }
 }

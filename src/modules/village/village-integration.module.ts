@@ -16,7 +16,7 @@ import { VillageController } from './interface/http/village.controller';
 
 @Module({})
 export class VillageIntegrationModule {
-  /** A future AUD-01 module must export IMPORTANT_CHANGE_EVIDENCE; absence denies writes. */
+  /** AuditModule supplies IMPORTANT_CHANGE_EVIDENCE. Writes fail closed without it. */
   static register(
     auditImports: NonNullable<ModuleMetadata['imports']> = [],
   ): DynamicModule {

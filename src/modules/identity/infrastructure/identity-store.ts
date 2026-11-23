@@ -112,7 +112,8 @@ export class IdentityStore implements SessionStore, AuthorityState {
     );
     return (
       row?.sessionId === identity.sessionId &&
-      row.principalId === identity.principalId
+      row.principalId === identity.principalId &&
+      row.kind === identity.kind
     );
   }
   async authorities(

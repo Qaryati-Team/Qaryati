@@ -77,7 +77,7 @@ export async function identityFixture(privileged = false) {
       fn: (manager: EntityManager) => Promise<unknown>,
     ) => {
       expect(isolation).toBe('READ COMMITTED');
-      const result = await fn({} as EntityManager);
+      const result = await fn({ query: jest.fn() } as unknown as EntityManager);
       commits();
       return result;
     },
