@@ -9,6 +9,7 @@ import {
   SessionIssuer,
 } from '../src/modules/identity/application/authentication';
 import { PolicyDecision } from '../src/modules/identity/application/policy';
+import { AuthorizationDeniedError } from '../src/modules/identity/domain/authorization';
 import {
   AuthorityEntity,
   IDENTITY_ENTITIES,
@@ -258,6 +259,157 @@ const enabled = citationDatabaseEnabled(process.env);
       ).toBe(1);
       expect(f.observations.length).toBeGreaterThan(4);
     });
+    it.each(['Knowledge W', 'Source Attribution W'] as const)(
+      'SEC-02 rolls back all integrated writes when %s expires before final authorization',
+      async (permission) => {
+        const f = await fixture(),
+          audit = f.options.knowledgeAudit!;
+        const expiringGrant = f.grantIds[permission === 'Knowledge W' ? 0 : 1];
+        const trace: string[] = [];
+        const authorizationErrors: unknown[] = [];
+        let registrationCounts:
+          { business: number; authorization: number } | undefined;
+        let queries: jest.SpyInstance | undefined;
+        const register = jest.spyOn(f.work, 'register');
+        const originalAuthorization = f.work.registerAuthorization.bind(f.work);
+        // Observe the REAL registered PolicyDecision checks without replacing
+        // their decisions, IAM state, clock or transaction finalization.
+        const registerAuthorization = jest
+          .spyOn(f.work, 'registerAuthorization')
+          .mockImplementation((tx, check) =>
+            originalAuthorization(tx, async () => {
+              trace.push('final-authorization');
+              expect(trace).toContain('database-confirmed-expiration');
+              expect(
+                queries!.mock.calls.some(
+                  ([sql]) => sql === 'SET CONSTRAINTS ALL IMMEDIATE',
+                ),
+              ).toBe(true);
+              try {
+                await check();
+              } catch (error) {
+                authorizationErrors.push(error);
+                throw error;
+              }
+            }),
+          );
+        try {
+          const service = createKnowledgeCreationIntegration({
+            ...f.options,
+            knowledgeAudit: {
+              ...audit,
+              append: async (...args) => {
+                await audit.append(...args);
+                const tx = args[4],
+                  manager = f.work.manager(tx);
+                // This is the same physical transaction, so unlike a separate
+                // DataSource read it can observe every uncommitted write.
+                const [written] = await manager.query(
+                  `SELECT
+                  (SELECT count(*)::int FROM knowledge_claim WHERE id=$1) AS claims,
+                  (SELECT count(*)::int FROM knowledge_revision WHERE claim_id=$1) AS revisions,
+                  (SELECT count(*)::int FROM knowledge_claim_village WHERE claim_id=$1) AS villages,
+                  (SELECT count(*)::int FROM knowledge_citation_event WHERE claim_id=$1) AS events,
+                  (SELECT evidence_version::text FROM knowledge_citation_head WHERE claim_id=$1) AS head,
+                  (SELECT count(*)::int FROM synthetic_integrated_knowledge_audit WHERE claim_id=$1) AS knowledge_audit,
+                  (SELECT count(*)::int FROM synthetic_knowledge_citation_audit a
+                    JOIN knowledge_citation_event e ON e.event_id=a.event_id WHERE e.claim_id=$1) AS citation_audit,
+                  (SELECT count(*)::int FROM iam_authority WHERE id IN ($2,$3)
+                    AND NOT revoked AND "validFrom" <= clock_timestamp()
+                    AND "expiresAt" > clock_timestamp()) AS live_grants`,
+                  [newId.value, ...f.grantIds],
+                );
+                expect(written).toEqual({
+                  claims: 1,
+                  revisions: 1,
+                  villages: 1,
+                  events: 2,
+                  head: '2',
+                  knowledge_audit: 1,
+                  citation_audit: 2,
+                  live_grants: 2,
+                });
+                trace.push('all-writes-with-valid-permissions');
+                queries = jest.spyOn(manager, 'query');
+                // Registered during the business callback, BEFORE SEC-02 closes
+                // registration. Existing participation/source-use callbacks are
+                // allowed to run, but must not register more checks afterward.
+                f.work.register(tx, async () => {
+                  registrationCounts = {
+                    business: register.mock.calls.length,
+                    authorization: registerAuthorization.mock.calls.length,
+                  };
+                  expect(trace).not.toContain('final-authorization');
+                  // Change only the synthetic fixture grant's deadline, not its
+                  // validity decision. At this point all writes are complete.
+                  // Natural passage of the database clock then expires it.
+                  const changed: [unknown[], number] = await manager.query(
+                    `UPDATE iam_authority SET "expiresAt" = clock_timestamp() + interval '1 second'
+                     WHERE id=$1 RETURNING id`,
+                    [expiringGrant],
+                  );
+                  expect(changed[1]).toBe(1);
+                  trace.push('expiry-scheduled-after-writes');
+                  // Compute the wait from the persisted deadline IN PostgreSQL.
+                  // No JS clock, mock time or early forced authorization denial.
+                  // One bounded ~1s wait stays below the helper's 5s SQL timeout.
+                  await manager.query(
+                    `SELECT pg_sleep(GREATEST(0,
+                    EXTRACT(EPOCH FROM ("expiresAt" - clock_timestamp()))) + 0.05)
+                    FROM iam_authority WHERE id=$1`,
+                    [expiringGrant],
+                  );
+                  const [expired] = await manager.query(
+                    `SELECT
+                    "expiresAt" <= clock_timestamp() AS expired, revoked
+                    FROM iam_authority WHERE id=$1`,
+                    [expiringGrant],
+                  );
+                  expect(expired).toEqual({ expired: true, revoked: false });
+                  trace.push('database-confirmed-expiration');
+                });
+              },
+            },
+          });
+          const result = await service.create(input(), f.login.context);
+          expect(result.status).not.toBe('admitted');
+          expect(result).not.toHaveProperty('claimId');
+          expect(trace.slice(0, 3)).toEqual([
+            'all-writes-with-valid-permissions',
+            'expiry-scheduled-after-writes',
+            'database-confirmed-expiration',
+          ]);
+          expect(trace[3]).toBe('final-authorization');
+          expect(authorizationErrors).toHaveLength(1);
+          expect(authorizationErrors[0]).toBeInstanceOf(
+            AuthorizationDeniedError,
+          );
+          expect(registrationCounts).toEqual({
+            business: register.mock.calls.length,
+            authorization: registerAuthorization.mock.calls.length,
+          });
+          expect(registerAuthorization).toHaveBeenCalled();
+          expect(await counts()).toEqual(empty);
+          expect(
+            await db.source.query(
+              'SELECT * FROM synthetic_knowledge_citation_audit',
+            ),
+          ).toEqual([]);
+          // Unrelated pre-existing synthetic claim remains: no destructive cleanup
+          // or partial-success receipt can substitute for transaction rollback.
+          expect(
+            await db.source.query(
+              "SELECT id FROM knowledge_claim WHERE id='synthetic:claim'",
+            ),
+          ).toEqual([{ id: 'synthetic:claim' }]);
+        } finally {
+          queries?.mockRestore();
+          registerAuthorization.mockRestore();
+          register.mockRestore();
+        }
+      },
+      20000,
+    );
     it.each([
       'adequate',
       'source-use',
