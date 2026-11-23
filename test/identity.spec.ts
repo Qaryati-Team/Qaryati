@@ -8,6 +8,7 @@ import {
   SessionIssuer,
   tokenDigest,
 } from '../src/modules/identity/application/authentication';
+import { PopulationAdmissionPolicy } from '../src/modules/identity/application/population-admission-policy';
 import {
   PublicEligibility,
   PublicQuery,
@@ -24,6 +25,7 @@ import {
   Responsibility,
 } from '../src/modules/identity/domain/authorization';
 import { Principal } from '../src/modules/identity/domain/principal';
+import { VillageId } from '../src/modules/village/domain';
 import {
   authority,
   CREATE_REQUEST,
@@ -198,6 +200,21 @@ describe('D09 exact policy and commit-critical participation', () => {
     expect(await f.evaluate()).toEqual({ effect: 'allow' });
     expect(f.state.authorities).toHaveBeenCalledTimes(2);
     expect(f.commits).toHaveBeenCalledTimes(1);
+  });
+  it('rejects late registration even when a commit check catches the error', async () => {
+    const f = await identityFixture();
+    const lateCheck = jest.fn();
+    await expect(
+      f.work.run(async (transaction) => {
+        f.work.register(transaction, async () => {
+          expect(() => f.work.register(transaction, lateCheck)).toThrow(
+            'Authorization denied',
+          );
+        });
+      }),
+    ).rejects.toThrow('Authorization denied');
+    expect(lateCheck).not.toHaveBeenCalled();
+    expect(f.commits).not.toHaveBeenCalled();
   });
   it.each([
     'missing',
@@ -383,6 +400,46 @@ describe('D09 exact policy and commit-critical participation', () => {
     }
     f.data.editors = ['another-author'];
     expect((await f.evaluate(req)).effect).toBe('allow');
+  });
+});
+
+describe('Prepared initial Population admission policy', () => {
+  it('uses only exact Population W for the resolved Village and rechecks it before commit', async () => {
+    const f = await identityFixture();
+    const adapter = new PopulationAdmissionPolicy(f.policy, f.work);
+    const village = VillageId.from('synthetic-village');
+    const grant = authority({
+      operation: 'Add / Correct Population',
+      permission: 'W',
+      informationType: 'Population Information',
+      scope: { kind: 'village', villageId: village.value },
+    });
+    f.data.grants = [grant];
+    const authorize = (id: VillageId) =>
+      f.work.run((transaction) =>
+        adapter.authorizeForCommit(id, f.resolved.principal, transaction),
+      );
+
+    await expect(authorize(village)).resolves.toEqual({ effect: 'allow' });
+    await expect(authorize(VillageId.from('other-village'))).rejects.toThrow(
+      'Authorization denied',
+    );
+    await expect(
+      authorize({ value: village.value } as VillageId),
+    ).rejects.toThrow('Authorization denied');
+    await expect(
+      f.work.run(async (transaction) => {
+        expect(
+          await adapter.authorizeForCommit(
+            village,
+            f.resolved.principal,
+            transaction,
+          ),
+        ).toEqual({ effect: 'allow' });
+        f.data.grants = [{ ...grant, revoked: true }];
+      }),
+    ).rejects.toThrow('Authorization denied');
+    expect(f.commits).toHaveBeenCalledTimes(1);
   });
 });
 
