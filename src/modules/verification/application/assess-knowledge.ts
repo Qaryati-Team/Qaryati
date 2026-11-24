@@ -262,7 +262,13 @@ export class AssessKnowledgeApplication {
           // and editor-history precommit checks; never re-register them here.
           d.work.register(transaction, recheck);
           await recheck();
-          await d.writer!.append(candidate, intent.reason, transaction);
+          await d.writer!.append(
+            candidate,
+            intent.villageId,
+            resolved.principal,
+            intent.reason,
+            transaction,
+          );
           await d.audit!.append(
             candidate,
             intent.reason,
