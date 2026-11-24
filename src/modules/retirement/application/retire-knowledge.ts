@@ -1,7 +1,4 @@
-import type {
-  TransactionContext,
-  TrustedExecutionContext,
-} from '../../../common/application/security-context';
+import type { TrustedExecutionContext } from '../../../common/application/security-context';
 import { KnowledgeClaimId } from '../../knowledge/domain';
 import { VillageId } from '../../village/domain';
 import type {

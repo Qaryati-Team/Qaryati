@@ -1,5 +1,8 @@
 import type { TrustedExecutionContext } from '../src/common/application/security-context';
-import type { RetireKnowledgeIntent } from '../src/modules/retirement/application';
+import type {
+  RetireKnowledgeIntent,
+  RetirementDependencies,
+} from '../src/modules/retirement/application';
 import { RetireKnowledgeApplication } from '../src/modules/retirement/application';
 import { retirementBlocksOrdinaryPublic } from '../src/modules/retirement/domain';
 import { KnowledgeClaimId } from '../src/modules/knowledge/domain';
@@ -132,7 +135,7 @@ describe('Controlled Retirement application with synthetic T_C authority', () =>
     'fails closed when %s is missing',
     async (key) => {
       const f = await fixture();
-      const deps = { ...f.deps };
+      const deps: RetirementDependencies = { ...f.deps };
       delete deps[key];
       const app = new RetireKnowledgeApplication(deps);
       expect(await app.execute(f.input, f.resolved.context)).toEqual({
