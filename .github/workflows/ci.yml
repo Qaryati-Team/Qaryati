@@ -25,6 +25,10 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Show retirement matrix Prettier correction (temporary)
+        run: |
+          npx prettier --write test/retirement-permission-matrix.spec.ts
+          git diff -- test/retirement-permission-matrix.spec.ts
       - run: npm run typecheck && npm run build && npm run lint && npm run format:check && npm test
   integration:
     needs: quality
