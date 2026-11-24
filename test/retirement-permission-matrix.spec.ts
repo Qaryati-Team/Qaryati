@@ -117,7 +117,10 @@ describe('TEST-01 privileged retirement and protected audit inspection', () => {
     ['missing approval', undefined],
     ['empty evidence', { ...approval(), evidence: '' }],
     ['self approval', { ...approval(), approver: 'synthetic-principal' }],
-    ['approver executor collision', { ...approval(), approver: 'synthetic::delegated-maintainer' }],
+    [
+      'approver executor collision',
+      { ...approval(), approver: 'synthetic::delegated-maintainer' },
+    ],
     ['wrong recipient', { ...approval(), recipient: 'another-principal' }],
   ])('denies %s even with matching T_C grant', async (_label, value) => {
     const f = await identityFixture(true);
@@ -206,12 +209,7 @@ describe('TEST-01 privileged retirement and protected audit inspection', () => {
     const request = retirementRequest();
     const valid = grant(request);
     expect(
-      matchingAuthority(
-        request,
-        valid,
-        'synthetic-principal',
-        Date.now(),
-      ),
+      matchingAuthority(request, valid, 'synthetic-principal', Date.now()),
     ).toBe(true);
     expect(
       matchingAuthority(
