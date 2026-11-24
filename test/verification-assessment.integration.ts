@@ -9,6 +9,7 @@ import {
   AuthenticationService,
   SessionIssuer,
 } from '../src/modules/identity/application/authentication';
+import { IDENTITY_ENTITIES } from '../src/modules/identity/infrastructure/entities';
 import { IdentityStore } from '../src/modules/identity/infrastructure/identity-store';
 import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
 import { KnowledgeClaimId } from '../src/modules/knowledge/domain';
@@ -78,7 +79,7 @@ integration(
       source = await new DataSource({
         ...options(),
         schema,
-        entities: [VerificationAssessmentEntity],
+        entities: [...IDENTITY_ENTITIES, VerificationAssessmentEntity],
         migrations: [
           ...DATABASE_MIGRATIONS,
           KnowledgeStorage1795160000000,
