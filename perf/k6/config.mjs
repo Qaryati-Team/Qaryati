@@ -6,7 +6,7 @@
 const LOCAL_TARGET = /^http:\/\/(127\.0\.0\.1|localhost):([1-9][0-9]{1,4})$/;
 const TEST_DATABASE = /^[a-z][a-z0-9_]*_test$/;
 const RUN_ID = /^[a-zA-Z0-9_-]{6,24}$/;
-const READ_VILLAGE_ID = new RegExp('^[a-zA-Z0-9:._/-]{1,120}
+const READ_VILLAGE_ID = new RegExp('^[a-zA-Z0-9:._/-]{1,120}$');
 
 function reject() {
   // Never include environment values here: a bearer token may be present.
