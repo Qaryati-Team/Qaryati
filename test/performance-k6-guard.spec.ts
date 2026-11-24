@@ -4,7 +4,7 @@ describe('PERF-01 k6 harness safety gate (Node tests, no HTTP traffic)', () => {
   it('passes the pure configuration safety tests without a live target', () => {
     const run = spawnSync(
       process.execPath,
-      ['--test', 'perf/k6/config.test.mjs'],
+      ['--test', '--test-reporter=tap', 'perf/k6/config.test.mjs'],
       {
         cwd: process.cwd(),
         encoding: 'utf8',
