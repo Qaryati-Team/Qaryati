@@ -5,9 +5,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * Requires Identity, Village, Knowledge, Sources and Citation migrations.
  * This is NOT an accepted new D11 action/target or runtime activation.
  */
-export class VerificationAssessment1795520000000
-  implements MigrationInterface
-{
+export class VerificationAssessment1795520000000 implements MigrationInterface {
   readonly name = 'VerificationAssessment1795520000000';
 
   async up(runner: QueryRunner): Promise<void> {
