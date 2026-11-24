@@ -25,10 +25,6 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Show Retirement Prettier diff (temporary diagnostics)
-        run: |
-          npx prettier --write src/modules/retirement/application/retire-knowledge.ts src/modules/retirement/application/retire-knowledge.ports.ts test/retirement-application.spec.ts
-          git diff -- src/modules/retirement/application/retire-knowledge.ts src/modules/retirement/application/retire-knowledge.ports.ts test/retirement-application.spec.ts
       - run: npm run typecheck && npm run build && npm run lint && npm run format:check && npm test
   integration:
     needs: quality

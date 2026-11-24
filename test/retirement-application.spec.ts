@@ -125,9 +125,11 @@ describe('Controlled Retirement application with synthetic T_C authority', () =>
 
   it('rejects a forged identity before reading protected records', async () => {
     const f = await fixture();
-    expect(await f.app.execute(f.input, {} as TrustedExecutionContext)).toEqual({
-      status: 'denied',
-    });
+    expect(await f.app.execute(f.input, {} as TrustedExecutionContext)).toEqual(
+      {
+        status: 'denied',
+      },
+    );
     expect(f.targets.loadLocked).not.toHaveBeenCalled();
   });
 
@@ -172,9 +174,10 @@ describe('Controlled Retirement application with synthetic T_C authority', () =>
         status: 'current',
         target: {
           ...f.subject,
-          [field]: field === 'villageId'
-            ? VillageId.from('village::another')
-            : KnowledgeClaimId.from('knowledge::another'),
+          [field]:
+            field === 'villageId'
+              ? VillageId.from('village::another')
+              : KnowledgeClaimId.from('knowledge::another'),
         },
       }));
       expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
@@ -210,7 +213,9 @@ describe('Controlled Retirement application with synthetic T_C authority', () =>
 
   it('rolls back if the audit fails after staged withdrawal', async () => {
     const f = await fixture();
-    f.audit.append.mockRejectedValue(new Error('private audit database detail'));
+    f.audit.append.mockRejectedValue(
+      new Error('private audit database detail'),
+    );
     expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
       status: 'unavailable',
     });

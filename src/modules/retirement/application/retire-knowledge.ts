@@ -18,7 +18,10 @@ class RetirementRejected extends Error {
 }
 
 /** Copy own data descriptors; never execute getters or trust inherited keys. */
-function ownData(value: unknown, keys: readonly string[]): Record<string, unknown> {
+function ownData(
+  value: unknown,
+  keys: readonly string[],
+): Record<string, unknown> {
   if (
     value === null ||
     typeof value !== 'object' ||
@@ -127,14 +130,20 @@ export class RetireKnowledgeApplication {
     }
 
     try {
-      if (!this.d.targets || !this.d.writer || !this.d.audit ||
-          !this.d.participation) {
+      if (
+        !this.d.targets ||
+        !this.d.writer ||
+        !this.d.audit ||
+        !this.d.participation
+      ) {
         throw new RetirementRejected('unavailable');
       }
       const resolved = await this.d.authentication.resolve(context);
-      if (resolved.status !== 'resolved') throw new RetirementRejected('denied');
+      if (resolved.status !== 'resolved')
+        throw new RetirementRejected('denied');
       const actor = this.d.authentication.actor(resolved.principal);
-      if (!actor || actor.kind !== 'human') throw new RetirementRejected('denied');
+      if (!actor || actor.kind !== 'human')
+        throw new RetirementRejected('denied');
 
       const policyRequest = Object.freeze({
         operation: 'Retire Information' as const,
@@ -154,33 +163,39 @@ export class RetireKnowledgeApplication {
             principal: resolved.principal,
             transaction,
           });
-          if (granted.effect !== 'allow') throw new RetirementRejected('denied');
+          if (granted.effect !== 'allow')
+            throw new RetirementRejected('denied');
 
           const participate = async () => {
             if ((await this.d.participation!.verify(transaction)) !== true) {
               throw new RetirementRejected('unavailable');
             }
           };
-          const load = async () => checkedTarget(
-            await this.d.targets!.loadLocked(
-              intent.villageId,
-              intent.claimId,
-              transaction,
-            ),
-            intent,
-          );
+          const load = async () =>
+            checkedTarget(
+              await this.d.targets!.loadLocked(
+                intent.villageId,
+                intent.claimId,
+                transaction,
+              ),
+              intent,
+            );
           await participate();
           const target = await load();
-          if (target.meaningRevision !== intent.expectedMeaningRevision ||
-              target.lifecycle !== 'active') {
+          if (
+            target.meaningRevision !== intent.expectedMeaningRevision ||
+            target.lifecycle !== 'active'
+          ) {
             throw new RetirementRejected('conflict');
           }
 
           const checkRetired = async () => {
             await participate();
             const latest = await load();
-            if (latest.meaningRevision !== intent.expectedMeaningRevision ||
-                latest.lifecycle !== 'retired') {
+            if (
+              latest.meaningRevision !== intent.expectedMeaningRevision ||
+              latest.lifecycle !== 'retired'
+            ) {
               throw new RetirementRejected('conflict');
             }
           };
@@ -203,7 +218,10 @@ export class RetireKnowledgeApplication {
             transaction,
           );
           await participate();
-          return Object.freeze({ status: 'retired' as const, claimId: intent.claimId });
+          return Object.freeze({
+            status: 'retired' as const,
+            claimId: intent.claimId,
+          });
         } catch (e) {
           this.d.work.deny(transaction);
           throw e;

@@ -20,7 +20,8 @@ export interface RetireKnowledgeIntent {
 export type RetireKnowledgeResult =
   | Readonly<{ status: 'retired'; claimId: KnowledgeClaimId }>
   | Readonly<{
-      status: 'invalid-intent' | 'denied' | 'missing' | 'conflict' | 'unavailable';
+      status:
+        'invalid-intent' | 'denied' | 'missing' | 'conflict' | 'unavailable';
     }>;
 
 export interface LockedRetirementTarget {
