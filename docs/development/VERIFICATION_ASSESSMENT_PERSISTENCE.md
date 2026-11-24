@@ -18,6 +18,6 @@ Use explicit isolated `_test` migration execution and disposable schemas only; n
 
 ## Tests
 
-`npm run test:integration -- --runTestsByPath test/verification-assessment.integration.ts` with `VERIFICATION_TEST_ALLOW_SCHEMA=true`, loopback host and `DB_NAME` ending in `_test`. Always also run typecheck, build, lint, format, unit tests and normal CI before submitting a PR.
+`npm run test:integration -- --runTestsByPath test/verification-assessment.integration.ts` with `IDENTITY_TEST_ALLOW_SCHEMA=true`, loopback host and `DB_NAME` ending in `_test`. Always also run typecheck, build, lint, format, unit tests and normal CI before submitting a PR.
 
 This slice is a tangible storage primitive, **not** an approved/operational full Verification System, REST endpoint or audit contract.
