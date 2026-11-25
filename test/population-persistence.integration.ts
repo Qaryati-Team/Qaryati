@@ -37,7 +37,11 @@ import {
   VillageNameRoleIntegrity1794760000000,
   VillagePersistence1794750000000,
 } from '../src/modules/village/infrastructure/persistence';
-import { OwnedSchema } from './support/owned-schema';
+import {
+  OwnedSchema,
+  OWNED_SCHEMA_MISSING_SQLSTATE,
+  OWNERSHIP_MISMATCH_SQLSTATE,
+} from './support/owned-schema';
 import { settleAll, throwCollected } from './support/settle-all';
 
 const TEST_DATABASE_NAME = /^[A-Za-z0-9_]+_test$/;
@@ -243,6 +247,13 @@ const AFTER_EACH_TIMEOUT = watchdog(SCHEMA_CLOSE_BUDGET_MS);
 const TEARDOWN_TIMEOUT = watchdog(
   2 * SCHEMA_CLOSE_BUDGET_MS + POOL_CLOSE_ALLOWANCE_MS,
 );
+
+/**
+ * Real-server ownership refusal cases. Each administration query may need a
+ * fresh pool acquisition, so the watchdog counts every round trip separately.
+ * Both cases use at most seven administration statements, including cleanup.
+ */
+const OWNERSHIP_REFUSAL_TEST_TIMEOUT = watchdog(7 * ADMIN_ROUND_TRIP_MS);
 
 /** pg startup statement_timeout, strictly below the client-side backstop. */
 function boundedQueries(statementTimeoutMs: number, queryTimeoutMs: number) {
@@ -512,6 +523,35 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
     work: (source: DataSource) => Promise<void>,
   ): Promise<void> => register(testWork, withSchema(label, work));
 
+  /** Direct ownership-safety work on the verified administration connection. */
+  const inOwnershipCase = (
+    work: (admin: DataSource) => Promise<void>,
+  ): Promise<void> =>
+    register(
+      testWork,
+      Promise.resolve().then(async () => {
+        const admin = administration;
+        if (!admin?.isInitialized) {
+          throw new Error(
+            'Population integration has no verified administration connection.',
+          );
+        }
+        await work(admin);
+      }),
+    );
+
+  const ownershipSchemaName = (label: string): string =>
+    `population_persistence_${label}_${process.pid}_${Date.now()}`;
+
+  /** OwnedSchema already validated both interpolated values before this call. */
+  const commentOnOwnedSchema = async (
+    admin: DataSource,
+    owned: OwnedSchema,
+    marker: string,
+  ): Promise<void> => {
+    await admin.query(`COMMENT ON SCHEMA ${owned.name} IS '${marker}'`);
+  };
+
   /**
    * Runs `work` in a uniquely named schema of the verified _test database,
    * registered in `lifecycles` before the schema is created (it starts one
@@ -686,6 +726,107 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
     },
     // No pending migration (table check, SELECT) + to_regclass.
     sharedTestTimeout(3),
+  );
+
+  it(
+    'refuses to drop a schema whose ownership marker changed on the server',
+    async () => {
+      await inOwnershipCase(async (admin) => {
+        const owned = new OwnedSchema(
+          admin,
+          ownershipSchemaName('marker_mismatch'),
+        );
+        const replacement = owned.marker.endsWith('0') ? '1' : '0';
+        const foreignMarker = `${owned.marker.slice(0, -1)}${replacement}`;
+        const failures: unknown[] = [];
+
+        try {
+          await owned.create();
+          await commentOnOwnedSchema(admin, owned, foreignMarker);
+
+          await expect(owned.drop()).rejects.toMatchObject({
+            driverError: { code: OWNERSHIP_MISMATCH_SQLSTATE },
+          });
+          expect(owned.ownership).toBe('created');
+          expect(
+            await admin.query(
+              `SELECT obj_description(oid, 'pg_namespace') AS marker
+                 FROM pg_namespace WHERE nspname = $1`,
+              [owned.name],
+            ),
+          ).toEqual([{ marker: foreignMarker }]);
+        } catch (error) {
+          failures.push(error);
+        } finally {
+          if (owned.ownership === 'created') {
+            // Restore only this lifecycle's marker, then use its normal
+            // marker-verified cleanup. No unrelated schema can be dropped.
+            await commentOnOwnedSchema(admin, owned, owned.marker).catch(
+              (error: unknown) => failures.push(error),
+            );
+            await owned.drop().catch((error: unknown) => failures.push(error));
+          }
+        }
+
+        throwCollected(
+          failures,
+          'Ownership-marker refusal and/or cleanup failed.',
+        );
+      });
+    },
+    OWNERSHIP_REFUSAL_TEST_TIMEOUT,
+  );
+
+  it(
+    'reports a confirmed-owned schema that disappeared before cleanup',
+    async () => {
+      await inOwnershipCase(async (admin) => {
+        const owned = new OwnedSchema(
+          admin,
+          ownershipSchemaName('owned_missing'),
+        );
+        const failures: unknown[] = [];
+
+        try {
+          await owned.create();
+          // This exact lifecycle owns the empty schema. Removing it simulates
+          // an external race without touching shared or unrelated schemas.
+          await admin.query(`DROP SCHEMA ${owned.name}`);
+          expect(
+            await admin.query(
+              'SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1) AS present',
+              [owned.name],
+            ),
+          ).toEqual([{ present: false }]);
+
+          await expect(owned.drop()).rejects.toMatchObject({
+            driverError: { code: OWNED_SCHEMA_MISSING_SQLSTATE },
+          });
+          expect(owned.ownership).toBe('created');
+        } catch (error) {
+          failures.push(error);
+        } finally {
+          const [{ present }] = (await admin
+            .query(
+              'SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1) AS present',
+              [owned.name],
+            )
+            .catch((error: unknown) => {
+              failures.push(error);
+              return [{ present: false }];
+            })) as { present: boolean }[];
+          if (present) {
+            await owned.drop().catch((error: unknown) => failures.push(error));
+          }
+        }
+
+        throwCollected(
+          failures,
+          'Owned-schema missing refusal and/or cleanup failed.',
+        );
+      });
+    },
+    OWNERSHIP_REFUSAL_TEST_TIMEOUT,
   );
 
   it(
