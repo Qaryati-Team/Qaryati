@@ -385,9 +385,13 @@ integration(
       );
       // The explicitly provided SYNTHETIC selection remains revision 2.
       const chosen = await load();
-      if (chosen.status !== 'current') throw new Error('Missing synthetic selection.');
+      if (chosen.status !== 'current')
+        throw new Error('Missing synthetic selection.');
       expect(chosen.target.meaningRevision).toBe(2);
-      expect(chosen.target.materialEditorPrincipalIds).toEqual([author, editor]);
+      expect(chosen.target.materialEditorPrincipalIds).toEqual([
+        author,
+        editor,
+      ]);
 
       // Removing the selector MUST NOT permit a fallback to revision 9.
       selectedMeanings.delete(claim.value);
