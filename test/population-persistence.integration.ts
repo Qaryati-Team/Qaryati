@@ -38,9 +38,11 @@ import {
   VillagePersistence1794750000000,
 } from '../src/modules/village/infrastructure/persistence';
 import {
+  assertSafeSchemaIdentity,
   OwnedSchema,
   OWNED_SCHEMA_MISSING_SQLSTATE,
   OWNERSHIP_MISMATCH_SQLSTATE,
+  type SchemaAdministration,
 } from './support/owned-schema';
 import { settleAll, throwCollected } from './support/settle-all';
 
@@ -254,6 +256,11 @@ const TEARDOWN_TIMEOUT = watchdog(
  * Both cases use at most seven administration statements, including cleanup.
  */
 const OWNERSHIP_REFUSAL_TEST_TIMEOUT = watchdog(7 * ADMIN_ROUND_TRIP_MS);
+/**
+ * Ambiguous creation: two create attempts, marker checks, two verified drops,
+ * and final defensive cleanup use at most twelve administration round trips.
+ */
+const AMBIGUOUS_OWNERSHIP_TEST_TIMEOUT = watchdog(12 * ADMIN_ROUND_TRIP_MS);
 
 /** pg startup statement_timeout, strictly below the client-side backstop. */
 function boundedQueries(statementTimeoutMs: number, queryTimeoutMs: number) {
@@ -543,13 +550,66 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
   const ownershipSchemaName = (label: string): string =>
     `population_persistence_${label}_${process.pid}_${Date.now()}`;
 
-  /** OwnedSchema already validated both interpolated values before this call. */
+  /** Restores a marker only after independently validating both SQL values. */
   const commentOnOwnedSchema = async (
     admin: DataSource,
     owned: OwnedSchema,
     marker: string,
   ): Promise<void> => {
+    assertSafeSchemaIdentity(owned.name, marker);
     await admin.query(`COMMENT ON SCHEMA ${owned.name} IS '${marker}'`);
+  };
+
+  /**
+   * Cleans an ownership-safety case according to its exact lifecycle state.
+   * Every failure is recorded locally and for the suite-level late-work guard.
+   */
+  const cleanupOwnershipCase = async (
+    admin: DataSource,
+    owned: OwnedSchema,
+    failures: unknown[],
+  ): Promise<void> => {
+    const cleanupFailed = (error: unknown) => {
+      failures.push(error);
+      cleanupFailures.push(error);
+    };
+
+    switch (owned.ownership) {
+      case 'created':
+        // A refusal test may have replaced the marker. Restore this exact
+        // lifecycle's marker, then retain the marker-verified drop guard.
+        await commentOnOwnedSchema(admin, owned, owned.marker).catch(
+          cleanupFailed,
+        );
+        await owned.drop().catch(cleanupFailed);
+        break;
+      case 'ambiguous':
+        // Never write a marker after an unconfirmed create. The guarded drop
+        // removes only a schema already carrying this lifecycle's marker and
+        // treats a missing schema as harmless.
+        await owned.drop().catch(cleanupFailed);
+        break;
+      case 'absent':
+        break;
+    }
+  };
+
+  /** Simulates loss of a CREATE response, optionally after server completion. */
+  const loseSchemaCreationConfirmation = (
+    admin: DataSource,
+    completeOnServer: boolean,
+  ): SchemaAdministration => {
+    let creationIntercepted = false;
+    return {
+      query: async (sql, parameters) => {
+        if (!creationIntercepted && sql.includes('CREATE SCHEMA')) {
+          creationIntercepted = true;
+          if (completeOnServer) await admin.query(sql, parameters);
+          throw new Error('Simulated lost schema creation confirmation.');
+        }
+        return admin.query(sql, parameters);
+      },
+    };
   };
 
   /**
@@ -758,14 +818,7 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
         } catch (error) {
           failures.push(error);
         } finally {
-          if (owned.ownership === 'created') {
-            // Restore only this lifecycle's marker, then use its normal
-            // marker-verified cleanup. No unrelated schema can be dropped.
-            await commentOnOwnedSchema(admin, owned, owned.marker).catch(
-              (error: unknown) => failures.push(error),
-            );
-            await owned.drop().catch((error: unknown) => failures.push(error));
-          }
+          await cleanupOwnershipCase(admin, owned, failures);
         }
 
         throwCollected(
@@ -775,6 +828,88 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
       });
     },
     OWNERSHIP_REFUSAL_TEST_TIMEOUT,
+  );
+
+  it(
+    'cleans an ambiguously created schema without touching another schema',
+    async () => {
+      await inOwnershipCase(async (admin) => {
+        const owned = new OwnedSchema(
+          loseSchemaCreationConfirmation(admin, true),
+          ownershipSchemaName('ambiguous_created'),
+        );
+        const missing = new OwnedSchema(
+          loseSchemaCreationConfirmation(admin, false),
+          ownershipSchemaName('ambiguous_missing'),
+        );
+        const unrelated = new OwnedSchema(
+          admin,
+          ownershipSchemaName('ambiguous_unrelated'),
+        );
+        const failures: unknown[] = [];
+
+        try {
+          await unrelated.create();
+
+          await expect(owned.create()).rejects.toThrow(
+            'Simulated lost schema creation confirmation.',
+          );
+          expect(owned.ownership).toBe('ambiguous');
+          expect(
+            await admin.query(
+              `SELECT obj_description(oid, 'pg_namespace') AS marker
+                 FROM pg_namespace WHERE nspname = $1`,
+              [owned.name],
+            ),
+          ).toEqual([{ marker: owned.marker }]);
+
+          await cleanupOwnershipCase(admin, owned, failures);
+          expect(failures).toHaveLength(0);
+          expect(owned.ownership).toBe('absent');
+          expect(
+            await admin.query(
+              'SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1) AS present',
+              [owned.name],
+            ),
+          ).toEqual([{ present: false }]);
+          expect(
+            await admin.query(
+              `SELECT obj_description(oid, 'pg_namespace') AS marker
+                 FROM pg_namespace WHERE nspname = $1`,
+              [unrelated.name],
+            ),
+          ).toEqual([{ marker: unrelated.marker }]);
+
+          await expect(missing.create()).rejects.toThrow(
+            'Simulated lost schema creation confirmation.',
+          );
+          expect(missing.ownership).toBe('ambiguous');
+          await cleanupOwnershipCase(admin, missing, failures);
+          expect(failures).toHaveLength(0);
+          expect(missing.ownership).toBe('absent');
+          expect(
+            await admin.query(
+              'SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1) AS present',
+              [missing.name],
+            ),
+          ).toEqual([{ present: false }]);
+        } catch (error) {
+          failures.push(error);
+        } finally {
+          // All paths use the same state-aware, marker-verified cleanup. A
+          // failure is retained and reported by throwCollected below.
+          await cleanupOwnershipCase(admin, owned, failures);
+          await cleanupOwnershipCase(admin, missing, failures);
+          await cleanupOwnershipCase(admin, unrelated, failures);
+        }
+
+        throwCollected(
+          failures,
+          'Ambiguous ownership recovery and/or cleanup failed.',
+        );
+      });
+    },
+    AMBIGUOUS_OWNERSHIP_TEST_TIMEOUT,
   );
 
   it(
