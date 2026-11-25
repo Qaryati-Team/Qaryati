@@ -365,12 +365,28 @@ integration(
         );
       });
       const before = await rows();
-      await append('Accepted synthetic revision 1 despite stored revision 9');
-      expect(await rows()).toHaveLength(before.length + 1);
-      expect((await rows()).at(-1)).toMatchObject({
-        meaning_revision: '1',
-        reason: 'Accepted synthetic revision 1 despite stored revision 9',
-      });
+      await expect(
+        work.run(async (tx) => {
+          await writer.append(
+            candidate(),
+            VillageId.from(villageId),
+            principal,
+            'Accepted synthetic revision 1 despite stored revision 9',
+            tx,
+          );
+          const staged = await work.manager(tx).query(
+            `SELECT meaning_revision, reason FROM verification_assessment
+             WHERE reason = $1`,
+            ['Accepted synthetic revision 1 despite stored revision 9'],
+          );
+          expect(staged).toEqual([{
+            meaning_revision: '1',
+            reason: 'Accepted synthetic revision 1 despite stored revision 9',
+          }]);
+          work.deny(tx); // Preserve baseline rows for subsequent test cases.
+        }),
+      ).rejects.toThrow();
+      expect(await rows()).toEqual(before);
       await expect(
         work.run((tx) =>
           writer.append(
@@ -382,7 +398,7 @@ integration(
           ),
         ),
       ).rejects.toThrow('Required verification assessment append failed.');
-      expect(await rows()).toHaveLength(before.length + 1);
+      expect(await rows()).toEqual(before);
     });
 
     it('uses the real owning transaction and rolls back a caught failure', async () => {
