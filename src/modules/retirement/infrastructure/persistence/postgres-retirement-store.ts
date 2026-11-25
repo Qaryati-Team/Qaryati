@@ -101,7 +101,9 @@ export class PostgresRetirementStore {
           claimId,
           villageId,
           meaningRevision: Number(rows[0].revision),
-          lifecycle: rows[0].retired ? 'retired' as const : 'active' as const,
+          lifecycle: rows[0].retired
+            ? ('retired' as const)
+            : ('active' as const),
         }),
       });
     } catch {

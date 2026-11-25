@@ -25,10 +25,6 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Show retirement persistence Prettier patch (temporary)
-        run: |
-          npx prettier --write src/modules/retirement/infrastructure/persistence/postgres-retirement-store.ts src/modules/retirement/infrastructure/persistence/retirement.entity.ts test/retirement-persistence.integration.ts
-          git diff -- src/modules/retirement/infrastructure/persistence/postgres-retirement-store.ts src/modules/retirement/infrastructure/persistence/retirement.entity.ts test/retirement-persistence.integration.ts
       - run: npm run typecheck && npm run build && npm run lint && npm run format:check && npm test
   integration:
     needs: quality
