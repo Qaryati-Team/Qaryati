@@ -98,3 +98,9 @@ against a database whose name ends in `_test`. Each lifecycle uses a uniquely
 named schema. It is created together with a random ownership marker (its
 schema comment) in one statement, and it is dropped only when it carries that
 exact marker, so a schema it cannot prove it owns is never dropped.
+
+The real PostgreSQL suite also exercises both ownership-refusal SQLSTATEs. A
+server-side marker change must produce `QP001` without dropping the schema, and
+a previously confirmed owned schema that disappears must produce `QP002`.
+Each case uses a fresh empty POP-02 schema name and completes safe cleanup; it
+never reuses or drops an unrelated schema.
