@@ -101,7 +101,9 @@ export async function unitSecurityFixture(population = false) {
   };
   const bridge = {
     manager,
-    register: identity.work.register.bind(identity.work),
+    registerAuthorization: identity.work.registerAuthorization.bind(
+      identity.work,
+    ),
     deny: identity.work.deny.bind(identity.work),
   };
   const sourceUse = new TransactionalCitationSourceUse(
