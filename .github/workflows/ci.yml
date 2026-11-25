@@ -58,6 +58,17 @@ jobs:
         if: always()
         run: docker compose down
   knowledge-creation-postgres:
+    name: Isolated PostgreSQL (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: knowledge-creation
+            file: test/knowledge-creation-integration.integration.ts
+            count: 16
+          - suite: population-citation
+            file: test/population-citation-integration.integration.ts
+            count: 22
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -72,9 +83,12 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Run all 16 Knowledge creation PostgreSQL tests without skips
+      - name: Run and verify the complete PostgreSQL suite without skips
         shell: bash
         env:
+          TEST_SUITE: ${{ matrix.suite }}
+          TEST_FILE: ${{ matrix.file }}
+          EXPECTED_TEST_COUNT: ${{ matrix.count }}
           REVIEW_HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
@@ -85,7 +99,7 @@ jobs:
             echo 'Checkout does not match the intended PR head/push SHA.' >&2
             exit 1
           fi
-          container="qaryati-knowledge-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          container="qaryati-${TEST_SUITE}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           cleanup() {
             docker rm --force --volumes "$container" >/dev/null 2>&1 || true
           }
@@ -159,42 +173,58 @@ jobs:
             } finally { await client.end(); }
           })().catch(() => { console.error('Isolated database/role verification failed.'); process.exitCode = 1; });
           NODE
-          KNOWLEDGE_JEST_REPORT="$(mktemp "$RUNNER_TEMP/knowledge-creation-jest.XXXXXX.json")"
-          export KNOWLEDGE_JEST_REPORT
+          ISOLATED_JEST_REPORT="$(mktemp "$RUNNER_TEMP/${TEST_SUITE}-jest.XXXXXX.json")"
+          export ISOLATED_JEST_REPORT
           printf 'Actions SHA: %s\nChecked-out SHA: %s\nPR head SHA: %s\n' "$GITHUB_SHA" "$EXECUTED_SHA" "$REVIEW_HEAD_SHA"
           jest_status=0
-          npm run test:integration -- --runTestsByPath test/knowledge-creation-integration.integration.ts \
-            --verbose --json --outputFile="$KNOWLEDGE_JEST_REPORT" || jest_status=$?
-          export KNOWLEDGE_JEST_STATUS="$jest_status"
+          npm run test:integration -- --runTestsByPath "$TEST_FILE" \
+            --verbose --json --outputFile="$ISOLATED_JEST_REPORT" || jest_status=$?
+          export ISOLATED_JEST_STATUS="$jest_status"
           # Independently reject disabled opt-in, missing tests, partial runs,
           # skips/todos and a wrong file, even if Jest's exit code is zero.
           node <<'NODE'
           const assert = require('node:assert/strict');
           const fs = require('node:fs');
           const path = require('node:path');
-          const report = JSON.parse(fs.readFileSync(process.env.KNOWLEDGE_JEST_REPORT, 'utf8'));
-          assert.equal(process.env.KNOWLEDGE_JEST_STATUS, '0', 'Jest command failed');
+          const suites = {
+            'knowledge-creation': { file: 'test/knowledge-creation-integration.integration.ts', count: 16,
+              titles: ['Knowledge W', 'Source Attribution W'].map(permission =>
+                `SEC-02 rolls back all integrated writes when ${permission} expires before final authorization`) },
+            'population-citation': { file: 'test/population-citation-integration.integration.ts', count: 22,
+              titles: [
+                'SEC-02 final authorization expiry rejects after event/head/Audit were staged',
+                'SEC-02 final authorization revocation rejects after event/head/Audit were staged',
+                'two connections serialize native observation writes and stale loser rolls back; locks release',
+                'retains independent competing sources and rejects stale CAS without overwriting original source-state metadata',
+                'duplicate event identity conflicts and rolls back the attempted head advance',
+              ] },
+          };
+          assert(Object.hasOwn(suites, process.env.TEST_SUITE), 'Unexpected suite');
+          const expected = suites[process.env.TEST_SUITE];
+          assert.equal(process.env.TEST_FILE, expected.file);
+          assert.equal(process.env.EXPECTED_TEST_COUNT, String(expected.count));
+          const report = JSON.parse(fs.readFileSync(process.env.ISOLATED_JEST_REPORT, 'utf8'));
+          assert.equal(process.env.ISOLATED_JEST_STATUS, '0', 'Jest command failed');
           assert.equal(process.env.EXECUTED_SHA, process.env.REVIEW_HEAD_SHA);
           assert.equal(report.success, true);
           assert.equal(report.wasInterrupted, false);
-          for (const [key, expected] of Object.entries({ numTotalTestSuites: 1, numPassedTestSuites: 1,
+          for (const [key, expectedValue] of Object.entries({ numTotalTestSuites: 1, numPassedTestSuites: 1,
             numFailedTestSuites: 0, numPendingTestSuites: 0, numRuntimeErrorTestSuites: 0,
-            numTotalTests: 16, numPassedTests: 16, numFailedTests: 0, numPendingTests: 0, numTodoTests: 0 })) {
-            assert.equal(report[key], expected, `Unexpected Jest ${key}`);
+            numTotalTests: expected.count, numPassedTests: expected.count, numFailedTests: 0, numPendingTests: 0, numTodoTests: 0 })) {
+            assert.equal(report[key], expectedValue, `Unexpected Jest ${key}`);
           }
           assert.equal(report.testResults.length, 1);
           const suite = report.testResults[0];
-          assert.equal(path.resolve(suite.name), path.resolve('test/knowledge-creation-integration.integration.ts'));
+          assert.equal(path.resolve(suite.name), path.resolve(expected.file));
           assert.equal(suite.status, 'passed');
-          assert.equal(suite.assertionResults.length, 16);
-          assert.equal(new Set(suite.assertionResults.map(test => test.fullName)).size, 16);
+          assert.equal(suite.assertionResults.length, expected.count);
+          assert.equal(new Set(suite.assertionResults.map(test => test.fullName)).size, expected.count);
           assert(suite.assertionResults.every(test => test.status === 'passed'));
-          for (const permission of ['Knowledge W', 'Source Attribution W']) {
-            const title = `SEC-02 rolls back all integrated writes when ${permission} expires before final authorization`;
+          for (const title of expected.titles) {
             assert(suite.assertionResults.some(test => test.title === title && test.status === 'passed'), title);
           }
-          const evidence = `Knowledge creation PostgreSQL: 16/16 passed; 0 skipped; both SEC-02 expiry/rollback cases passed.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          const evidence = `${process.env.TEST_SUITE} PostgreSQL: ${expected.count}/${expected.count} passed; 0 failed/skipped/pending/todo; required named regression assertions verified.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Knowledge creation PostgreSQL evidence\n\n${evidence}\n`);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${process.env.TEST_SUITE} PostgreSQL evidence\n\n${evidence}\n`);
           NODE
           exit "$jest_status"
