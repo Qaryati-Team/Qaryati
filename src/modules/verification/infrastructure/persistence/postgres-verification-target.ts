@@ -106,7 +106,8 @@ export class PostgresVerificationTargetStore implements VerificationTargetStore 
         'SELECT evidence_version FROM knowledge_citation_head WHERE claim_id=$1 FOR UPDATE',
         [claimId.value],
       );
-      if (heads.length !== 1) throw new Error('Citation evidence head unavailable.');
+      if (heads.length !== 1)
+        throw new Error('Citation evidence head unavailable.');
       const evidenceVersion = revision(heads[0].evidence_version, true);
       if (evidenceVersion === undefined)
         throw new Error('Invalid citation head.');
