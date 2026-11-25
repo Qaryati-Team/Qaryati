@@ -273,10 +273,7 @@ integration(
       const after = await load();
       if (after.status !== 'current') throw new Error('Missing.');
       expect(after.target.meaningRevision).toBe(3);
-      expect(after.target.materialEditorPrincipalIds).toEqual([
-        author,
-        editor,
-      ]);
+      expect(after.target.materialEditorPrincipalIds).toEqual([author, editor]);
       expect(
         evaluateIndependentAssessment({
           target: after.target,
