@@ -181,7 +181,14 @@ integration(
       const signedIn = await auth.authenticate(`Bearer ${issued.token}`);
       if (signedIn.status !== 'authenticated') throw new Error('Auth failed.');
       principal = signedIn.principal;
-      writer = new PostgresVerificationAssessment(auth, work);
+      // Synthetic test-only decision; no operational current-meaning
+      // provider is registered or inferred from storage order.
+      writer = new PostgresVerificationAssessment(auth, work, {
+        resolveLocked: async () => ({
+          status: 'current' as const,
+          meaningRevision: 1,
+        }),
+      });
     }, 30000);
 
     afterAll(async () => {
@@ -326,6 +333,56 @@ integration(
         ),
       ).rejects.toThrow();
       expect(await rows()).toHaveLength(1);
+    });
+
+    it('denies persistence without an accepted current-meaning provider', async () => {
+      const before = await rows();
+      const unconfigured = new PostgresVerificationAssessment(
+        new AuthenticationService(new IdentityStore(source, work)),
+        work,
+      );
+      await expect(
+        work.run((tx) =>
+          unconfigured.append(
+            candidate(),
+            VillageId.from(villageId),
+            principal,
+            'No authoritative current decision',
+            tx,
+          ),
+        ),
+      ).rejects.toThrow('Required verification assessment append failed.');
+      expect(await rows()).toEqual(before);
+    });
+
+    it('does not mistake an out-of-order higher stored number for current', async () => {
+      await work.run(async (tx) => {
+        await work.manager(tx).query(
+          `INSERT INTO knowledge_revision
+            (claim_id, meaning_revision, statement, editor_principal_id, reason)
+           VALUES ($1, 9, $2, $3, $4)`,
+          [claimId, 'Synthetic out-of-order revision', authorId, 'Out-of-order fixture'],
+        );
+      });
+      const before = await rows();
+      await append('Accepted synthetic revision 1 despite stored revision 9');
+      expect(await rows()).toHaveLength(before.length + 1);
+      expect((await rows()).at(-1)).toMatchObject({
+        meaning_revision: '1',
+        reason: 'Accepted synthetic revision 1 despite stored revision 9',
+      });
+      await expect(
+        work.run((tx) =>
+          writer.append(
+            { ...candidate(), meaningRevision: 9 },
+            VillageId.from(villageId),
+            principal,
+            'Reject greatest stored revision 9',
+            tx,
+          ),
+        ),
+      ).rejects.toThrow('Required verification assessment append failed.');
+      expect(await rows()).toHaveLength(before.length + 1);
     });
 
     it('uses the real owning transaction and rolls back a caught failure', async () => {
