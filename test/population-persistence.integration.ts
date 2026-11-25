@@ -253,9 +253,14 @@ const TEARDOWN_TIMEOUT = watchdog(
 /**
  * Real-server ownership refusal cases. Each administration query may need a
  * fresh pool acquisition, so the watchdog counts every round trip separately.
- * Both cases use at most seven administration statements, including cleanup.
+ * Both cases use at most nine administration statements, including cleanup.
  */
-const OWNERSHIP_REFUSAL_TEST_TIMEOUT = watchdog(7 * ADMIN_ROUND_TRIP_MS);
+const OWNERSHIP_REFUSAL_TEST_TIMEOUT = watchdog(9 * ADMIN_ROUND_TRIP_MS);
+/**
+ * Unexpected-marker refusal plus verification and recovery uses at most
+ * fourteen administration round trips, including defensive final cleanup.
+ */
+const MARKER_RESTORATION_TEST_TIMEOUT = watchdog(14 * ADMIN_ROUND_TRIP_MS);
 /**
  * Ambiguous creation: two create attempts, marker checks, two verified drops,
  * and final defensive cleanup use at most twelve administration round trips.
@@ -560,6 +565,20 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
     await admin.query(`COMMENT ON SCHEMA ${owned.name} IS '${marker}'`);
   };
 
+  /** Reads this validated schema's current marker without interpolating it. */
+  const readOwnedSchemaMarker = async (
+    admin: DataSource,
+    owned: OwnedSchema,
+  ): Promise<string | null | undefined> => {
+    assertSafeSchemaIdentity(owned.name, owned.marker);
+    const rows = (await admin.query(
+      `SELECT obj_description(oid, 'pg_namespace') AS marker
+         FROM pg_namespace WHERE nspname = $1`,
+      [owned.name],
+    )) as { marker: string | null }[];
+    return rows[0]?.marker;
+  };
+
   /**
    * Cleans an ownership-safety case according to its exact lifecycle state.
    * Every failure is recorded locally and for the suite-level late-work guard.
@@ -568,6 +587,7 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
     admin: DataSource,
     owned: OwnedSchema,
     failures: unknown[],
+    expectedReplacementMarker?: string,
   ): Promise<void> => {
     const cleanupFailed = (error: unknown) => {
       failures.push(error);
@@ -575,14 +595,33 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
     };
 
     switch (owned.ownership) {
-      case 'created':
-        // A refusal test may have replaced the marker. Restore this exact
-        // lifecycle's marker, then retain the marker-verified drop guard.
-        await commentOnOwnedSchema(admin, owned, owned.marker).catch(
-          cleanupFailed,
-        );
+      case 'created': {
+        if (expectedReplacementMarker !== undefined) {
+          assertSafeSchemaIdentity(owned.name, expectedReplacementMarker);
+        }
+        let markerRead = false;
+        let currentMarker: string | null | undefined;
+        try {
+          currentMarker = await readOwnedSchemaMarker(admin, owned);
+          markerRead = true;
+        } catch (error) {
+          cleanupFailed(error);
+        }
+        if (
+          markerRead &&
+          currentMarker !== owned.marker &&
+          currentMarker === expectedReplacementMarker
+        ) {
+          // Restore only the exact replacement introduced by this test. An
+          // unexpected marker is never overwritten and the guarded drop below
+          // must refuse it.
+          await commentOnOwnedSchema(admin, owned, owned.marker).catch(
+            cleanupFailed,
+          );
+        }
         await owned.drop().catch(cleanupFailed);
         break;
+      }
       case 'ambiguous':
         // Never write a marker after an unconfirmed create. The guarded drop
         // removes only a schema already carrying this lifecycle's marker and
@@ -818,7 +857,18 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
         } catch (error) {
           failures.push(error);
         } finally {
-          await cleanupOwnershipCase(admin, owned, failures);
+          await cleanupOwnershipCase(admin, owned, failures, foreignMarker);
+          try {
+            expect(owned.ownership).toBe('absent');
+            expect(
+              await admin.query(
+                'SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1) AS present',
+                [owned.name],
+              ),
+            ).toEqual([{ present: false }]);
+          } catch (error) {
+            failures.push(error);
+          }
         }
 
         throwCollected(
@@ -828,6 +878,79 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
       });
     },
     OWNERSHIP_REFUSAL_TEST_TIMEOUT,
+  );
+
+  it(
+    'preserves a schema whose marker is not the expected cleanup replacement',
+    async () => {
+      await inOwnershipCase(async (admin) => {
+        const owned = new OwnedSchema(
+          admin,
+          ownershipSchemaName('unexpected_marker'),
+        );
+        const unrelated = new OwnedSchema(
+          admin,
+          ownershipSchemaName('unexpected_unrelated'),
+        );
+        const expectedReplacement = `${owned.marker.slice(0, -1)}${
+          owned.marker.endsWith('0') ? '1' : '0'
+        }`;
+        const penultimate = owned.marker.at(-2);
+        const unexpectedMarker = `${owned.marker.slice(0, -2)}${
+          penultimate === '0' ? '1' : '0'
+        }${owned.marker.slice(-1)}`;
+        const failures: unknown[] = [];
+
+        try {
+          await owned.create();
+          await unrelated.create();
+          await commentOnOwnedSchema(admin, owned, unexpectedMarker);
+
+          const expectedCleanupFailures: unknown[] = [];
+          const globalFailureStart = cleanupFailures.length;
+          await cleanupOwnershipCase(
+            admin,
+            owned,
+            expectedCleanupFailures,
+            expectedReplacement,
+          );
+          const globallyObserved = cleanupFailures.splice(globalFailureStart);
+
+          expect(expectedCleanupFailures).toHaveLength(1);
+          expect(expectedCleanupFailures[0]).toMatchObject({
+            driverError: { code: OWNERSHIP_MISMATCH_SQLSTATE },
+          });
+          expect(globallyObserved).toEqual(expectedCleanupFailures);
+          expect(owned.ownership).toBe('created');
+          expect(await readOwnedSchemaMarker(admin, owned)).toBe(
+            unexpectedMarker,
+          );
+          expect(await readOwnedSchemaMarker(admin, unrelated)).toBe(
+            unrelated.marker,
+          );
+
+          // Once the exact replacement is supplied, restoration and guarded
+          // deletion are safe. The unrelated schema must remain untouched.
+          await cleanupOwnershipCase(admin, owned, failures, unexpectedMarker);
+          expect(failures).toHaveLength(0);
+          expect(owned.ownership).toBe('absent');
+          expect(await readOwnedSchemaMarker(admin, unrelated)).toBe(
+            unrelated.marker,
+          );
+        } catch (error) {
+          failures.push(error);
+        } finally {
+          await cleanupOwnershipCase(admin, owned, failures, unexpectedMarker);
+          await cleanupOwnershipCase(admin, unrelated, failures);
+        }
+
+        throwCollected(
+          failures,
+          'Unexpected-marker refusal and/or cleanup failed.',
+        );
+      });
+    },
+    MARKER_RESTORATION_TEST_TIMEOUT,
   );
 
   it(
