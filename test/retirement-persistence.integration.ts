@@ -137,7 +137,13 @@ integration(
         throw new Error('Synthetic test session unavailable.');
       }
       principal = result.principal;
-      store = new PostgresRetirementStore(auth, work);
+      // Explicit synthetic test-only selector, not a production authority.
+      store = new PostgresRetirementStore(auth, work, {
+        resolveLocked: async () => ({
+          status: 'current' as const,
+          meaningRevision: 1,
+        }),
+      });
     }, 30000);
 
     beforeEach(async () => {
@@ -198,6 +204,48 @@ integration(
           [claim.value],
         ),
       ).toEqual([{ count: '1' }]);
+    });
+
+    it('refuses a retained target when current-meaning authority is absent', async () => {
+      const identity = new IdentityStore(source, work);
+      const noAuthority = new PostgresRetirementStore(
+        new AuthenticationService(identity),
+        work,
+      );
+      await expect(
+        work.run((tx) => noAuthority.loadLocked(village, claim, tx)),
+      ).rejects.toThrow(
+        'Protected Knowledge retirement persistence unavailable.',
+      );
+      expect(await rows()).toHaveLength(0);
+    });
+
+    it('never treats an out-of-order highest stored revision as current', async () => {
+      await work.run(async (tx) => {
+        await work.manager(tx).query(
+          `INSERT INTO knowledge_revision
+            (claim_id, meaning_revision, statement, editor_principal_id, reason)
+           VALUES ($1, 9, $2, $3, $4)`,
+          [claim.value, 'Synthetic revision nine', authorId, 'Out-of-order fixture'],
+        );
+      });
+      await work.run(async (tx) => {
+        const loaded = await store.loadLocked(village, claim, tx);
+        expect(loaded.status).toBe('current');
+        if (loaded.status !== 'current') throw new Error('No selected meaning.');
+        expect(loaded.target.meaningRevision).toBe(1);
+        await store.markRetired(
+          loaded.target,
+          'Synthetic current-one retirement',
+          principal,
+          tx,
+        );
+      });
+      expect(await rows()).toHaveLength(1);
+      expect((await rows())[0]).toMatchObject({
+        meaning_revision: '1',
+        reason: 'Synthetic current-one retirement',
+      });
     });
 
     it('records exact claim/Village/revision, trusted actor and database timestamp', async () => {
