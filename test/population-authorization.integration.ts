@@ -1,6 +1,5 @@
-import { existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { DataSource } from 'typeorm';
+import { ConnectionIsNotSetError, DataSource } from 'typeorm';
 import { DATABASE_MIGRATIONS } from '../src/database/database-options';
 import { AUDIT_ENTITIES } from '../src/modules/audit/infrastructure/change-audit.entity';
 import {
@@ -36,8 +35,326 @@ import {
   OwnedTestSchema,
   POPULATION_AUTHORIZATION_TEST_SCHEMA,
 } from './support/owned-test-schema';
+import { throwCollected } from './support/settle-all';
 
 const CASE_TIMEOUT_MS = 20000;
+const TEST_DATABASE_NAME = /^[A-Za-z0-9_]+_test$/;
+const CONNECT_TIMEOUT_MS = 3000;
+const SIGNAL_TIMEOUT_MS = 5000;
+
+interface TestDatabaseConfiguration {
+  readonly host: string;
+  readonly port: number;
+  readonly username: string;
+  readonly password: string | undefined;
+  readonly database: string;
+}
+
+interface DatabaseVerificationCandidate {
+  initialize(): Promise<void>;
+  currentDatabase(): Promise<unknown>;
+  close(): Promise<void>;
+}
+
+function requireDedicatedTestDatabase(
+  environment: NodeJS.ProcessEnv,
+): TestDatabaseConfiguration {
+  const required = ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_NAME'] as const;
+  const missing = required.filter((name) => !environment[name]?.trim());
+  if (missing.length > 0) {
+    throw new Error(
+      `Population authorization PostgreSQL integration requires an explicit dedicated test database; missing ${missing.join(', ')}.`,
+    );
+  }
+  if (environment.IDENTITY_TEST_ALLOW_SCHEMA !== 'true') {
+    throw new Error(
+      'Population authorization PostgreSQL integration requires IDENTITY_TEST_ALLOW_SCHEMA=true.',
+    );
+  }
+
+  const database = environment.DB_NAME as string;
+  const portText = environment.DB_PORT as string;
+  if (!TEST_DATABASE_NAME.test(database)) {
+    throw new Error(
+      'Population authorization PostgreSQL integration refuses to run: DB_NAME must identify a dedicated database ending in _test.',
+    );
+  }
+  if (!/^\d+$/.test(portText)) {
+    throw new Error(
+      'Population authorization PostgreSQL integration requires an integral numeric DB_PORT.',
+    );
+  }
+  const port = Number(portText);
+  if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {
+    throw new Error(
+      'Population authorization PostgreSQL integration requires DB_PORT in the valid TCP port range.',
+    );
+  }
+
+  return Object.freeze({
+    host: environment.DB_HOST as string,
+    port,
+    username: environment.DB_USER as string,
+    password: environment.DB_PASSWORD,
+    database,
+  });
+}
+
+const connection = (configuration: TestDatabaseConfiguration) => ({
+  type: 'postgres' as const,
+  host: configuration.host,
+  port: configuration.port,
+  username: configuration.username,
+  password: configuration.password,
+  database: configuration.database,
+  connectTimeoutMS: CONNECT_TIMEOUT_MS,
+  synchronize: false,
+  migrationsRun: false,
+  logging: false as const,
+});
+
+/** Closes an initialized or partially initialized TypeORM DataSource. */
+async function closeDataSource(source: DataSource): Promise<void> {
+  if (source.isInitialized) {
+    await source.destroy();
+    return;
+  }
+  try {
+    await source.driver.disconnect();
+  } catch (error) {
+    if (!(error instanceof ConnectionIsNotSetError)) throw error;
+  }
+}
+
+async function verifyConnectedDatabase(
+  candidate: DatabaseVerificationCandidate,
+  expectedDatabase: string,
+): Promise<void> {
+  try {
+    await candidate.initialize();
+    const actualDatabase = await candidate.currentDatabase();
+    if (
+      typeof actualDatabase !== 'string' ||
+      !TEST_DATABASE_NAME.test(actualDatabase) ||
+      actualDatabase !== expectedDatabase
+    ) {
+      throw new Error(
+        'Population authorization PostgreSQL integration refuses to run: the connected database is not exactly the configured dedicated _test database.',
+      );
+    }
+  } catch (error) {
+    const failures: unknown[] = [error];
+    await candidate.close().catch((cleanupError: unknown) => {
+      failures.push(cleanupError);
+    });
+    throwCollected(
+      failures,
+      'Population authorization database verification and connection cleanup failed.',
+    );
+  }
+}
+
+async function waitForSignalOrOperationFailure(
+  signal: Promise<void>,
+  operation: Promise<unknown>,
+  label: string,
+): Promise<void> {
+  let timeout: NodeJS.Timeout | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timeout = setTimeout(
+      () => reject(new Error(`Timed out waiting for ${label}.`)),
+      SIGNAL_TIMEOUT_MS,
+    );
+  });
+  const completedEarly = operation.then(
+    () => {
+      throw new Error(`Operation completed before ${label}.`);
+    },
+    (error: unknown) => Promise.reject(error),
+  );
+  try {
+    await Promise.race([signal, completedEarly, deadline]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
+async function runWithFailureSafeRelease<T>(
+  release: () => void,
+  operations: () => readonly Promise<unknown>[],
+  work: () => Promise<T>,
+): Promise<T> {
+  const failures: unknown[] = [];
+  const addFailure = (error: unknown) => {
+    if (!failures.includes(error)) failures.push(error);
+  };
+  let result: T | undefined;
+  try {
+    result = await work();
+  } catch (error) {
+    addFailure(error);
+  } finally {
+    try {
+      release();
+    } catch (error) {
+      addFailure(error);
+    }
+    const outcomes = await Promise.allSettled(operations());
+    for (const outcome of outcomes) {
+      if (outcome.status === 'rejected') addFailure(outcome.reason);
+    }
+  }
+  throwCollected(
+    failures,
+    'Population authorization concurrency case and/or failure cleanup failed.',
+  );
+  return result as T;
+}
+
+function deferred() {
+  let release!: () => void;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
+
+describe('Population authorization integration safeguards', () => {
+  const validEnvironment = (): NodeJS.ProcessEnv => ({
+    DB_HOST: '127.0.0.1',
+    DB_PORT: '5432',
+    DB_USER: 'qaryati_dev',
+    DB_PASSWORD: 'synthetic-secret',
+    DB_NAME: 'qaryati_ci_test',
+    IDENTITY_TEST_ALLOW_SCHEMA: 'true',
+  });
+
+  it.each(['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_NAME'] as const)(
+    'rejects a missing or blank %s before connecting',
+    (name) => {
+      for (const value of [undefined, '   ']) {
+        const environment = validEnvironment();
+        environment[name] = value;
+        expect(() => requireDedicatedTestDatabase(environment)).toThrow(
+          'requires an explicit dedicated test database',
+        );
+      }
+    },
+  );
+
+  it.each(['abc', '1.5', '-1', '0', '65536', '9007199254740992'])(
+    'rejects invalid DB_PORT %s before connecting',
+    (port) => {
+      const environment = validEnvironment();
+      environment.DB_PORT = port;
+      expect(() => requireDedicatedTestDatabase(environment)).toThrow(
+        /DB_PORT/,
+      );
+    },
+  );
+
+  it.each(['qaryati', 'qaryati-test', 'qaryati;_test', ' qaryati_test '])(
+    'rejects invalid DB_NAME %s before connecting',
+    (database) => {
+      const environment = validEnvironment();
+      environment.DB_NAME = database;
+      expect(() => requireDedicatedTestDatabase(environment)).toThrow(
+        /DB_NAME/,
+      );
+    },
+  );
+
+  it.each([undefined, 'false', 'TRUE'])(
+    'rejects missing or invalid schema opt-in %s before connecting',
+    (allow) => {
+      const environment = validEnvironment();
+      environment.IDENTITY_TEST_ALLOW_SCHEMA = allow;
+      expect(() => requireDedicatedTestDatabase(environment)).toThrow(
+        'IDENTITY_TEST_ALLOW_SCHEMA=true',
+      );
+    },
+  );
+
+  it('accepts an explicit dedicated test database configuration', () => {
+    expect(requireDedicatedTestDatabase(validEnvironment())).toEqual({
+      host: '127.0.0.1',
+      port: 5432,
+      username: 'qaryati_dev',
+      password: 'synthetic-secret',
+      database: 'qaryati_ci_test',
+    });
+  });
+
+  it('closes a connected candidate after an identity mismatch', async () => {
+    const close = jest.fn(async () => undefined);
+    const candidate: DatabaseVerificationCandidate = {
+      initialize: async () => undefined,
+      currentDatabase: async () => 'unexpected_test',
+      close,
+    };
+
+    await expect(
+      verifyConnectedDatabase(candidate, 'qaryati_ci_test'),
+    ).rejects.toThrow('not exactly the configured dedicated _test database');
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves verification and candidate-close failures together', async () => {
+    const verificationFailure = new Error('synthetic initialization failure');
+    const cleanupFailure = new Error('synthetic candidate close failure');
+    const candidate: DatabaseVerificationCandidate = {
+      initialize: async () => Promise.reject(verificationFailure),
+      currentDatabase: async () => 'qaryati_ci_test',
+      close: async () => Promise.reject(cleanupFailure),
+    };
+
+    try {
+      await verifyConnectedDatabase(candidate, 'qaryati_ci_test');
+      throw new Error('Expected database verification to fail.');
+    } catch (error) {
+      expect(error).toBeInstanceOf(AggregateError);
+      expect((error as AggregateError).errors).toEqual([
+        verificationFailure,
+        cleanupFailure,
+      ]);
+    }
+  });
+
+  it('reports an early operation failure instead of waiting for the outer Jest timeout', async () => {
+    const operationFailure = new Error('synthetic early operation failure');
+    await expect(
+      waitForSignalOrOperationFailure(
+        new Promise<void>(() => undefined),
+        Promise.reject(operationFailure),
+        'synthetic signal',
+      ),
+    ).rejects.toBe(operationFailure);
+  });
+
+  it('always releases and reports the original and pending-operation failures', async () => {
+    const gate = deferred();
+    const originalFailure = new Error('synthetic assertion failure');
+    const pendingFailure = new Error('synthetic pending operation failure');
+    const release = jest.fn(gate.release);
+    const pending = gate.promise.then(() => Promise.reject(pendingFailure));
+
+    try {
+      await runWithFailureSafeRelease(
+        release,
+        () => [pending],
+        async () => Promise.reject(originalFailure),
+      );
+      throw new Error('Expected failure-safe execution to fail.');
+    } catch (error) {
+      expect(release).toHaveBeenCalledTimes(1);
+      expect(error).toBeInstanceOf(AggregateError);
+      expect((error as AggregateError).errors).toEqual([
+        originalFailure,
+        pendingFailure,
+      ]);
+    }
+  });
+});
 
 /**
  * POP-02 admission composed with the REAL Member 1 authorization path on real
@@ -52,8 +369,13 @@ const CASE_TIMEOUT_MS = 20000;
  */
 describe('POP-02 scoped authorization on real PostgreSQL (synthetic identities)', () => {
   const schema = `population_authz_test_${randomUUID().replaceAll('-', '')}`;
-  let bootstrap: DataSource;
+  let bootstrap: DataSource | undefined;
+  let candidate: DataSource | undefined;
+  let candidateClosure: Promise<void> | undefined;
+  let setup: Promise<void> | undefined;
+  let tearingDown = false;
   let owned: OwnedTestSchema | undefined;
+  let sourceCandidate: DataSource | undefined;
   let source: DataSource;
   let store: IdentityStore;
   let auth: AuthenticationService;
@@ -63,18 +385,6 @@ describe('POP-02 scoped authorization on real PostgreSQL (synthetic identities)'
     | ((manager: ReturnType<IdentityUnitOfWork['manager']>) => Promise<void>)
     | undefined;
   let handler: AdmitPopulationObservationHandler;
-
-  const connection = () => ({
-    type: 'postgres' as const,
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT),
-    username: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
-    synchronize: false,
-    migrationsRun: false,
-    logging: false as const,
-  });
 
   const command = (
     villageId: string,
@@ -213,14 +523,6 @@ describe('POP-02 scoped authorization on real PostgreSQL (synthetic identities)'
     throw new Error('Expected the admission to fail.');
   }
 
-  function deferred() {
-    let release!: () => void;
-    const promise = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    return { promise, release };
-  }
-
   async function waitUntil(
     predicate: () => Promise<boolean>,
     label: string,
@@ -233,26 +535,43 @@ describe('POP-02 scoped authorization on real PostgreSQL (synthetic identities)'
     throw new Error(`Timed out waiting for ${label}.`);
   }
 
-  beforeAll(async () => {
-    if (existsSync('.env')) process.loadEnvFile('.env');
-    if (
-      process.env.IDENTITY_TEST_ALLOW_SCHEMA !== 'true' ||
-      !process.env.DB_NAME?.endsWith('_test')
-    ) {
-      throw new Error(
-        'Population authorization integration requires an isolated _test database and IDENTITY_TEST_ALLOW_SCHEMA=true.',
-      );
-    }
-    bootstrap = await new DataSource(connection()).initialize();
+  function closeCandidate(): Promise<void> {
+    if (!candidate) return Promise.resolve();
+    candidateClosure ??= closeDataSource(candidate);
+    return candidateClosure;
+  }
+
+  async function setUpIntegration(): Promise<void> {
+    const configuration = requireDedicatedTestDatabase(process.env);
+    const nextCandidate = new DataSource(connection(configuration));
+    candidate = nextCandidate;
+    await verifyConnectedDatabase(
+      {
+        initialize: async () => {
+          await nextCandidate.initialize();
+        },
+        currentDatabase: async () => {
+          const rows = (await nextCandidate.query(
+            'SELECT current_database() AS name',
+          )) as { name?: unknown }[];
+          return rows.length === 1 ? rows[0].name : undefined;
+        },
+        close: closeCandidate,
+      },
+      configuration.database,
+    );
+    if (tearingDown) return;
+    bootstrap = nextCandidate;
     // Created together with a per-run ownership marker; never reuses a name.
     owned = new OwnedTestSchema(
-      bootstrap,
+      nextCandidate,
       schema,
       POPULATION_AUTHORIZATION_TEST_SCHEMA,
     );
     await owned.create();
-    source = await new DataSource({
-      ...connection(),
+    if (tearingDown) return;
+    sourceCandidate = new DataSource({
+      ...connection(configuration),
       schema,
       entities: [
         ...IDENTITY_ENTITIES,
@@ -266,7 +585,9 @@ describe('POP-02 scoped authorization on real PostgreSQL (synthetic identities)'
         max: 6,
         statement_timeout: 5000,
       },
-    }).initialize();
+    });
+    await sourceCandidate.initialize();
+    source = sourceCandidate;
     // The full central migration chain applies once and replays nothing.
     expect(await source.runMigrations()).toHaveLength(
       DATABASE_MIGRATIONS.length,
@@ -306,6 +627,11 @@ describe('POP-02 scoped authorization on real PostgreSQL (synthetic identities)'
       repository: new TypeOrmPopulationObservationRepository(work),
       audit,
     });
+  }
+
+  beforeAll(async () => {
+    setup = setUpIntegration();
+    await setup;
   }, 30000);
 
   afterEach(() => {
@@ -314,21 +640,19 @@ describe('POP-02 scoped authorization on real PostgreSQL (synthetic identities)'
 
   // Every step runs even if an earlier one fails; failures are reported
   // together. The drop is marker-verified and never skipped while an owner exists.
-  afterAll(() =>
-    runCleanup([
+  afterAll(async () => {
+    tearingDown = true;
+    await setup?.catch(() => undefined);
+    await runCleanup([
       step(
-        'source.destroy',
-        () => source?.destroy(),
-        Boolean(source?.isInitialized),
+        'source.close',
+        () => closeDataSource(sourceCandidate as DataSource),
+        Boolean(sourceCandidate),
       ),
       ownedSchemaDropStep('owned.drop', owned, bootstrap),
-      step(
-        'bootstrap.destroy',
-        () => bootstrap?.destroy(),
-        Boolean(bootstrap?.isInitialized),
-      ),
-    ]),
-  );
+      step('bootstrap.close', closeCandidate, Boolean(candidate)),
+    ]);
+  }, 30000);
 
   it(
     'admits with an exact Village-scoped W grant, writing observation and audit in one transaction',
@@ -515,30 +839,50 @@ describe('POP-02 scoped authorization on real PostgreSQL (synthetic identities)'
       };
 
       const admission = handler.execute(command(villageId), context);
-      await reachedAudit.promise;
-
-      // The admission holds the IAM shared advisory lock; revocation needs the
-      // exclusive one, so it must wait for the admission to finish.
+      const operations: Promise<unknown>[] = [admission];
+      let released = false;
+      const release = () => {
+        if (released) return;
+        released = true;
+        paused.release();
+      };
       let revoked = false;
-      const revocation = store.revokeAuthority(grantId).then(() => {
-        revoked = true;
-      });
-      await waitUntil(async () => {
-        const rows: { waiting: number }[] = await source.query(
-          `SELECT count(*)::int AS waiting FROM pg_stat_activity
-            WHERE datname = current_database()
-              AND wait_event_type = 'Lock' AND wait_event = 'advisory'`,
-        );
-        return rows[0].waiting > 0;
-      }, 'the revocation to wait on the IAM advisory lock');
-      expect(revoked).toBe(false);
+      await runWithFailureSafeRelease(
+        release,
+        () => operations,
+        async () => {
+          await waitForSignalOrOperationFailure(
+            reachedAudit.promise,
+            admission,
+            'the admission to reach its audit append',
+          );
 
-      paused.release();
-      const result = await admission;
-      await revocation;
-      expect(result.outcome).toBe('accepted');
-      expect(revoked).toBe(true);
-      expect(await observationsIn(villageId)).toBe(1);
+          // The admission holds the IAM shared advisory lock; revocation needs
+          // the exclusive lock for the exact (72619, 26) IAM key, so it waits.
+          const revocation = store.revokeAuthority(grantId).then(() => {
+            revoked = true;
+          });
+          operations.push(revocation);
+          await waitUntil(async () => {
+            const rows: { waiting: number }[] = await source.query(
+              `SELECT count(*)::int AS waiting FROM pg_locks
+                WHERE locktype = 'advisory'
+                  AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+                  AND classid = 72619::oid AND objid = 26::oid AND objsubid = 2
+                  AND mode = 'ExclusiveLock' AND NOT granted`,
+            );
+            return rows[0].waiting > 0;
+          }, 'the revocation to wait on the exact IAM advisory lock');
+          expect(revoked).toBe(false);
+
+          release();
+          const result = await admission;
+          await revocation;
+          expect(result.outcome).toBe('accepted');
+          expect(revoked).toBe(true);
+          expect(await observationsIn(villageId)).toBe(1);
+        },
+      );
 
       duringAudit = undefined;
       expect(
