@@ -26,6 +26,22 @@ export type KnowledgeRetirementLoad =
     }>
   | Readonly<{ status: 'missing' | 'unavailable' }>;
 
+/**
+ * Selection must come from an accepted authoritative current-meaning contract.
+ * Stored revision numbers may be supplied out of order; MAX is not authority.
+ * No production provider is registered by this isolated infrastructure slice.
+ */
+export interface RetirementCurrentMeaningDecisionProvider {
+  resolveLocked(
+    villageId: VillageId,
+    claimId: KnowledgeClaimId,
+    transaction: TransactionContext,
+  ): Promise<
+    | Readonly<{ status: 'current'; meaningRevision: number }>
+    | Readonly<{ status: 'unavailable' }>
+  >;
+}
+
 export class RetirementPersistenceError extends Error {
   constructor() {
     super('Protected Knowledge retirement persistence unavailable.');
@@ -42,6 +58,7 @@ export class PostgresRetirementStore {
   constructor(
     private readonly auth: AuthenticationService,
     private readonly work: IdentityUnitOfWork,
+    private readonly currentMeaning?: RetirementCurrentMeaningDecisionProvider,
   ) {}
 
   private manager(tx: TransactionContext): EntityManager {
@@ -68,14 +85,8 @@ export class PostgresRetirementStore {
         throw new RetirementPersistenceError();
       }
       const manager = this.manager(tx);
-      const rows: {
-        id: string;
-        revision: string | null;
-        retired: boolean;
-      }[] = await manager.query(
+      const rows: { id: string; retired: boolean }[] = await manager.query(
         `SELECT c.id,
-                (SELECT max(r.meaning_revision) FROM knowledge_revision r
-                 WHERE r.claim_id = c.id) AS revision,
                 EXISTS (SELECT 1 FROM knowledge_retirement e
                         WHERE e.claim_id = c.id) AS retired
            FROM knowledge_claim c
@@ -88,10 +99,36 @@ export class PostgresRetirementStore {
       if (
         rows.length !== 1 ||
         rows[0].id !== claimId.value ||
-        typeof rows[0].revision !== 'string' ||
-        !/^[1-9][0-9]*$/.test(rows[0].revision) ||
-        !Number.isSafeInteger(Number(rows[0].revision)) ||
         typeof rows[0].retired !== 'boolean'
+      ) {
+        throw new RetirementPersistenceError();
+      }
+      if (!this.currentMeaning) {
+        throw new RetirementPersistenceError();
+      }
+      const selected = await this.currentMeaning.resolveLocked(
+        villageId,
+        claimId,
+        tx,
+      );
+      if (
+        !selected ||
+        selected.status !== 'current' ||
+        !Number.isSafeInteger(selected.meaningRevision) ||
+        selected.meaningRevision < 1
+      ) {
+        throw new RetirementPersistenceError();
+      }
+      const revisions: { meaning_revision: string }[] = await manager.query(
+        `SELECT r.meaning_revision FROM knowledge_revision r
+           JOIN knowledge_claim_village v ON v.claim_id = r.claim_id
+          WHERE r.claim_id = $1 AND v.village_id = $2
+            AND r.meaning_revision = $3`,
+        [claimId.value, villageId.value, selected.meaningRevision],
+      );
+      if (
+        revisions.length !== 1 ||
+        revisions[0].meaning_revision !== String(selected.meaningRevision)
       ) {
         throw new RetirementPersistenceError();
       }
@@ -100,7 +137,7 @@ export class PostgresRetirementStore {
         target: Object.freeze({
           claimId,
           villageId,
-          meaningRevision: Number(rows[0].revision),
+          meaningRevision: selected.meaningRevision,
           lifecycle: rows[0].retired
             ? ('retired' as const)
             : ('active' as const),
