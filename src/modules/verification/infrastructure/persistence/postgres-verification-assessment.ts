@@ -10,6 +10,22 @@ import { VillageId } from '../../../village/domain';
 import type { VerificationAssessmentWriter } from '../../application/assess-knowledge.ports';
 import type { VerificationAssessmentCandidate } from '../../domain';
 
+/**
+ * Must be supplied only by an independently accepted transaction-scoped
+ * current-meaning authority. No production implementation is registered.
+ * The synthetic provider used by isolated tests grants no runtime authority.
+ */
+export interface AssessmentCurrentMeaningDecisionProvider {
+  resolveLocked(
+    villageId: VillageId,
+    claimId: KnowledgeClaimId,
+    transaction: TransactionContext,
+  ): Promise<
+    | Readonly<{ status: 'current'; meaningRevision: number }>
+    | Readonly<{ status: 'unavailable' }>
+  >;
+}
+
 export class VerificationAssessmentPersistenceError extends Error {
   constructor() {
     super('Required verification assessment append failed.');
@@ -26,6 +42,7 @@ export class PostgresVerificationAssessment implements VerificationAssessmentWri
   constructor(
     private readonly authentication: AuthenticationService,
     private readonly work: IdentityUnitOfWork,
+    private readonly currentMeaning?: AssessmentCurrentMeaningDecisionProvider,
   ) {}
 
   async append(
@@ -69,15 +86,42 @@ export class PostgresVerificationAssessment implements VerificationAssessmentWri
       if (claims.length !== 1 || claims[0].id !== candidate.claimId.value)
         throw new Error('Missing protected claim.');
 
-      const revisions: { revision: string | null }[] = await manager.query(
-        'SELECT max(meaning_revision) AS revision FROM knowledge_revision WHERE claim_id = $1',
-        [candidate.claimId.value],
+      // An out-of-order supplied revision number is not evidence of the
+      // authoritative current meaning. Never infer it from MAX() or time.
+      if (!this.currentMeaning) {
+        throw new Error('Authoritative current meaning unavailable.');
+      }
+      const selected = await this.currentMeaning.resolveLocked(
+        villageId,
+        candidate.claimId,
+        transaction,
+      );
+      if (
+        !selected ||
+        selected.status !== 'current' ||
+        !Number.isSafeInteger(selected.meaningRevision) ||
+        selected.meaningRevision < 1 ||
+        selected.meaningRevision !== candidate.meaningRevision
+      ) {
+        throw new Error('Stale or unavailable current meaning.');
+      }
+
+      // Verify the selected meaning is retained and belongs to this exact
+      // Village-linked claim; the provider selects, storage only validates.
+      const revisions: { meaning_revision: string }[] = await manager.query(
+        `SELECT r.meaning_revision
+           FROM knowledge_revision r
+           JOIN knowledge_claim_village v ON v.claim_id = r.claim_id
+          WHERE r.claim_id = $1 AND v.village_id = $2
+            AND r.meaning_revision = $3`,
+        [candidate.claimId.value, villageId.value, candidate.meaningRevision],
       );
       if (
         revisions.length !== 1 ||
-        revisions[0].revision !== String(candidate.meaningRevision)
-      )
-        throw new Error('Stale meaning revision.');
+        revisions[0].meaning_revision !== String(candidate.meaningRevision)
+      ) {
+        throw new Error('Missing selected current meaning.');
+      }
 
       const heads: { evidence_version: string }[] = await manager.query(
         'SELECT evidence_version FROM knowledge_citation_head WHERE claim_id = $1 FOR UPDATE',
