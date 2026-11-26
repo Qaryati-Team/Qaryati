@@ -55,7 +55,11 @@ async function fixture() {
     }),
     recheck: jest.fn().mockResolvedValue(true),
   };
-  const writer = { append: jest.fn().mockResolvedValue(undefined) };
+  const writer = {
+    append: jest.fn().mockResolvedValue({
+      assessmentId: '123e4567-e89b-42d3-a456-426614174000',
+    }),
+  };
   const audit = { append: jest.fn().mockResolvedValue(undefined) };
   const participation = { verify: jest.fn().mockResolvedValue(true) };
   const deps: VerificationApplicationDependencies = {
@@ -96,6 +100,9 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
     expect(result).not.toHaveProperty('published');
     expect(f.writer.append).toHaveBeenCalledTimes(1);
     expect(f.audit.append).toHaveBeenCalledTimes(1);
+    expect(f.audit.append.mock.calls[0][0]).toEqual({
+      assessmentId: '123e4567-e89b-42d3-a456-426614174000',
+    });
     expect(f.targets.loadLocked).toHaveBeenCalledTimes(3);
     expect(f.evidence.recheck).toHaveBeenCalledTimes(2);
     expect(f.commits).toHaveBeenCalledTimes(1);
@@ -104,6 +111,16 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
     expect(
       jest.mocked(f.state.authorities).mock.invocationCallOrder[0],
     ).toBeLessThan(f.targets.loadLocked.mock.invocationCallOrder[0]);
+  });
+
+  it('fails closed if the writer does not return a real persisted ID', async () => {
+    const f = await fixture();
+    f.writer.append.mockResolvedValue(undefined);
+    expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
+      status: 'unavailable',
+    });
+    expect(f.audit.append).not.toHaveBeenCalled();
+    expect(f.commits).not.toHaveBeenCalled();
   });
 
   it('denies missing V scope before protected evidence/target reads', async () => {
@@ -219,6 +236,7 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
           ],
         },
       });
+      return { assessmentId: '123e4567-e89b-42d3-a456-426614174000' };
     });
     expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
       status: 'conflict',
