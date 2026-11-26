@@ -98,6 +98,19 @@ integration(
         DATABASE_MIGRATIONS.length + 4,
       );
       expect(await source.runMigrations()).toHaveLength(0);
+      // Isolated synthetic stand-in only: the real KnowledgeAssessmentRecorded
+      // D11 schema/provider is not accepted or registered for runtime.
+      await source.query(`
+        CREATE TABLE verification_assessment_test_audit (
+          audit_id uuid PRIMARY KEY,
+          assessment_id uuid NOT NULL REFERENCES verification_assessment(id)
+            ON DELETE RESTRICT,
+          actor_id uuid NOT NULL REFERENCES iam_principal(id)
+            ON DELETE RESTRICT,
+          reason text NOT NULL CHECK (btrim(reason) <> ''),
+          occurred_at timestamptz NOT NULL DEFAULT clock_timestamp()
+        )
+      `);
       work = new IdentityUnitOfWork(source);
 
       await work.run(async (transaction) => {
@@ -216,6 +229,97 @@ integration(
           tx,
         ),
       );
+
+    it('joins the exact persisted assessment and typed D11 target in the same physical transaction', async () => {
+      let persistedId = '';
+      await work.run(async (tx) => {
+        const manager = work.manager(tx);
+        const runner = manager.queryRunner;
+        expect(runner?.isTransactionActive).toBe(true);
+        const receipt = await writer.append(
+          candidate(),
+          VillageId.from(villageId),
+          principal,
+          'Synthetic paired assessment',
+          tx,
+        );
+        persistedId = receipt.assessmentId;
+        expect(persistedId).toMatch(/^[0-9a-f-]{36}$/i);
+        const stored = await manager.query(
+          'SELECT id FROM verification_assessment WHERE id = $1',
+          [persistedId],
+        );
+        expect(stored).toEqual([{ id: persistedId }]);
+        await manager.query(
+          `INSERT INTO verification_assessment_test_audit
+            (audit_id, assessment_id, actor_id, reason)
+           VALUES ($1, $2, $3, $4)`,
+          [randomUUID(), persistedId, verifierId, 'Synthetic exact D11 target'],
+        );
+        expect(work.manager(tx).queryRunner).toBe(runner);
+      });
+      const rows = await source.query(
+        `SELECT a.assessment_id, v.id, a.actor_id
+           FROM verification_assessment_test_audit a
+           JOIN verification_assessment v ON v.id = a.assessment_id
+          WHERE a.assessment_id = $1`,
+        [persistedId],
+      );
+      expect(rows).toEqual([
+        { assessment_id: persistedId, id: persistedId, actor_id: verifierId },
+      ]);
+    });
+
+    it('rolls back exact assessment and mandatory typed audit together on failure', async () => {
+      const before = await source.query(
+        'SELECT count(*) AS count FROM verification_assessment_test_audit',
+      );
+      const previous = await rows();
+      let stagedId = '';
+      await expect(
+        work.run(async (tx) => {
+          const manager = work.manager(tx);
+          const receipt = await writer.append(
+            candidate(),
+            VillageId.from(villageId),
+            principal,
+            'Synthetic paired rollback',
+            tx,
+          );
+          stagedId = receipt.assessmentId;
+          await manager.query(
+            `INSERT INTO verification_assessment_test_audit
+              (audit_id, assessment_id, actor_id, reason)
+             VALUES ($1, $2, $3, $4)`,
+            [randomUUID(), stagedId, verifierId, 'Audit then rollback'],
+          );
+          // A failed required participant must poison the whole physical
+          // transaction, even if an inner exception is swallowed.
+          try {
+            await manager.query(
+              `INSERT INTO verification_assessment_test_audit
+                (audit_id, assessment_id, actor_id, reason)
+               VALUES ($1, $2, $3, $4)`,
+              [randomUUID(), randomUUID(), verifierId, 'Missing target'],
+            );
+          } catch {
+            work.deny(tx);
+          }
+        }),
+      ).rejects.toThrow();
+      expect(
+        await source.query(
+          'SELECT id FROM verification_assessment WHERE id = $1',
+          [stagedId],
+        ),
+      ).toHaveLength(0);
+      expect(await rows()).toEqual(previous);
+      expect(
+        await source.query(
+          'SELECT count(*) AS count FROM verification_assessment_test_audit',
+        ),
+      ).toEqual(before);
+    });
 
     it('saves trusted verifier and exact immutable target/head with DB time', async () => {
       const start = Date.now();
