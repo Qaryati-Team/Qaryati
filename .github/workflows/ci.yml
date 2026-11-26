@@ -72,7 +72,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Run all 16 Knowledge creation PostgreSQL tests without skips
+      - name: Run SEC-02 Population and Knowledge PostgreSQL suites without skips
         shell: bash
         env:
           REVIEW_HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
@@ -125,24 +125,29 @@ jobs:
           \getenv role_password QARYATI_CI_ROLE_PASSWORD
           CREATE ROLE qaryati_test_user LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD :'role_password';
           CREATE DATABASE qaryati_src02_test OWNER postgres TEMPLATE template0;
+          CREATE DATABASE qaryati_sec02_test OWNER postgres TEMPLATE template0;
           REVOKE ALL ON DATABASE postgres, template0, template1 FROM PUBLIC;
-          REVOKE ALL ON DATABASE qaryati_src02_test FROM PUBLIC;
-          GRANT CONNECT, CREATE ON DATABASE qaryati_src02_test TO qaryati_test_user;
+          REVOKE ALL ON DATABASE qaryati_src02_test, qaryati_sec02_test FROM PUBLIC;
+          GRANT CONNECT, CREATE ON DATABASE qaryati_src02_test, qaryati_sec02_test TO qaryati_test_user;
           \connect qaryati_src02_test
+          REVOKE ALL ON SCHEMA public FROM PUBLIC;
+          \connect qaryati_sec02_test
           REVOKE ALL ON SCHEMA public FROM PUBLIC;
           SQL
           export CITATION_TEST_ALLOW_SCHEMA=true
           export CITATION_TEST_DB_USER=qaryati_test_user
           export CITATION_TEST_DB_PASSWORD="$QARYATI_CI_ROLE_PASSWORD"
+          export DB_NAME=qaryati_sec02_test DB_USER=qaryati_test_user
+          export DB_PASSWORD="$QARYATI_CI_ROLE_PASSWORD"
           unset POSTGRES_PASSWORD QARYATI_CI_ROLE_PASSWORD
           # Only this step opts in. Helpers pin host/port/database and create/drop
           # owned random schemas; the test role cannot create databases or roles.
           node <<'NODE'
           const assert = require('node:assert/strict');
           const { Client } = require('pg');
-          (async () => {
+          async function verify(database) {
             const client = new Client({ host: '127.0.0.1', port: 5432,
-              database: 'qaryati_src02_test', user: process.env.CITATION_TEST_DB_USER,
+              database, user: process.env.CITATION_TEST_DB_USER,
               password: process.env.CITATION_TEST_DB_PASSWORD, connectionTimeoutMillis: 3000 });
             try {
               await client.connect();
@@ -152,49 +157,61 @@ jobs:
                 has_database_privilege(current_database(), 'TEMP') AS can_create_temp,
                 has_schema_privilege('public', 'CREATE') AS can_create_public
                 FROM pg_roles WHERE rolname=current_user`);
-              assert.deepEqual(rows, [{ db: 'qaryati_src02_test', role: 'qaryati_test_user',
+              assert.deepEqual(rows, [{ db: database, role: 'qaryati_test_user',
                 rolsuper: false, rolcreatedb: false, rolcreaterole: false, rolreplication: false,
                 rolbypassrls: false, can_create_schema: true, can_create_temp: false, can_create_public: false }]);
-              console.log('Verified isolated database and nonprivileged schema-owning test role.');
+              console.log(`Verified isolated database ${database} and nonprivileged schema-owning test role.`);
             } finally { await client.end(); }
-          })().catch(() => { console.error('Isolated database/role verification failed.'); process.exitCode = 1; });
+          }
+          Promise.all(['qaryati_src02_test', 'qaryati_sec02_test'].map(verify))
+            .catch(() => { console.error('Isolated database/role verification failed.'); process.exitCode = 1; });
           NODE
-          KNOWLEDGE_JEST_REPORT="$(mktemp "$RUNNER_TEMP/knowledge-creation-jest.XXXXXX.json")"
-          export KNOWLEDGE_JEST_REPORT
+          SEC02_JEST_REPORT="$(mktemp "$RUNNER_TEMP/sec02-jest.XXXXXX.json")"
+          export SEC02_JEST_REPORT
           printf 'Actions SHA: %s\nChecked-out SHA: %s\nPR head SHA: %s\n' "$GITHUB_SHA" "$EXECUTED_SHA" "$REVIEW_HEAD_SHA"
           jest_status=0
           npm run test:integration -- --runTestsByPath test/knowledge-creation-integration.integration.ts \
-            --verbose --json --outputFile="$KNOWLEDGE_JEST_REPORT" || jest_status=$?
-          export KNOWLEDGE_JEST_STATUS="$jest_status"
+            test/population-authorization.integration.ts \
+            --verbose --json --outputFile="$SEC02_JEST_REPORT" || jest_status=$?
+          export SEC02_JEST_STATUS="$jest_status"
           # Independently reject disabled opt-in, missing tests, partial runs,
           # skips/todos and a wrong file, even if Jest's exit code is zero.
           node <<'NODE'
           const assert = require('node:assert/strict');
           const fs = require('node:fs');
           const path = require('node:path');
-          const report = JSON.parse(fs.readFileSync(process.env.KNOWLEDGE_JEST_REPORT, 'utf8'));
-          assert.equal(process.env.KNOWLEDGE_JEST_STATUS, '0', 'Jest command failed');
+          const report = JSON.parse(fs.readFileSync(process.env.SEC02_JEST_REPORT, 'utf8'));
+          assert.equal(process.env.SEC02_JEST_STATUS, '0', 'Jest command failed');
           assert.equal(process.env.EXECUTED_SHA, process.env.REVIEW_HEAD_SHA);
           assert.equal(report.success, true);
           assert.equal(report.wasInterrupted, false);
-          for (const [key, expected] of Object.entries({ numTotalTestSuites: 1, numPassedTestSuites: 1,
+          for (const [key, expected] of Object.entries({ numTotalTestSuites: 2, numPassedTestSuites: 2,
             numFailedTestSuites: 0, numPendingTestSuites: 0, numRuntimeErrorTestSuites: 0,
-            numTotalTests: 16, numPassedTests: 16, numFailedTests: 0, numPendingTests: 0, numTodoTests: 0 })) {
+            numTotalTests: 51, numPassedTests: 51, numFailedTests: 0, numPendingTests: 0, numTodoTests: 0 })) {
             assert.equal(report[key], expected, `Unexpected Jest ${key}`);
           }
-          assert.equal(report.testResults.length, 1);
-          const suite = report.testResults[0];
-          assert.equal(path.resolve(suite.name), path.resolve('test/knowledge-creation-integration.integration.ts'));
-          assert.equal(suite.status, 'passed');
-          assert.equal(suite.assertionResults.length, 16);
-          assert.equal(new Set(suite.assertionResults.map(test => test.fullName)).size, 16);
-          assert(suite.assertionResults.every(test => test.status === 'passed'));
-          for (const permission of ['Knowledge W', 'Source Attribution W']) {
-            const title = `SEC-02 rolls back all integrated writes when ${permission} expires before final authorization`;
-            assert(suite.assertionResults.some(test => test.title === title && test.status === 'passed'), title);
+          function verifySuite(file, count, requiredTitles) {
+            const suite = report.testResults.find(result => path.resolve(result.name) === path.resolve(file));
+            assert(suite, file);
+            assert.equal(suite.status, 'passed');
+            assert.equal(suite.assertionResults.length, count);
+            assert.equal(new Set(suite.assertionResults.map(test => test.fullName)).size, count);
+            assert(suite.assertionResults.every(test => test.status === 'passed'));
+            for (const title of requiredTitles) {
+              assert(suite.assertionResults.some(test => test.title === title), title);
+            }
           }
-          const evidence = `Knowledge creation PostgreSQL: 16/16 passed; 0 skipped; both SEC-02 expiry/rollback cases passed.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          assert.equal(report.testResults.length, 2);
+          verifySuite('test/knowledge-creation-integration.integration.ts', 17, [
+            'SEC-02 rolls back all integrated writes when Knowledge W expires before final authorization',
+            'SEC-02 rolls back all integrated writes when Source Attribution W expires before final authorization',
+            'rolls back all writes when Source-use expires in a later business recheck',
+          ]);
+          verifySuite('test/population-authorization.integration.ts', 34, [
+            'rolls back observation and synthetic audit when a malformed policy denial is caught',
+          ]);
+          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population 34/34 passed; 0 skipped.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Knowledge creation PostgreSQL evidence\n\n${evidence}\n`);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n`);
           NODE
           exit "$jest_status"

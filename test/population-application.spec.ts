@@ -1043,7 +1043,7 @@ describe('PolicyPopulationAuthorization', () => {
     ).resolves.toEqual({ effect: 'allow' });
   });
 
-  it('denies another Village and malformed requests by default', async () => {
+  it('denies another Village by default', async () => {
     const fixture = await identityFixture();
     fixture.data.grants = [authority(request(VILLAGE))];
     const adapter = new PolicyPopulationAuthorization(fixture.policy);
@@ -1057,14 +1057,31 @@ describe('PolicyPopulationAuthorization', () => {
         ),
       ),
     ).rejects.toThrow('Authorization denied.');
+  });
+
+  it.each([
+    { ...request(VILLAGE), permission: 'S' },
+    {
+      ...request(VILLAGE),
+      scope: { ...request(VILLAGE).scope, objectId: 'extra' },
+    },
+    new Proxy(request(VILLAGE), {}),
+  ])('marks malformed authorization rollback-only (%#)', async (invalid) => {
+    const fixture = await identityFixture();
+    fixture.data.grants = [authority(request(VILLAGE))];
+    const adapter = new PolicyPopulationAuthorization(fixture.policy);
     await expect(
-      fixture.work.run((transaction) =>
-        adapter.authorizeForCommit(
-          { ...request(VILLAGE), permission: 'S' } as never,
-          fixture.resolved.principal,
-          transaction,
-        ),
-      ),
-    ).resolves.toEqual({ effect: 'deny' });
+      fixture.work.run(async (transaction) => {
+        expect(
+          await adapter.authorizeForCommit(
+            invalid as never,
+            fixture.resolved.principal,
+            transaction,
+          ),
+        ).toEqual({ effect: 'deny' });
+        return 'attempted success after ignored denial';
+      }),
+    ).rejects.toThrow('Authorization denied.');
+    expect(fixture.commits).not.toHaveBeenCalled();
   });
 });
