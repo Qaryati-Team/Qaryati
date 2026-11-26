@@ -237,7 +237,8 @@ integration(
       await work.run(async (tx) => {
         const loaded = await store.loadLocked(village, claim, tx);
         expect(loaded.status).toBe('current');
-        if (loaded.status !== 'current') throw new Error('No selected meaning.');
+        if (loaded.status !== 'current')
+          throw new Error('No selected meaning.');
         expect(loaded.target.meaningRevision).toBe(1);
         await store.markRetired(
           loaded.target,
@@ -484,7 +485,10 @@ integration(
           }
           await store.markRetired(second.target, 'Losing owner', principal, tx);
         });
-        const waiterResult = waiter.then(() => 'committed', () => 'rejected');
+        const waiterResult = waiter.then(
+          () => 'committed',
+          () => 'rejected',
+        );
         const waiterPid = await waiting.promise;
         const deadline = Date.now() + 3000;
         let observed = false;
