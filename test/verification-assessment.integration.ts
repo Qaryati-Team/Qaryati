@@ -258,7 +258,9 @@ integration(
               ? 'DELETE FROM verification_assessment'
               : 'TRUNCATE verification_assessment';
         await expect(source.query(sql)).rejects.toMatchObject({
-          driverError: { code: '55000' },
+          // PostgreSQL blocks TRUNCATE before the row trigger when the
+          // synthetic D11 audit table has a restrictive assessment FK.
+          driverError: { code: operation === 'TRUNCATE' ? '0A000' : '55000' },
         });
         expect(await rows()).toHaveLength(1);
       },
