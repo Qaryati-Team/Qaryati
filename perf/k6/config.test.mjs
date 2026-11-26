@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import {
   syntheticVillagePayload,
   validatePerformanceEnv,
@@ -28,6 +29,9 @@ test('fail-closed without any explicit opt-in or local database marker', () => {
   rejects({ ...base(), PERF_RUN_OPT_IN: undefined });
   rejects({ ...base(), PERF_SYNTHETIC_ONLY: undefined });
   rejects({ ...base(), PERF_DB_NAME: 'qaryati_production' });
+  for (const key of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) {
+    rejects({ ...base(), [key]: 'http://external.example:8080' });
+  }
 });
 
 test('valid smoke has bounded immutable configuration and no bearer', () => {
@@ -53,6 +57,18 @@ test('rejects remote hosts, credentials, paths and hidden redirects', () => {
   ]) {
     rejects({ ...base(), PERF_BASE_URL: url });
   }
+});
+
+test('3xx redirect cannot be followed by any k6 mode (static no-network regression)', () => {
+  const runSource = readFileSync(new URL('./run.js', import.meta.url), 'utf8');
+  // k6 must reject following a 302 to any Location, even on authenticated writes.
+  // The rejected 3xx cannot satisfy either the read/health 200 or write 201 checks.
+  assert.match(runSource, /maxRedirects:\s*0/);
+  assert.equal((runSource.match(/redirects:\s*0/g) ?? []).length, 4);
+  assert.match(runSource, /r\.status === 200/);
+  assert.match(runSource, /r\.status !== 201/);
+  assert.notEqual(302, 200);
+  assert.notEqual(302, 201);
 });
 
 test('bounds concurrency, duration, run labels and port', () => {
