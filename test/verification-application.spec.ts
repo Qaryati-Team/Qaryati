@@ -253,6 +253,7 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
         villageId: f.input.villageId,
         target: { ...f.target, evidenceVersion: 4 },
       });
+      return { assessmentId: '123e4567-e89b-42d3-a456-426614174000' };
     });
     expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
       status: 'conflict',
