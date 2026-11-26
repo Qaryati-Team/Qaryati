@@ -105,9 +105,14 @@ export class PolicyDecision {
       });
       return { effect: 'allow' };
     } catch {
-      this.transactions.deny(transaction);
-      return { effect: 'deny' };
+      return this.deny(transaction);
     }
+  }
+
+  /** Reject a required operation whose adapter could not construct a policy request. */
+  deny(transaction: TransactionContext): PolicyResult {
+    this.transactions.deny(transaction);
+    return { effect: 'deny' };
   }
 }
 

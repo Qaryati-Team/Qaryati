@@ -469,6 +469,55 @@ const enabled = citationDatabaseEnabled(process.env);
       );
       expect(await counts()).toEqual(empty);
     });
+    it('rolls back all writes when Source-use expires in a later business recheck', async () => {
+      const f = await fixture();
+      const audit = f.options.knowledgeAudit!;
+      const [clock] = await db.source.query(
+        'SELECT floor(extract(epoch FROM clock_timestamp()) * 1000)::text AS now',
+      );
+      const expiresAt = Number(clock.now) + 4000;
+      f.decisions.state.expiresAt = expiresAt;
+      let deadlineReached = false;
+      const service = createKnowledgeCreationIntegration({
+        ...f.options,
+        knowledgeAudit: {
+          ...audit,
+          append: async (...args) => {
+            await audit.append(...args);
+            const tx = args[4];
+            f.work.register(tx, async () => {
+              const manager = f.work.manager(tx);
+              const [staged] = await manager.query(
+                `SELECT
+                  (SELECT count(*)::int FROM knowledge_citation_event WHERE claim_id=$1) AS events,
+                  (SELECT count(*)::int FROM synthetic_integrated_knowledge_audit WHERE claim_id=$1) AS audit,
+                  clock_timestamp() < to_timestamp($2::double precision / 1000) AS still_valid`,
+                [newId.value, expiresAt],
+              );
+              expect(staged).toEqual({
+                events: 2,
+                audit: 1,
+                still_valid: true,
+              });
+              await manager.query(
+                "SELECT pg_sleep_until(to_timestamp($1::double precision / 1000) + interval '5 milliseconds')",
+                [expiresAt],
+              );
+              deadlineReached = true;
+            });
+          },
+        },
+      });
+      const result = await service.create(input(), f.login.context);
+      expect(deadlineReached).toBe(true);
+      expect(result).toEqual({ status: 'unavailable' });
+      expect(await counts()).toEqual(empty);
+      expect(
+        await db.source.query(
+          'SELECT * FROM synthetic_knowledge_citation_audit',
+        ),
+      ).toEqual([]);
+    }, 15000);
     it('rolls back a real SQL error swallowed by an Audit-registered precommit check', async () => {
       const f = await fixture(),
         audit = f.options.knowledgeAudit!;

@@ -13,29 +13,30 @@ import {
  * revalidation and transaction poisoning; nothing is read from the command.
  */
 export class PolicyPopulationAuthorization implements PopulationAuthorization {
-  constructor(private readonly policy: Pick<PolicyDecision, 'evaluate'>) {}
+  constructor(
+    private readonly policy: Pick<PolicyDecision, 'evaluate' | 'deny'>,
+  ) {}
 
   async authorizeForCommit(
     request: PopulationWriteAuthorizationRequest,
     principal: TrustedPrincipal,
     transaction: TransactionContext,
   ): Promise<PopulationAuthorizationResult> {
-    if (
-      request?.operation !== 'Add / Correct Population' ||
-      request.permission !== 'W' ||
-      request.informationType !== 'Population Information' ||
-      request.scope?.kind !== 'village'
-    ) {
-      return { effect: 'deny' };
+    let snapshot: PopulationWriteAuthorizationRequest;
+    try {
+      snapshot = structuredClone(request);
+    } catch {
+      return this.policy.deny(transaction);
     }
-    return this.policy.evaluate(
-      {
-        operation: 'Add / Correct Population',
-        permission: 'W',
-        informationType: 'Population Information',
-        scope: { kind: 'village', villageId: request.scope.villageId },
-      },
-      { principal, transaction },
-    );
+    if (
+      snapshot?.operation !== 'Add / Correct Population' ||
+      snapshot.permission !== 'W' ||
+      snapshot.informationType !== 'Population Information' ||
+      snapshot.scope?.kind !== 'village' ||
+      Object.keys(snapshot).length !== 4
+    )
+      return this.policy.deny(transaction);
+    // Preserve scope constraints for PolicyDecision's exact runtime validation.
+    return this.policy.evaluate(snapshot, { principal, transaction });
   }
 }

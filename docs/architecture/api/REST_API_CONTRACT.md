@@ -1,9 +1,6 @@
 # Phase 3 Step 3.4 — REST API Design and Contract Review
 
-- **Status:** PROPOSED design for every operation **except** `POST /api/v1/villages`, which is **IMPLEMENTED** ([§2.1](#21-implemented-post-apiv1villages)). The whole contract still requires owner/team review. A merged documentation PR is **not** final API or technology approval.
-- **Implementation status (November 22, 2026):**
-  - **Implemented (1 operation):** `POST /api/v1/villages`, under the E17-A2 activation. It runs with synthetic sessions and grants only and is not deployed.
-  - **Proposed / not implemented (the other 17 OpenAPI operations):** every remaining route in this document and in the OpenAPI draft, including `GET /villages` and all population, knowledge, citation, assessment and retirement operations.
+- **Status:** The whole contract still requires owner/team review. [Village creation](#21-implemented-post-apiv1villages) is implemented for synthetic sessions and grants. [Village list and detail](#22-fail-closed-village-reads) are implemented with public disclosure blocked by U02. The other 15 OpenAPI operations remain proposals.
 - **Date:** November 6, 2026
 - **E13 tool decision (November 8, 2026):** Project Owner explicitly selected **API-Dog** for documentation and approved the focused API-refinement direction M3-D10. The **exact 16-operation contract, schema fields and client credential flow remain PROPOSED**, and no API-Dog import or endpoint test has been performed. [E13 decision](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
 - **Design artifact:** [OpenAPI 3.1 JSON draft](openapi-proposal.json) (machine-readable, 14 path templates / 18 candidate operations / 33 schema definitions after optional W-scoped citation-state read refinement and the implemented `VillageCreationReceipt` and `ProblemResponse` schemas). It is a **design specification**; for the one implemented operation it records the actual behavior, and it is not itself application code.
@@ -15,19 +12,19 @@
 
 This proposes REST contracts for the existing seven logical modules: village/geography, population, historical/community knowledge, sources/provenance, identity/access/classification, verification/audit, and external integration. No module or table is mechanically translated to a public endpoint. Controllers coordinate validated use cases through published module interfaces; the actual authorization, provenance and transaction rules remain enforced behind the interface.
 
-**Critical constraints:** U01 actual scope/grant appointments are missing; U02 has no field-level public approval; U04 has no real-source rights clearance or accepted fully evidenced deferral; U05/full Phase 2 Exit remain incomplete. **Therefore, except the implemented `POST /api/v1/villages` (synthetic grants only, not deployed), all operations below describe candidate future behavior with synthetic fixtures only.** Nothing is deployed, and **no field that is merely a Public candidate may be exposed now**. Privileged G/T_C paths and real-content imports remain blocked.
+**Critical constraints:** U01 actual scope/grant appointments are missing; U02 has no field-level public approval; U04 has no real-source rights clearance or accepted fully evidenced deferral; U05/full Phase 2 Exit remain incomplete. The Village routes use synthetic fixtures for positive verification. Privileged G/T_C paths and real-content imports remain blocked.
 
-An `R` cell in the canonical permission matrix means a *potentially* eligible public resource, not blanket disclosure. Public list/detail responses require a narrowly approved D15 field-level projection; otherwise fail closed. No login is required **for eligible public R**, while protected `W/V/S/T_C/G` actions require independently authenticated and properly scoped authority. E13 selected opaque bearer credentials with revocable server-side sessions. The global `AuthenticationGuard` implements bearer verification for the one implemented operation (`POST /api/v1/villages`); the OpenAPI `ProposedBearer` scheme describes it. There is still **no token-issuance, login or principal-provisioning endpoint and no real grant provisioning** (U01). ADR-003 still decides the remaining auth flow details.
+An `R` cell in the canonical permission matrix denotes a potentially eligible public resource. Public list/detail responses require a narrowly approved D15 field-level projection and fail closed without one. Eligible public reads are anonymous. Protected `W/V/S/T_C/G` actions require independently authenticated and properly scoped authority. E13 selected opaque bearer credentials with revocable server-side sessions. The global `AuthenticationGuard` implements bearer verification for `POST /api/v1/villages` as described by the OpenAPI `ProposedBearer` scheme. Token issuance, login, principal provisioning and real grants require further implementation and approval (U01). ADR-003 still decides the remaining auth flow details.
 
-## 2. Endpoint and permission matrix (one implemented, others proposed)
+## 2. Endpoint and permission matrix
 
 Every path begins `/api/v1`. The table enumerates **all 18 operations in the OpenAPI draft** (including 2 optional protected citation-state reads); resource scope and U02/U04 rights are additional gates, not inferred permissions.
 
 | Method | Route suffix after /api/v1 | Goal / major guard | Use Case |
 |---|---|---|---|
-| GET | `/villages` | Public-eligible search/filter/sort/cursor; D15 before query execution | UC-001 |
+| GET | `/villages` | [Fail-closed list](#22-fail-closed-village-reads). Proposed search/filter/sort/cursor semantics require review. | UC-001 |
 | POST | `/villages` | **IMPLEMENTED** ([§2.1](#21-implemented-post-apiv1villages)): `W` creation scope; D01/D02 identifiable context + name; D11 audit | UC-004 |
-| GET | `/villages/{villageId}` | Eligible record+fields only; no source/principal leaks | UC-002 |
+| GET | `/villages/{villageId}` | [Fail-closed detail](#22-fail-closed-village-reads) by opaque Village ID | UC-002 |
 | PATCH | `/villages/{villageId}` | `W` and `expectedRevision`; D07 geography/context; D11 audit | UC-005 |
 | GET | `/villages/{villageId}/population-observations` | All eligible independent history, conflicts and incomplete context | UC-003 |
 | POST | `/villages/{villageId}/population-observations` | `W`; D08 admission and duplicate/evidence rule; atomic audit | UC-006/012 |
@@ -111,8 +108,37 @@ Domain invariants are not duplicated at the HTTP layer and return `422`:
 - **Session provisioning:** there is no session issuance, login or provisioning endpoint. Sessions exist only through out-of-band provisioning, and the tests use synthetic ones. The `ProposedBearer` security scheme documents the bearer verification implemented by `AuthenticationGuard`; it does not imply that issuance or provisioning exists.
 - **U01:** real grant appointments are still missing, so only synthetic grants exist.
 - **U02 and U04:** unchanged. The receipt exposes only the generated ID.
-- **Not implemented:** `GET /villages` or any public projection.
 - **API-Dog:** no import or publication has been performed.
+
+### 2.2 Fail-closed Village reads
+
+- `GET /api/v1/villages` and `GET /api/v1/villages/{villageId}` use anonymous
+  R with `Cache-Control: no-store`. Current composition returns a generic
+  `503` for valid requests. The Identity registry reports `Unknown`, and
+  there is no authoritative Village record and lifecycle visibility provider.
+- A prepared field plan covers the identifier, display name, current/common
+  name role predicate and stable identifier ordering for the list. The
+  repository checks approved active record/value pairs and validates the
+  exact current/common name against the Village schema in one read-only
+  PostgreSQL snapshot.
+- Synthetic approvals exercise a candidate projection with `id` and
+  `displayName`. The list returns `items` and a terminal `page` object
+  (`nextCursor: null`, `hasMore: false`). A confirmed empty list is `200`.
+  With the synthetic authority available, missing and ineligible details
+  share a generic `404`. Errors use the implemented `ProblemResponse` shape.
+- Both routes reject query parameters with `400`. Search, filter, sort and
+  cursor inputs, geographic and identity-context disclosure, revision fields,
+  and a final public schema require accepted contracts and applicable U02/U04
+  evidence. The OpenAPI proposal continues to describe candidate behavior.
+
+**Future production activation gate — proposed, not implemented or approved.** A production visibility provider must return one authoritative, coherent decision snapshot covering field classification, each Village record's lifecycle/retirement state, the exact display-name value approved for disclosure, and all applicable source-use/publication rights. Those decisions must be bound to the same logical snapshot as the persisted Village data. A revocation committed before that snapshot is established must exclude the affected record or value; a revocation concurrent with or after snapshot establishment may be observed by the next request, but a response must never mix decisions and Village data from different snapshots. If an authority source cannot participate in the database snapshot, it must provide a versioned decision snapshot and a documented consistency/revalidation contract; missing, stale, contradictory or unverifiable authority must fail closed with the generic unavailable response. The owner must explicitly approve the revocation boundary and any propagation window before activation. The synthetic fixture test demonstrates PostgreSQL repeatable-read behavior only; it does not establish a production classification, lifecycle or source-rights provider, nor cross-system revocation consistency.
+
+The PostgreSQL read suite opts in with `VILLAGE_READ_TEST_ALLOW_SCHEMA=true`
+and the standard `DB_*` connection variables for a disposable loopback
+`qaryati_village_read_test` database. It requires `qaryati_test_user` with
+permission to create an isolated schema and no public schema creation
+privilege. The suite skips without opt-in. Run it with
+`npm run test:integration -- --runTestsByPath test/village-read.integration.ts`.
 
 ## 3. Request and response schemas
 

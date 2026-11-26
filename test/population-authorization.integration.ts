@@ -363,9 +363,8 @@ describe('Population authorization integration safeguards', () => {
  * IdentityUnitOfWork. Synthetic principals, sessions and grants only, in a
  * disposable ownership-marked schema.
  *
- * The audit used here is a test-only same-transaction double: no accepted
- * Population audit contract or production provider exists, and production
- * composition keeps new writes fail-closed.
+ * Audit is a synthetic same-transaction double. The conditionally accepted
+ * production contract in #71 still requires a real provider.
  */
 describe('POP-02 scoped authorization on real PostgreSQL (synthetic identities)', () => {
   const schema = `population_authz_test_${randomUUID().replaceAll('-', '')}`;
@@ -380,9 +379,13 @@ describe('POP-02 scoped authorization on real PostgreSQL (synthetic identities)'
   let store: IdentityStore;
   let auth: AuthenticationService;
   let issuer: SessionIssuer;
+  let authorization: PolicyPopulationAuthorization;
   /** Runs inside the admission transaction, after the insert and audit append. */
   let duringAudit:
-    | ((manager: ReturnType<IdentityUnitOfWork['manager']>) => Promise<void>)
+    | ((
+        manager: ReturnType<IdentityUnitOfWork['manager']>,
+        tx: TransactionContext,
+      ) => Promise<void>)
     | undefined;
   let handler: AdmitPopulationObservationHandler;
 
@@ -603,6 +606,9 @@ describe('POP-02 scoped authorization on real PostgreSQL (synthetic identities)'
     store = new IdentityStore(source, work);
     auth = new AuthenticationService(store);
     issuer = new SessionIssuer(store, () => true);
+    authorization = new PolicyPopulationAuthorization(
+      new PolicyDecision(auth, store, work),
+    );
     // Test-only same-transaction audit double (not a production provider).
     const audit: PopulationObservationAudit = {
       appendObservationAdmitted: async ({ target, reason, transaction }) => {
@@ -611,14 +617,12 @@ describe('POP-02 scoped authorization on real PostgreSQL (synthetic identities)'
           'INSERT INTO synthetic_population_audit (observation_id, reason) VALUES ($1, $2)',
           [target.id.value, reason],
         );
-        await duringAudit?.(manager);
+        await duringAudit?.(manager, transaction);
       },
     };
     handler = new AdmitPopulationObservationHandler({
       principalResolver: auth,
-      authorization: new PolicyPopulationAuthorization(
-        new PolicyDecision(auth, store, work),
-      ),
+      authorization,
       unitOfWork: work,
       idSupplier: {
         next: () =>
@@ -678,6 +682,50 @@ describe('POP-02 scoped authorization on real PostgreSQL (synthetic identities)'
       expect(visibleOutside).toBe(0);
       expect(await observationsIn(villageId)).toBe(1);
       expect(await auditsIn(villageId)).toBe(1);
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    'rolls back observation and synthetic audit when a malformed policy denial is caught',
+    async () => {
+      const villageId = await newVillage();
+      const principalId = await newPrincipal();
+      await grant(principalId, { scope: villageScope(villageId) });
+      const { context } = await trustedContextFor(principalId);
+      const actor = await auth.resolve(context);
+      if (actor.status !== 'resolved')
+        throw new Error('Synthetic actor missing.');
+      let denied = false;
+      duringAudit = async (manager, transaction) => {
+        const staged = await manager.query(
+          `SELECT count(*)::int AS n FROM synthetic_population_audit a
+           JOIN population_observation o ON o.id=a.observation_id
+           WHERE o.village_id=$1`,
+          [villageId],
+        );
+        expect(firstCount(staged)).toBe(1);
+        denied =
+          (
+            await authorization.authorizeForCommit(
+              {
+                operation: 'Add / Correct Population',
+                permission: 'W',
+                informationType: 'Village Information',
+                scope: villageScope(villageId),
+              } as never,
+              actor.principal,
+              transaction,
+            )
+          ).effect === 'deny';
+        // Deliberately continue after the rejected required participant.
+      };
+      expect(
+        await failureOf(handler.execute(command(villageId), context)),
+      ).toBe('unavailable');
+      expect(denied).toBe(true);
+      expect(await observationsIn(villageId)).toBe(0);
+      expect(await auditsIn(villageId)).toBe(0);
     },
     CASE_TIMEOUT_MS,
   );

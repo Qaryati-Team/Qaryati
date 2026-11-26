@@ -1,15 +1,12 @@
 # Identity, sessions and scoped access
 
-Issue [#26](https://github.com/Qaryati-Team/Qaryati/issues/26) now has executable
-development infrastructure under `src/modules/identity`. Development authority
-is effective E17-A2, human-merged in
-[PR #52](https://github.com/Qaryati-Team/Qaryati/pull/52) at
-`f31b307c8e19bbbd7fb9ad2e3adcbb99f536149a`. The original implementation included
-Member 2's real CreateVillage application core from PR #53. This continuation
-starts from approved main `8c4fc732f8c338fe2a66dbf0d72e32c3eeb1f17a`, the human
-merge of PR #54. This is development code with
-synthetic test evidence, not production provisioning, operational authority,
-public classification or final Phase 2/M3 approval.
+SEC-02 implements trusted identity, exact scoped grants and commit-time
+authorization for protected backend operations. The foundations landed in
+[#54](https://github.com/Qaryati-Team/Qaryati/pull/54),
+[#61](https://github.com/Qaryati-Team/Qaryati/pull/61), and
+[#86](https://github.com/Qaryati-Team/Qaryati/pull/86).
+The [Issue #70 acceptance matrix](SEC02_ACCEPTANCE.md) records the available
+integrations and their evidence.
 
 ## Runtime boundaries
 
@@ -30,9 +27,10 @@ rollback-only on required-append failure even if a consumer catches the error.
 or digest details.
 
 A missing provider fails closed, as do an invalid event target and any required
-append failure. Test-only HTTP routes exercise the composed handler and generic
-Problem Details responses. The Village REST adapter is tracked separately in
-[PR #85](https://github.com/Qaryati-Team/Qaryati/pull/85).
+append failure. The protected `POST /api/v1/villages` adapter uses the trusted
+request context and returns only the ID after successful commit. The real
+NestJS and PostgreSQL integration exercises the composed handler, Audit and
+sanitized Problem Details. [Merged Village REST adapter](https://github.com/Qaryati-Team/Qaryati/pull/85)
 
 - Domain: immutable recognized Principal state; canonical operation/permission
   identifiers; exact type/scope/authority matching. No framework dependencies.
@@ -42,8 +40,8 @@ Problem Details responses. The Village REST adapter is tracked separately in
   explicit migration and IdentityUnitOfWork transaction participation.
 - HTTP: default authentication guard, explicit public health exemption and an
   opt-in authorization preflight guard. The existing Problem Details filter
-  sanitizes failures. Only the existing health route is exposed by the app;
-  test-only protected routes are not application endpoints.
+  sanitizes failures. The health route is public and Village creation requires
+  authentication.
 
 `IdentityModule` exports explicit injectable providers. Shared opaque identity
 and transaction contracts moved to
@@ -123,16 +121,19 @@ and never retain the context or manager for deferred work. Another UnitOfWork
 instance rejects the token even when it uses the same DataSource. The issuing
 owner removes the token before TypeORM commits or rolls back.
 
-Register business checks and policy decisions during the callback. Denial and
-required audit errors mark the transaction rollback-only. After the callback,
-the owner runs the registered business checks, forces PostgreSQL deferred
-constraints with `SET CONSTRAINTS ALL IMMEDIATE`, and runs final authorization
-checks. The SQL step also rejects a transaction already aborted by a caught
-statement failure. Authorization checks read state; they cannot register more
-checks, change data or defer constraints. A receipt is available only after
-commit acknowledgement. On lost acknowledgement, return an unavailable outcome
-and treat persistence as unknown. Replay requires an accepted idempotency or
-reconciliation contract.
+Run the business operation in one physical transaction with the owning
+EntityManager and QueryRunner. When the callback returns, the owner closes
+registration, runs required participant and business rechecks, executes
+`SET CONSTRAINTS ALL IMMEDIATE`, runs final authorization and commits. The
+constraint step also rejects a transaction aborted by a caught SQL error.
+Checks run against the same transaction and final authorization is read-only.
+Registration attempts after the callback mark the transaction rollback-only.
+
+Required failures must propagate or mark the owning transaction rollback-only
+even if an inner caller catches the failure. A receipt is available after commit
+acknowledgement. If acknowledgement is lost, return unavailable and treat
+persistence as unknown. Automatic replay is unsafe until an idempotency or
+reconciliation contract is accepted.
 
 Authorization takes a shared transaction advisory lock `(72619, 26)`; session
 insertion/revocation, principal disabling and authority revocation adapters take
@@ -144,25 +145,42 @@ coordination lock favors clarity over write concurrency; review contention and
 lock ordering before broader use. Callers must not await an exclusive IAM
 mutation from inside a transaction already holding its shared lock.
 
-The final policy check uses a fresh database clock sample after prerequisite
-reads. It revalidates the same trusted principal, session and exact grant that
-authorized the operation. CreateVillage also rechecks that exactly one active
-creation grant still determines the intended scope. A different grant becoming
-active cannot replace the original authority in flight. The clock sample is the
-logical expiry boundary. Physical commit acknowledgement follows it, and the
-IAM lock stays held through commit. Keep transactions short and avoid external
-I/O while holding that lock. Member 2 and Member 4 review of the shared
-ownership and precise precommit contract remains tracked in #70. The
-[existing Member 4 agreement](https://github.com/Qaryati-Team/Qaryati/issues/29#issuecomment-6959573154)
-covers the VillageCreated event and its atomic participation.
+Acquire IAM authorization before protected resource locks. Repeated authorization
+inside the same transaction takes the already-held shared IAM lock. Never
+upgrade the shared lock to exclusive and avoid external network I/O while locks
+are held. The Knowledge claim lock takes IDs in ordinal order and rejects
+reverse incremental acquisition. The citation repository authorizes before
+locking either the exact claim or observation/Village row, then advances the
+evidence head by CAS. The native Population attachment agreement records the
+same observation-before-head order. Mixed cross-module locking requires an
+agreed order before broader composition. [Population attachment decision](https://github.com/Qaryati-Team/Qaryati/issues/71#issuecomment-7165916562)
+
+Final policy revalidates the original trusted principal, session and exact
+grant, including creation-scope uniqueness for CreateVillage. Each check uses a
+fresh database clock sample in the final authorization phase. Physical commit
+follows this logical expiry boundary, and the IAM lock is held until the
+transaction ends. Participating IAM mutations must take the same exclusive lock.
+A required Source-use check runs in that final phase using the original opaque
+decision and binding (principal, SourceId, target and purpose). The adapter
+checks expiry before reading Source identity and samples the clock again after
+provider revalidation and lookup. The provider recheck reads trusted state
+without registering callbacks. An eventual rights provider must serialize
+revocation with protected writes. Operational rights evidence remains under U04.
 
 ### Dependent operations
 
-| Owner | Expected integration | Availability |
+| Owner | Implementation and accepted contract | External dependency |
 | --- | --- | --- |
-| Member 2 | Initial Population admission uses `Add / Correct Population` / `W` / `Population Information` for the Village resolved inside the transaction. | `PopulationAdmissionPolicy` is available for review. Production wiring awaits the Population host in [#71](https://github.com/Qaryati-Team/Qaryati/issues/71) and accepted source/evidence and audit contracts. Corrections need their own target contract. |
-| Member 3 | The Knowledge adapter proposes `Maintain Historical Knowledge` / `W` / `Historical Knowledge` for the creation Village or exact material revision claim. Source registration and citation use need separate `Maintain Source Attribution` / `W` scope decisions. Registration needs trusted actor and exact source/purpose scope. Citation append needs its exact typed target, current revision/evidence head and existing-source-use scope. | The merged Knowledge persistence remains unregistered. Source and citation contracts in [#72](https://github.com/Qaryati-Team/Qaryati/issues/72) still need accepted production operation/type/scope mappings and audit adapters. |
-| Member 4 | Verification requires `Verify Information` / `V` for the exact typed object and authoritative editor independence in the same transaction. Retirement, audit inspection and access assignment have distinct `T_C`, `G` and `S` rules. | Verification remains unavailable in the runtime store pending editor/head, persistence and audit integration. The runtime grants no `T_C`, `G` or `S` authority. |
+| Member 2 | `PolicyPopulationAuthorization` is the sole Population adapter into `PolicyDecision`. It requires `Add / Correct Population` / `W` / `Population Information` in the exact Village. Malformed and ordinary denials mark the unit rollback-only. Initial denial maps to `not-authorized`. Failed finalization maps to `unavailable`. POP-02 application and persistence are merged in #84. #103 exercises real PostgreSQL IAM with synthetic Audit. | The initial admission host still needs the bounded source/Citation integration, typed Admission and Citation Audit providers, and an authoritative D08 PA-08 assessment. Runtime Population routes remain disabled. |
+| Member 3 | Merged #92 composes Knowledge creation, initial Citation evidence and exact Source-use checks under one UnitOfWork. Creation requires Village-scoped Knowledge W. Citation requires independent exact object-scoped Source Attribution W and an exact trusted Source-use binding before protected Source lookup. | The creation composition is unregistered. It requires real D16, Village eligibility, Source rights and typed Audit providers. Material revision and authoritative current meaning remain separate. Native Population attachment #104 and the current-meaning provider #105 were open at this baseline. |
+| Member 4 | Real VillageCreated Audit participates in CreateVillage. Verification requires exact claim-scoped V, trusted author and material-editor history, and authoritative current meaning and evidence head. Controlled retirement uses exact claim-scoped T_C and D14 approval. | Verification and retirement boundaries are unregistered. Current-meaning, typed persistence/Audit and the required operational authority remain gated. Runtime S, T_C and G remain disabled. |
+
+The bounded Population IAM, finalization and orchestration decisions record
+Member 1 ownership of IAM, Member 2 ownership of admission, Member 3 ownership
+of Source/Citation, and Member 4 ownership of typed Audit. Member 4's conditional
+Population Audit acceptance covers the one immutable observation target and the
+same-transaction append. Broader operational integration still needs its
+own provider and joint evidence. [Member 1 decision](https://github.com/Qaryati-Team/Qaryati/issues/71#issuecomment-7167461418) · [Member 2 decision](https://github.com/Qaryati-Team/Qaryati/issues/71#issuecomment-7167666952) · [Member 4 decision](https://github.com/Qaryati-Team/Qaryati/issues/71#issuecomment-7166352579)
 
 F04 provisioning, U01 actual grant administration and U02 field classification
 remain deferred. Unknown fields stay non-public. Source rights remain subject
@@ -239,31 +257,18 @@ the host test process use the same database without depending on `.env` loading
 inside a Jest worker. The identity opt-in/name checks and unique-schema cleanup
 are unchanged. Never print the environment or generated password.
 
-- `identity.spec.ts`: trusted provenance, token generation/digest, expiry/replay,
-  denial/ambiguity, operation/type/village/object/evidence scopes, privileged
-  separation, independent verification and pre-query classification.
-- It reads all 56 PM specifications from the canonical Markdown and checks
-  their mappings and foundation-level allow/deny predicates with synthetic
-  authority. **This is not full host-operation or end-to-end acceptance of all
-  56 cells.** Population/history/verification/retirement business behavior and
-  real governance evidence remain outside these assertions. Canonical PA/ST
-  records are not relabeled PASSED.
-- `identity-http.spec.ts`: real Nest guards and Problem Details on test-only
-  routes; actor/role spoofing, replay, denial and unavailable state.
-- `identity.integration.ts`: real migration/constraints/digest persistence,
-  revocation/disable, CreateVillage consumer integration, atomic audit failure,
-  expiry rollback and PostgreSQL advisory-lock contention.
-- `audit.integration.ts`: real `VillageCreated` evidence and Village rows,
-  both observed PostgreSQL lock orderings, logical session/grant expiry,
-  creation-scope ambiguity and grant replacement, deferred constraints, caught
-  failure rollback, foreign/closed contexts and simulated acknowledgement loss
-  after a real commit.
-- CreateVillage host evidence maps to PM-04-C and PA-27, and supports the
-  authentication, attribution and expiry parts of ST-03 and ST-15. The exact
-  scope predicate and prepared Population adapter support PA-14 and ST-02 at
-  the policy level. Village audit rollback exercises the D11 guarantee behind
-  ST-10. Integrated Population and Knowledge update cases remain pending.
-  Unknown-field suppression is covered at the policy boundary for ST-01.
+The separate exact-head SEC-02 CI job verifies its checkout, both isolated
+database identities and the restricted role. It runs the Knowledge creation and
+Population authorization suites by path and checks the JSON report, including
+the new rollback cases and zero skips. The general Compose job continues to
+exercise the rest of the backend under its own opt-in profile.
+
+| Evidence level | Tests and traceability |
+| --- | --- |
+| Pure policy | `identity.spec.ts` and the #94 matrix tests exercise all 56 PM cells plus denial, scope, provenance, and U02 pre-query gating (ST-01 at the policy boundary). Full host-operation acceptance is broader than those rules. |
+| Synthetic application | `population-application.spec.ts` covers exact scope and rollback-only malformed denial. `citation-security-integration.spec.ts` covers independent Source Attribution W, exact target binding and protected lookup ordering. Verification and controlled retirement fixtures cover bounded V/T_C checks and separation. |
+| Real PostgreSQL with synthetic Audit or rights participants | `population-authorization.integration.ts` exercises PM-06-C, PA-14 and ST-02/ST-15, including an ignored malformed denial after staging changes. `knowledge-creation-integration.integration.ts` exercises PM-07-C/PM-08-C and D11/PA-27, including expiry of either IAM grant or Source-use and rollback of claim, revision, association, events, head and synthetic Audit. |
+| Integrated host operation | `village-http.integration.ts` and `audit.integration.ts` exercise PM-04-C, PA-27, applicable ST-03/ST-15 cases, and the atomicity guarantee underlying ST-10 with real VillageCreated Audit. Audit tests cover both revocation lock orderings, failed deferred constraints, foreign or closed capabilities and uncertain commit acknowledgement. |
 
 Issue #26 remains partially complete until shared contract decisions, dependent
 business adapters, remaining applicable acceptance evidence and human merge are
