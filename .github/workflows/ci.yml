@@ -135,6 +135,7 @@ jobs:
           REVOKE ALL ON SCHEMA public FROM PUBLIC;
           SQL
           export CITATION_TEST_ALLOW_SCHEMA=true
+          export KNOWLEDGE_TEST_ALLOW_SCHEMA=true
           export CITATION_TEST_DB_USER=qaryati_test_user
           export CITATION_TEST_DB_PASSWORD="$QARYATI_CI_ROLE_PASSWORD"
           export DB_NAME=qaryati_sec02_test DB_USER=qaryati_test_user
@@ -174,6 +175,7 @@ jobs:
             test/population-authorization.integration.ts \
             test/population-citation-integration.integration.ts \
             test/knowledge-citation-cross-component.integration.ts \
+            test/current-meaning-provider.integration.ts \
             --verbose --json --outputFile="$SEC02_JEST_REPORT" || jest_status=$?
           export SEC02_JEST_STATUS="$jest_status"
           # Independently reject disabled opt-in, missing tests, partial runs,
@@ -187,9 +189,9 @@ jobs:
           assert.equal(process.env.EXECUTED_SHA, process.env.REVIEW_HEAD_SHA);
           assert.equal(report.success, true);
           assert.equal(report.wasInterrupted, false);
-          for (const [key, expected] of Object.entries({ numTotalTestSuites: 4, numPassedTestSuites: 4,
+          for (const [key, expected] of Object.entries({ numTotalTestSuites: 5, numPassedTestSuites: 5,
             numFailedTestSuites: 0, numPendingTestSuites: 0, numRuntimeErrorTestSuites: 0,
-            numTotalTests: 78, numPassedTests: 78, numFailedTests: 0, numPendingTests: 0, numTodoTests: 0 })) {
+            numTotalTests: 103, numPassedTests: 103, numFailedTests: 0, numPendingTests: 0, numTodoTests: 0 })) {
             assert.equal(report[key], expected, `Unexpected Jest ${key}`);
           }
           function verifySuite(file, count, requiredTitles) {
@@ -206,7 +208,7 @@ jobs:
               assert.equal(matches[0].status, 'passed', title);
             }
           }
-          assert.equal(report.testResults.length, 4);
+          assert.equal(report.testResults.length, 5);
           verifySuite('test/knowledge-creation-integration.integration.ts', 17, [
             'SEC-02 rolls back all integrated writes when Knowledge W expires before final authorization',
             'SEC-02 rolls back all integrated writes when Source Attribution W expires before final authorization',
@@ -229,7 +231,15 @@ jobs:
             'rolls back a staged Citation/head/Audit when subsequent supplied revision uniqueness fails and is caught',
             'rolls back the waiting writer supplied revision after a serialized evidence-head conflict',
           ]);
-          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5 passed; total 78/78; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          verifySuite('test/current-meaning-provider.integration.ts', 25, [
+            'composes merged Verification target with the real provider and evidence head: explicit-pointer',
+            'composes merged Verification target with the real provider and evidence head: missing-pointer',
+            'missing pointer fails closed despite retained revisions; resolver never creates a backfill',
+            'concurrent independent connections serialize the claim and only one same-expected CAS succeeds',
+            'final synthetic authority revocation rolls back an already staged pointer',
+            'rolls back staged revision and pointer when final authority swallows an owning-manager SQL error and returns true',
+          ]);
+          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 25/25 passed; total 103/103; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n`);
           NODE
