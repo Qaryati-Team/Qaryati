@@ -25,6 +25,8 @@ export const options = {
     checks: ['rate>0.999'],
     perf_unexpected_error: ['rate<0.001'],
   },
+  // Defense in depth: no k6 redirect may escape the loopback allowlist.
+  maxRedirects: 0,
   discardResponseBodies: false,
 };
 
@@ -49,6 +51,7 @@ function checkHealth() {
   const response = http.get(`${cfg.baseUrl}/api/v1/health`, {
     tags: { name: 'GET /api/v1/health', operation: 'health' },
     timeout: '3s',
+    redirects: 0,
   });
   record(
     response,
@@ -64,6 +67,7 @@ function checkRead() {
   const search = http.get(`${cfg.baseUrl}/api/v1/villages?limit=10`, {
     tags: { name: 'GET /api/v1/villages', operation: 'read_search' },
     timeout: '3s',
+    redirects: 0,
   });
   record(
     search,
@@ -80,6 +84,7 @@ function checkRead() {
         operation: 'read_population',
       },
       timeout: '3s',
+    redirects: 0,
     },
   );
   record(
@@ -106,6 +111,7 @@ function checkWrite() {
         operation: 'write_village',
       },
       timeout: '5s',
+      redirects: 0,
     },
   );
   record(
