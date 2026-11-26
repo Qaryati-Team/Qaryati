@@ -84,7 +84,7 @@ function checkRead() {
         operation: 'read_population',
       },
       timeout: '3s',
-    redirects: 0,
+      redirects: 0,
     },
   );
   record(
