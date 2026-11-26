@@ -466,16 +466,12 @@ integration(
       if (stale.status !== 'current') throw new Error('Missing baseline.');
       expect(stale.target.meaningRevision).toBe(1);
       let chosenRevision = 1;
-      const selectedStore = new PostgresRetirementStore(
-        auth,
-        work,
-        {
-          resolveLocked: async () => ({
-            status: 'current' as const,
-            meaningRevision: chosenRevision,
-          }),
-        },
-      );
+      const selectedStore = new PostgresRetirementStore(auth, work, {
+        resolveLocked: async () => ({
+          status: 'current' as const,
+          meaningRevision: chosenRevision,
+        }),
+      });
       const locked = deferred<number>();
       const release = deferred<void>();
       const waiting = deferred<number>();
