@@ -69,18 +69,26 @@ export interface VerificationEvidenceReview {
   ): Promise<boolean>;
 }
 
+/** Opaque persisted identity; never reconstructed by the D11 audit adapter. */
+export interface PersistedVerificationAssessment {
+  readonly assessmentId: string;
+}
+
 export interface VerificationAssessmentWriter {
   /** Required protected insert, in this same physical transaction. */
   append(
     candidate: VerificationAssessmentCandidate,
+    villageId: VillageId,
+    actor: TrustedPrincipal,
     reason: string,
     transaction: TransactionContext,
-  ): Promise<void>;
+  ): Promise<PersistedVerificationAssessment>;
 }
 
 export interface VerificationAssessmentAudit {
   /** A future typed KnowledgeAssessment D11 event, NOT VillageCreated. */
   append(
+    assessment: PersistedVerificationAssessment,
     candidate: VerificationAssessmentCandidate,
     reason: string,
     actor: TrustedPrincipal,
