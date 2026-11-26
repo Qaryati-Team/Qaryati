@@ -284,6 +284,31 @@ describe('PROPOSED Knowledge current meaning foundation', () => {
     expect(f.authority.recheck).toHaveBeenCalled();
     expect(f.committed).not.toHaveBeenCalled();
   });
+  it('rejects and poisons when final authority swallows a SQL failure and returns true', async () => {
+    const f = fixture();
+    const deny = jest.spyOn(f.work, 'deny');
+    let swallowed: unknown;
+    f.authority.recheck.mockImplementation(async () => {
+      f.state.dbError = true;
+      try {
+        await f.manager.query('SELECT 1 / 0');
+      } catch (error) {
+        swallowed = error;
+      }
+      return true;
+    });
+    await expect(
+      f.work.run((tx) => f.provider.initialize(village, claim, 7, tx)),
+    ).rejects.toEqual(new CurrentMeaningPersistenceError('unavailable'));
+    expect(swallowed).toBeInstanceOf(Error);
+    expect(f.authority.recheck).toHaveBeenCalledTimes(1);
+    expect(f.query.mock.calls.slice(-2).map(([sql]) => sql)).toEqual([
+      'SELECT 1 / 0',
+      'SELECT 1',
+    ]);
+    expect(deny).toHaveBeenCalledTimes(1);
+    expect(f.committed).not.toHaveBeenCalled();
+  });
   it.each([
     'missing-claim',
     'wrong-village',

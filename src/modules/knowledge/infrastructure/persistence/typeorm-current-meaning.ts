@@ -189,6 +189,11 @@ export class TypeOrmKnowledgeCurrentMeaning
         if ((await authority.recheck(request, tx)) !== true)
           throw new Error('Unavailable');
         this.active(tx, manager);
+        // A recheck may swallow a SQL error and leave PostgreSQL aborted even
+        // though the QueryRunner still reports an active transaction. Probe the
+        // owning manager after authority evaluation, without registering checks.
+        await manager.query('SELECT 1');
+        this.active(tx, manager);
       } catch {
         this.poison(tx);
         throw new CurrentMeaningPersistenceError('unavailable');

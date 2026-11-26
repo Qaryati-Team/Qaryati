@@ -682,6 +682,79 @@ async function bounded<T>(promise: Promise<T>, ms = 3500): Promise<T> {
       expect(f.authority.recheck).toHaveBeenCalled();
       expect(await snapshot()).toEqual(before);
     }, 15000);
+    it('rolls back staged revision and pointer when final authority swallows an owning-manager SQL error and returns true', async () => {
+      const f = fixture();
+      await f.work.run((tx) => f.provider.initialize(village, claim, 7, tx));
+      const before = await snapshot();
+      const phases: string[] = [];
+      let sqlFailure: unknown;
+      let staged = false;
+      let owningManager: ReturnType<IdentityUnitOfWork['manager']>;
+      let physical: unknown;
+      f.authority.recheck = async (_request, tx) => {
+        phases.push('final-authorization');
+        const manager = f.work.manager(tx);
+        expect(manager).toBe(owningManager);
+        expect(
+          await manager.query(
+            'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
+          ),
+        ).toEqual(physical);
+        try {
+          await manager.query('SELECT 1 / 0');
+        } catch (error) {
+          sqlFailure = error;
+        }
+        phases.push('swallowed-sql-return-true');
+        return true;
+      };
+      // Capture rejection separately: assertion failures must not satisfy the
+      // expected sanitized persistence error or the explicit phase evidence.
+      let failure: unknown;
+      try {
+        await f.work.run(async (tx) => {
+          owningManager = f.work.manager(tx);
+          physical = await owningManager.query(
+            'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
+          );
+          await new TypeOrmKnowledgeRepository(f.work).insertRevision(
+            revision(17),
+            tx,
+          );
+          await f.provider.advance(village, claim, 7, 17, tx);
+          expect(
+            await owningManager.query(
+              'SELECT meaning_revision FROM knowledge_revision WHERE claim_id=$1 AND meaning_revision=17',
+              [claim.value],
+            ),
+          ).toEqual([{ meaning_revision: '17' }]);
+          expect(
+            await owningManager.query(
+              'SELECT * FROM knowledge_current_meaning',
+            ),
+          ).toEqual([{ claim_id: claim.value, meaning_revision: '17' }]);
+          staged = true;
+          phases.push('writes-staged');
+          f.work.register(tx, async () => {
+            phases.push('participation');
+          });
+        });
+      } catch (error) {
+        failure = error;
+      }
+      expect(staged).toBe(true);
+      expect(phases).toEqual([
+        'writes-staged',
+        'participation',
+        'final-authorization',
+        'swallowed-sql-return-true',
+      ]);
+      expect(sqlFailure).toMatchObject({ driverError: { code: '22012' } });
+      expect(failure).toEqual(
+        new CurrentMeaningPersistenceError('unavailable'),
+      );
+      expect(await snapshot()).toEqual(before);
+    }, 15000);
     it('rejects foreign/inactive handles with no pointer or history mutation', async () => {
       const f = fixture(),
         other = new IdentityUnitOfWork(db.source),
