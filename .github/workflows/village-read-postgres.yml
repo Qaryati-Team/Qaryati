@@ -1,0 +1,169 @@
+name: Village read PostgreSQL
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['feature/**']
+permissions:
+  contents: read
+
+jobs:
+  village-read-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Run Village read PostgreSQL suite on an isolated database
+        shell: bash
+        env:
+          REVIEW_HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          set +x
+          EXECUTED_SHA="$(git rev-parse HEAD)"
+          export EXECUTED_SHA
+          if [ "$EXECUTED_SHA" != "$REVIEW_HEAD_SHA" ]; then
+            echo 'Checkout does not match the intended PR head/push SHA.' >&2
+            exit 1
+          fi
+
+          container="qaryati-village-read-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          cleanup() {
+            docker rm --force --volumes "$container" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          QARYATI_CI_ROLE_PASSWORD="$(openssl rand -hex 32)"
+          export POSTGRES_PASSWORD QARYATI_CI_ROLE_PASSWORD
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          echo "::add-mask::$QARYATI_CI_ROLE_PASSWORD"
+
+          docker run --detach --name "$container" --publish 127.0.0.1:5432:5432 --tmpfs /var/lib/postgresql --env POSTGRES_PASSWORD --env POSTGRES_INITDB_ARGS='--auth-host=scram-sha-256 --auth-local=trust' postgres:18-bookworm -c log_statement=none -c log_min_error_statement=panic -c log_parameter_max_length_on_error=0
+
+          ready=false
+          for attempt in $(seq 1 60); do
+            if docker exec "$container" pg_isready --host 127.0.0.1 --username postgres --dbname postgres >/dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then
+            echo 'Isolated PostgreSQL did not become ready within 120 seconds.' >&2
+            exit 1
+          fi
+
+          docker exec --interactive --env QARYATI_CI_ROLE_PASSWORD "$container" psql --no-psqlrc --quiet --username postgres --dbname postgres --set ON_ERROR_STOP=1 <<'SQL'
+          \getenv role_password QARYATI_CI_ROLE_PASSWORD
+          CREATE ROLE qaryati_test_user LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD :'role_password';
+          CREATE DATABASE qaryati_village_read_test OWNER postgres TEMPLATE template0;
+          REVOKE ALL ON DATABASE postgres, template0, template1 FROM PUBLIC;
+          REVOKE ALL ON DATABASE qaryati_village_read_test FROM PUBLIC;
+          GRANT CONNECT, CREATE ON DATABASE qaryati_village_read_test TO qaryati_test_user;
+          \connect qaryati_village_read_test
+          REVOKE ALL ON SCHEMA public FROM PUBLIC;
+          SQL
+
+          export DB_HOST=127.0.0.1
+          export DB_PORT=5432
+          export DB_NAME=qaryati_village_read_test
+          export DB_USER=qaryati_test_user
+          export DB_PASSWORD="$QARYATI_CI_ROLE_PASSWORD"
+          export VILLAGE_READ_TEST_ALLOW_SCHEMA=true
+          unset POSTGRES_PASSWORD QARYATI_CI_ROLE_PASSWORD
+
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const { Client } = require('pg');
+          (async () => {
+            const client = new Client({
+              host: process.env.DB_HOST,
+              port: Number(process.env.DB_PORT),
+              database: process.env.DB_NAME,
+              user: process.env.DB_USER,
+              password: process.env.DB_PASSWORD,
+              connectionTimeoutMillis: 3000,
+            });
+            try {
+              await client.connect();
+              const { rows } = await client.query(`SELECT current_database() AS db, current_user AS role,
+                rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls,
+                has_database_privilege(current_database(), 'CREATE') AS can_create_schema,
+                has_database_privilege(current_database(), 'TEMP') AS can_create_temp,
+                has_schema_privilege('public', 'CREATE') AS can_create_public
+                FROM pg_roles WHERE rolname=current_user`);
+              assert.deepEqual(rows, [{
+                db: 'qaryati_village_read_test',
+                role: 'qaryati_test_user',
+                rolsuper: false,
+                rolcreatedb: false,
+                rolcreaterole: false,
+                rolreplication: false,
+                rolbypassrls: false,
+                can_create_schema: true,
+                can_create_temp: false,
+                can_create_public: false,
+              }]);
+              console.log('Verified isolated Village-read database and nonprivileged schema-owning test role.');
+            } finally {
+              await client.end();
+            }
+          })().catch(() => {
+            console.error('Isolated Village-read database/role verification failed.');
+            process.exitCode = 1;
+          });
+          NODE
+
+          VILLAGE_READ_JEST_REPORT="$(mktemp "$RUNNER_TEMP/village-read-jest.XXXXXX")"
+          export VILLAGE_READ_JEST_REPORT
+          printf 'Actions SHA: %s\nChecked-out SHA: %s\nPR head SHA: %s\n' "$GITHUB_SHA" "$EXECUTED_SHA" "$REVIEW_HEAD_SHA"
+          jest_status=0
+          npm run test:integration -- --runTestsByPath test/village-read.integration.ts --verbose --json --outputFile="$VILLAGE_READ_JEST_REPORT" || jest_status=$?
+          export VILLAGE_READ_JEST_STATUS="$jest_status"
+
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const report = JSON.parse(fs.readFileSync(process.env.VILLAGE_READ_JEST_REPORT, 'utf8'));
+          assert.equal(process.env.VILLAGE_READ_JEST_STATUS, '0', 'Jest command failed');
+          assert.equal(process.env.EXECUTED_SHA, process.env.REVIEW_HEAD_SHA);
+          assert.equal(process.env.VILLAGE_READ_TEST_ALLOW_SCHEMA, 'true');
+          assert.equal(report.success, true);
+          assert.equal(report.wasInterrupted, false);
+          for (const [key, expected] of Object.entries({
+            numTotalTestSuites: 1,
+            numPassedTestSuites: 1,
+            numFailedTestSuites: 0,
+            numPendingTestSuites: 0,
+            numRuntimeErrorTestSuites: 0,
+            numTotalTests: 7,
+            numPassedTests: 7,
+            numFailedTests: 0,
+            numPendingTests: 0,
+            numTodoTests: 0,
+            numSkippedTests: 0,
+          })) {
+            assert.equal(report[key], expected, `Unexpected Jest ${key}`);
+          }
+          assert.equal(report.testResults.length, 1);
+          const suite = report.testResults.find(result =>
+            path.resolve(result.name) === path.resolve('test/village-read.integration.ts'));
+          assert(suite, 'Village-read PostgreSQL suite is missing from the report');
+          assert.equal(suite.status, 'passed');
+          assert.equal(suite.assertionResults.length, 7);
+          assert(suite.assertionResults.every(test => test.status === 'passed'));
+          const evidence = `Village-read PostgreSQL: 7/7 passed; 0 skipped.\nExecuted SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          console.log(evidence);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Village-read PostgreSQL evidence\n\n${evidence}\n`);
+          NODE
+          exit "$jest_status"
