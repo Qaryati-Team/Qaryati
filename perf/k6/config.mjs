@@ -29,6 +29,18 @@ function boundedInteger(raw, defaultValue, min, max) {
 
 export function validatePerformanceEnv(env) {
   if (!env || typeof env !== 'object') reject();
+  // k6 honors standard proxy environment variables. An external HTTP proxy
+  // can defeat loopback routing even when requests never follow redirects.
+  for (const key of [
+    'HTTP_PROXY',
+    'HTTPS_PROXY',
+    'ALL_PROXY',
+    'http_proxy',
+    'https_proxy',
+    'all_proxy',
+  ]) {
+    if (env[key] !== undefined && env[key] !== '') reject();
+  }
   if (
     env.PERF_RUN_OPT_IN !== 'yes' ||
     env.PERF_SYNTHETIC_ONLY !== 'yes' ||
