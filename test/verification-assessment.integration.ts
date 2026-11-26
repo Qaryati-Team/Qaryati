@@ -394,6 +394,30 @@ integration(
         }),
       ).rejects.toThrow();
       expect(await rows()).toEqual(before);
+      // A synthetic decision for revision 9 is not sufficient when the
+      // claim-wide evidence head contains only revision-1 citation events.
+      const selectedNine = new PostgresVerificationAssessment(
+        new AuthenticationService(new IdentityStore(source, work)),
+        work,
+        {
+          resolveLocked: async () => ({
+            status: 'current' as const,
+            meaningRevision: 9,
+          }),
+        },
+      );
+      await expect(
+        work.run((tx) =>
+          selectedNine.append(
+            { ...candidate(), meaningRevision: 9 },
+            VillageId.from(villageId),
+            principal,
+            'No exact-revision citation at claim watermark',
+            tx,
+          ),
+        ),
+      ).rejects.toThrow('Required verification assessment append failed.');
+      expect(await rows()).toEqual(before);
       await expect(
         work.run((tx) =>
           writer.append(
