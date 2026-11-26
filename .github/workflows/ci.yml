@@ -72,7 +72,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Run SEC-02 Population and Knowledge PostgreSQL suites without skips
+      - name: Run SEC-02 and Population Citation PostgreSQL suites without skips
         shell: bash
         env:
           REVIEW_HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
@@ -172,6 +172,7 @@ jobs:
           jest_status=0
           npm run test:integration -- --runTestsByPath test/knowledge-creation-integration.integration.ts \
             test/population-authorization.integration.ts \
+            test/population-citation-integration.integration.ts \
             --verbose --json --outputFile="$SEC02_JEST_REPORT" || jest_status=$?
           export SEC02_JEST_STATUS="$jest_status"
           # Independently reject disabled opt-in, missing tests, partial runs,
@@ -185,9 +186,9 @@ jobs:
           assert.equal(process.env.EXECUTED_SHA, process.env.REVIEW_HEAD_SHA);
           assert.equal(report.success, true);
           assert.equal(report.wasInterrupted, false);
-          for (const [key, expected] of Object.entries({ numTotalTestSuites: 2, numPassedTestSuites: 2,
+          for (const [key, expected] of Object.entries({ numTotalTestSuites: 3, numPassedTestSuites: 3,
             numFailedTestSuites: 0, numPendingTestSuites: 0, numRuntimeErrorTestSuites: 0,
-            numTotalTests: 51, numPassedTests: 51, numFailedTests: 0, numPendingTests: 0, numTodoTests: 0 })) {
+            numTotalTests: 73, numPassedTests: 73, numFailedTests: 0, numPendingTests: 0, numTodoTests: 0 })) {
             assert.equal(report[key], expected, `Unexpected Jest ${key}`);
           }
           function verifySuite(file, count, requiredTitles) {
@@ -201,7 +202,7 @@ jobs:
               assert(suite.assertionResults.some(test => test.title === title), title);
             }
           }
-          assert.equal(report.testResults.length, 2);
+          assert.equal(report.testResults.length, 3);
           verifySuite('test/knowledge-creation-integration.integration.ts', 17, [
             'SEC-02 rolls back all integrated writes when Knowledge W expires before final authorization',
             'SEC-02 rolls back all integrated writes when Source Attribution W expires before final authorization',
@@ -210,7 +211,14 @@ jobs:
           verifySuite('test/population-authorization.integration.ts', 34, [
             'rolls back observation and synthetic audit when a malformed policy denial is caught',
           ]);
-          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population 34/34 passed; 0 skipped.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          verifySuite('test/population-citation-integration.integration.ts', 22, [
+            'SEC-02 final authorization expiry rejects after event/head/Audit were staged',
+            'SEC-02 final authorization revocation rejects after event/head/Audit were staged',
+            'two connections serialize native observation writes and stale loser rolls back; locks release',
+            'retains independent competing sources and rejects stale CAS without overwriting original source-state metadata',
+            'duplicate event identity conflicts and rolls back the attempted head advance',
+          ]);
+          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22 passed; 0 skipped.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n`);
           NODE
