@@ -44,6 +44,7 @@ integration(
     let admin: DataSource;
     let source: DataSource;
     let work: IdentityUnitOfWork;
+    let auth: AuthenticationService;
     let store: PostgresRetirementStore;
     let principal: TrustedPrincipal;
     let claim: KnowledgeClaimId;
@@ -127,7 +128,7 @@ integration(
         );
       });
       const identity = new IdentityStore(source, work);
-      const auth = new AuthenticationService(identity);
+      auth = new AuthenticationService(identity);
       const session = await new SessionIssuer(identity, () => true).issue(
         actorId,
         300000,
@@ -466,7 +467,7 @@ integration(
       expect(stale.target.meaningRevision).toBe(1);
       let chosenRevision = 1;
       const selectedStore = new PostgresRetirementStore(
-        new AuthenticationService(new IdentityStore(source, work)),
+        auth,
         work,
         {
           resolveLocked: async () => ({
