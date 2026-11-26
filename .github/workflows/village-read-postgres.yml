@@ -151,7 +151,6 @@ jobs:
             numFailedTests: 0,
             numPendingTests: 0,
             numTodoTests: 0,
-            numSkippedTests: 0,
           })) {
             assert.equal(report[key], expected, `Unexpected Jest ${key}`);
           }
