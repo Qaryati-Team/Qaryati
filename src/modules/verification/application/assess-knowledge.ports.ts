@@ -73,6 +73,8 @@ export interface VerificationAssessmentWriter {
   /** Required protected insert, in this same physical transaction. */
   append(
     candidate: VerificationAssessmentCandidate,
+    villageId: VillageId,
+    actor: TrustedPrincipal,
     reason: string,
     transaction: TransactionContext,
   ): Promise<void>;
