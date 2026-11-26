@@ -74,6 +74,25 @@ describe('Production Citation Identity/Policy/source-use adapters; synthetic use
       f.query.mock.invocationCallOrder[0],
     );
   });
+  it('requires Source Attribution W independently of exact Village Population W', async () => {
+    const f = await unitSecurityFixture(true);
+    const target = securityTarget(true);
+    f.data.grants = [
+      authority({
+        operation: 'Add / Correct Population',
+        informationType: 'Population Information',
+        permission: 'W',
+        scope: { kind: 'village', villageId: target.villageId.value },
+      }),
+    ];
+    await expect(
+      f.work.run((tx) =>
+        f.adapter.mayCite(securitySource, target, f.resolved.principal, tx),
+      ),
+    ).rejects.toThrow();
+    expect(f.query).not.toHaveBeenCalled();
+    expect(f.decision.evaluate).not.toHaveBeenCalled();
+  });
   it.each([
     'missing',
     'wrong-operation',
@@ -307,6 +326,29 @@ describe('Production Citation Identity/Policy/source-use adapters; synthetic use
         ).toBe(false);
       }),
     ).rejects.toThrow();
+    expect(f.commits).not.toHaveBeenCalled();
+  });
+  it('rejects a Source-use decision that expires during provider revalidation', async () => {
+    const f = await unitSecurityFixture();
+    f.decision.recheck.mockImplementationOnce(async () => {
+      f.data.now = f.decision.state.expiresAt;
+      return true;
+    });
+    await expect(
+      f.work.run(async (tx) => {
+        expect(
+          await f.sourceUse.permits(
+            securitySource,
+            securityTarget(),
+            f.resolved.principal,
+            tx,
+          ),
+        ).toBe(false);
+      }),
+    ).rejects.toThrow();
+    expect(
+      f.query.mock.calls.some(([sql]) => sql.includes('information_source')),
+    ).toBe(false);
     expect(f.commits).not.toHaveBeenCalled();
   });
   it('requires a provider-recognized decision, not just an allowed-shaped object', async () => {

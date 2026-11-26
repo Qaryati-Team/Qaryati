@@ -1,7 +1,6 @@
 export * from '../../common/application/security-context';
 export * from './application/authentication';
 export * from './application/policy';
-export * from './application/population-admission-policy';
 export * from './application/public-eligibility';
 export * from './domain/authorization';
 export * from './domain/principal';

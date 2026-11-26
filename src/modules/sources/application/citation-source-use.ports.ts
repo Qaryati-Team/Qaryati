@@ -36,8 +36,9 @@ export interface CitationSourceUseDecisionProvider {
     binding: CitationSourceUseBinding,
     transaction: TransactionContext,
   ): Promise<CitationSourceUseDecision>;
-  /** Pure revalidation: no register() from inside a live precommit callback.
-   * Check revocation, eligibility and binding again using this physical unit.
+  /** Read-only revalidation during execution and final authorization, after
+   * deferred constraints. Check revocation, eligibility and binding in this
+   * unit. An eventual provider must serialize revocation with protected writes.
    */
   recheck(
     decision: object,
