@@ -484,10 +484,7 @@ integration(
           }
           await store.markRetired(second.target, 'Losing owner', principal, tx);
         });
-        const waiterResult = waiter.then(
-          () => 'committed',
-          () => 'rejected',
-        );
+        const waiterResult = waiter.then(() => 'committed', () => 'rejected');
         const waiterPid = await waiting.promise;
         const deadline = Date.now() + 3000;
         let observed = false;
