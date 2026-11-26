@@ -131,6 +131,8 @@ Domain invariants are not duplicated at the HTTP layer and return `422`:
   and a final public schema require accepted contracts and applicable U02/U04
   evidence. The OpenAPI proposal continues to describe candidate behavior.
 
+**Future production activation gate — proposed, not implemented or approved.** A production visibility provider must return one authoritative, coherent decision snapshot covering field classification, each Village record's lifecycle/retirement state, the exact display-name value approved for disclosure, and all applicable source-use/publication rights. Those decisions must be bound to the same logical snapshot as the persisted Village data. A revocation committed before that snapshot is established must exclude the affected record or value; a revocation concurrent with or after snapshot establishment may be observed by the next request, but a response must never mix decisions and Village data from different snapshots. If an authority source cannot participate in the database snapshot, it must provide a versioned decision snapshot and a documented consistency/revalidation contract; missing, stale, contradictory or unverifiable authority must fail closed with the generic unavailable response. The owner must explicitly approve the revocation boundary and any propagation window before activation. The synthetic fixture test demonstrates PostgreSQL repeatable-read behavior only; it does not establish a production classification, lifecycle or source-rights provider, nor cross-system revocation consistency.
+
 The PostgreSQL read suite opts in with `VILLAGE_READ_TEST_ALLOW_SCHEMA=true`
 and the standard `DB_*` connection variables for a disposable loopback
 `qaryati_village_read_test` database. It requires `qaryati_test_user` with
