@@ -41,6 +41,13 @@ export const VILLAGE_HTTP_TEST_SCHEMA: SchemaOwnershipProfile = Object.freeze({
   markerPrefix: 'qaryati-village-http-owner:',
 });
 
+/** Population admission scoped-authorization real-PostgreSQL suite. */
+export const POPULATION_AUTHORIZATION_TEST_SCHEMA: SchemaOwnershipProfile =
+  Object.freeze({
+    schemaPrefix: 'population_authz_test_',
+    markerPrefix: 'qaryati-population-authz-owner:',
+  });
+
 /** Real-PostgreSQL tests of this ownership mechanism itself. */
 export const OWNERSHIP_PROBE_TEST_SCHEMA: SchemaOwnershipProfile =
   Object.freeze({

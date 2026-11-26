@@ -27,8 +27,8 @@ export type PopulationAuthorizationResult =
 /**
  * An allow is valid only after the adapter has registered commit-critical
  * principal, exact operation/type, village scope, assignment, revocation and
- * expiry validation with the supplied transaction. Missing or unevaluable
- * authority denies.
+ * expiry validation with the supplied transaction. A required denial,
+ * including malformed requests, makes the owning transaction rollback-only.
  */
 export interface PopulationAuthorization {
   authorizeForCommit(
@@ -78,10 +78,8 @@ export interface PopulationObservationAdmittedAuditInput {
 }
 
 /**
- * PROPOSED Member 2 consumer port for D11 important-change evidence. No
- * accepted Member 4 contract or production adapter exists yet, so production
- * composition has none and every protected write fails closed. Test doubles
- * are not production audit evidence.
+ * Member 2 consumer port for the conditionally accepted D11 Admission
+ * contract in #71. Runtime composition requires a real typed Audit provider.
  */
 export interface PopulationObservationAudit {
   appendObservationAdmitted(

@@ -4,7 +4,10 @@ import type {
   TrustedPrincipal,
 } from '../../../common/application/security-context';
 import { AuthenticationService } from '../../identity/application/authentication';
-import { PolicyDecision } from '../../identity/application/policy';
+import {
+  PolicyDecision,
+  TransactionParticipation,
+} from '../../identity/application/policy';
 import { citationPolicyRequest } from './citation-identity-policy';
 import type { EvidenceTarget } from '../application/citation-evidence.ports';
 import {
@@ -16,10 +19,8 @@ import {
 } from '../application/citation-source-use.ports';
 import { SourceId } from '../domain';
 
-export interface CitationSourceUseTransactions {
+export interface CitationSourceUseTransactions extends TransactionParticipation {
   manager(tx: TransactionContext): EntityManager;
-  deny(tx: TransactionContext): void;
-  register(tx: TransactionContext, check: () => Promise<void>): void;
 }
 /** No DataSource and no descriptor reader. Only permitted Source identity is
  * checked via the actual supplied UnitOfWork manager. Existence is never a grant.
@@ -82,6 +83,18 @@ export class TransactionalCitationSourceUse implements CitationSourceUse {
       )
         throw new Error('Denied');
       const provider = this.provider;
+      const requireUnexpired = async () => {
+        const clock: { checked_at: Date }[] = await manager.query(
+          'SELECT clock_timestamp() AS checked_at',
+        );
+        const now = clock[0]?.checked_at?.getTime();
+        if (
+          typeof now !== 'number' ||
+          !Number.isFinite(now) ||
+          expiresAt <= now
+        )
+          throw new Error('Denied');
+      };
       const check = async () => {
         try {
           // Inspect actual manager/runner identity at every recheck, not tx shape.
@@ -93,33 +106,24 @@ export class TransactionalCitationSourceUse implements CitationSourceUse {
             !runner.isTransactionActive
           )
             throw new Error('Denied');
-          const clock: { checked_at: Date }[] = await current.query(
-            'SELECT clock_timestamp() AS checked_at',
-          );
-          const now = clock[0]?.checked_at?.getTime();
-          if (
-            typeof now !== 'number' ||
-            !Number.isFinite(now) ||
-            expiresAt <= now ||
-            (await provider.recheck(decision, binding, tx)) !== true
-          )
+          if ((await provider.recheck(decision, binding, tx)) !== true)
             throw new Error('Denied');
+          await requireUnexpired();
           const rows: { id: string }[] = await current.query(
             'SELECT id FROM information_source WHERE id=$1',
             [sourceId.value],
           );
           if (rows.length !== 1 || rows[0].id !== sourceId.value)
             throw new Error('Denied');
-          // Detect swallowed SQL failures before an aborted COMMIT can appear to
-          // succeed on the current main UnitOfWork. Not PR #86 finalization code.
-          await current.query('SELECT 1');
+          // Source lookup can take time. Sample again before accepting the check.
+          await requireUnexpired();
         } catch {
           this.poison(tx);
           throw new Error('Citation source use denied.');
         }
       };
       await check();
-      this.work.register(tx, check);
+      this.work.registerAuthorization(tx, check);
       return true;
     } catch {
       this.poison(tx);

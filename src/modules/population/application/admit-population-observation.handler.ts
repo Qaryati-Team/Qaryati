@@ -39,7 +39,7 @@ export interface AdmitPopulationObservationDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly idSupplier: PopulationObservationIdSupplier;
   readonly repository: PopulationObservationRepository;
-  /** Absent until an accepted D11 audit contract exists: new writes fail closed. */
+  /** New writes fail closed when the required typed Audit provider is absent. */
   readonly audit?: PopulationObservationAudit;
 }
 
