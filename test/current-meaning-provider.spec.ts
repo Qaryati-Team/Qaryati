@@ -87,6 +87,152 @@ function fixture() {
   };
 }
 describe('PROPOSED Knowledge current meaning foundation', () => {
+  it('reenters an established exact read during closed-registration precommit without registering new checks', async () => {
+    const f = fixture();
+    f.state.pointer = '7';
+    const normal = jest.spyOn(f.work, 'register');
+    const final = jest.spyOn(f.work, 'registerAuthorization');
+    let result: unknown;
+    await f.work.run(async (tx) => {
+      expect(await f.provider.resolveLocked(village, claim, tx)).toEqual({
+        status: 'current',
+        meaningRevision: 7,
+      });
+      expect(normal).toHaveBeenCalledTimes(1);
+      expect(final).toHaveBeenCalledTimes(1);
+      f.work.register(tx, async () => {
+        result = await f.provider.resolveLocked(village, claim, tx);
+      });
+    });
+    expect(result).toEqual({ status: 'current', meaningRevision: 7 });
+    expect(normal).toHaveBeenCalledTimes(2);
+    expect(final).toHaveBeenCalledTimes(1);
+    expect(f.authority.authorize).toHaveBeenCalledTimes(1);
+    expect(f.committed).toHaveBeenCalledTimes(1);
+  });
+  it('repeated reads reuse the original request but reread pointer values', async () => {
+    const f = fixture();
+    f.state.pointer = '7';
+    await f.work.run(async (tx) => {
+      await f.provider.resolveLocked(village, claim, tx);
+      const request = f.authority.authorize.mock.calls[0];
+      f.state.pointer = '13';
+      expect(
+        await f.provider.resolveLocked(
+          VillageId.from(village.value),
+          KnowledgeClaimId.from(claim.value),
+          tx,
+        ),
+      ).toEqual({ status: 'current', meaningRevision: 13 });
+      expect(f.authority.authorize).toHaveBeenCalledTimes(1);
+      expect(f.authority.recheck.mock.calls[0]).toEqual(request);
+    });
+    expect(
+      f.query.mock.calls.filter(([sql]) =>
+        sql.startsWith('SELECT meaning_revision'),
+      ),
+    ).toHaveLength(2);
+  });
+  it.each(['claim', 'village', 'initialize', 'advance', 'first-read'] as const)(
+    'closed finalization cannot establish different participation: %s',
+    async (mode) => {
+      const f = fixture();
+      f.state.pointer = '7';
+      let result: unknown;
+      let error: unknown;
+      let calls = 0;
+      await expect(
+        f.work.run(async (tx) => {
+          if (mode !== 'first-read')
+            await f.provider.resolveLocked(village, claim, tx);
+          calls = f.authority.authorize.mock.calls.length;
+          f.work.register(tx, async () => {
+            try {
+              if (mode === 'initialize')
+                await f.provider.initialize(village, claim, 7, tx);
+              else if (mode === 'advance')
+                await f.provider.advance(village, claim, 7, 13, tx);
+              else
+                result = await f.provider.resolveLocked(
+                  mode === 'village' ? VillageId.from('synthetic:v2') : village,
+                  mode === 'claim'
+                    ? KnowledgeClaimId.from('synthetic:other')
+                    : claim,
+                  tx,
+                );
+            } catch (caught) {
+              error = caught;
+            }
+          });
+        }),
+      ).rejects.toThrow();
+      expect(f.authority.authorize).toHaveBeenCalledTimes(calls);
+      if (mode === 'initialize' || mode === 'advance')
+        expect(error).toEqual(
+          new CurrentMeaningPersistenceError('unavailable'),
+        );
+      else expect(result).toEqual({ status: 'unavailable' });
+      expect(f.committed).not.toHaveBeenCalled();
+    },
+  );
+  it('read participation cannot authorize a business-phase write or a different transaction', async () => {
+    const f = fixture();
+    f.state.pointer = '7';
+    await expect(
+      f.work.run(async (tx) => {
+        await f.provider.resolveLocked(village, claim, tx);
+        f.state.allowed = false;
+        await f.provider.advance(village, claim, 7, 13, tx);
+      }),
+    ).rejects.toEqual(new CurrentMeaningPersistenceError('unavailable'));
+    expect(f.state.pointer).toBe('7');
+    expect(f.authority.authorize).toHaveBeenCalledTimes(2);
+    f.authority.authorize.mockClear();
+    await expect(
+      f.work.run(async (tx) => {
+        await f.provider.resolveLocked(village, claim, tx);
+      }),
+    ).rejects.toThrow();
+    expect(f.authority.authorize).toHaveBeenCalledTimes(1);
+  });
+  it.each(['revoked', 'sql-error', 'runner-substitution'] as const)(
+    'failed exact reentry %s poisons a caught/unavailable read',
+    async (mode) => {
+      const f = fixture();
+      f.state.pointer = '7';
+      let result: unknown;
+      await expect(
+        f.work.run(async (tx) => {
+          await f.provider.resolveLocked(village, claim, tx);
+          if (mode === 'revoked') f.state.valid = false;
+          if (mode === 'sql-error')
+            f.authority.recheck.mockImplementation(async () => {
+              f.state.dbError = true;
+              try {
+                await f.manager.query('SELECT 1 / 0');
+              } catch {
+                /* synthetic swallowed SQL */
+              }
+              return true;
+            });
+          if (mode === 'runner-substitution')
+            Object.assign(f.manager, {
+              queryRunner: { ...f.manager.queryRunner },
+            });
+          result = await f.provider.resolveLocked(village, claim, tx);
+          // Restoring a synthetic decision cannot revive poisoned participation.
+          f.state.valid = true;
+          f.state.dbError = false;
+          f.authority.recheck.mockImplementation(async () => true);
+          expect(await f.provider.resolveLocked(village, claim, tx)).toEqual({
+            status: 'unavailable',
+          });
+        }),
+      ).rejects.toThrow();
+      expect(result).toEqual({ status: 'unavailable' });
+      expect(f.committed).not.toHaveBeenCalled();
+    },
+  );
   it('initializes explicitly and structurally resolves #102 without allocation or inferred revision', async () => {
     const f = fixture();
     await f.work.run(async (tx) => {
