@@ -452,6 +452,7 @@ integration(
       const locked = deferred<number>();
       const release = deferred<void>();
       const waiting = deferred<number>();
+      let observedWaitingLifecycle: 'active' | 'retired' | undefined;
       const holder = work.run(async (tx) => {
         const target = await store.loadLocked(village, claim, tx);
         if (target.status !== 'current') throw new Error('Missing.');
@@ -472,6 +473,7 @@ integration(
           waiting.resolve(pid);
           const second = await store.loadLocked(village, claim, tx);
           if (second.status !== 'current') throw new Error('Missing.');
+          observedWaitingLifecycle = second.target.lifecycle;
           if (second.target.lifecycle !== 'active') {
             throw new Error('Retirement conflict');
           }
@@ -498,6 +500,9 @@ integration(
         release.resolve();
         await holder;
         expect(await waiterResult).toBe('rejected');
+        // Assert outside the rejected waiter: its failure alone cannot prove
+        // that the post-lock read observed the committed retirement.
+        expect(observedWaitingLifecycle).toBe('retired');
         expect(await rows()).toHaveLength(1);
         expect((await rows())[0].reason).toBe('First owner');
       } finally {
