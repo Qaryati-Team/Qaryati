@@ -458,7 +458,9 @@ integration(
       // The candidate is snapshotted before revision 2 exists. The accepted
       // decision changes to revision 2 after the competing INSERT acquires
       // the claim lock; retirement must recheck and reject the stale target.
-      const stale = await work.run((tx) => store.loadLocked(village, claim, tx));
+      const stale = await work.run((tx) =>
+        store.loadLocked(village, claim, tx),
+      );
       expect(stale.status).toBe('current');
       if (stale.status !== 'current') throw new Error('Missing baseline.');
       expect(stale.target.meaningRevision).toBe(1);
@@ -482,7 +484,12 @@ integration(
           `INSERT INTO knowledge_revision
             (claim_id, meaning_revision, statement, editor_principal_id, reason)
            VALUES ($1, 2, $2, $3, $4)`,
-          [claim.value, 'Synthetic concurrent meaning 2', authorId, 'Race fixture'],
+          [
+            claim.value,
+            'Synthetic concurrent meaning 2',
+            authorId,
+            'Race fixture',
+          ],
         );
         const [{ pid }] = (await manager.query(
           'SELECT pg_backend_pid() AS pid',
@@ -557,9 +564,9 @@ integration(
           principal,
           tx,
         );
-        const [{ pid }] = (await work.manager(tx).query(
-          'SELECT pg_backend_pid() AS pid',
-        )) as { pid: number }[];
+        const [{ pid }] = (await work
+          .manager(tx)
+          .query('SELECT pg_backend_pid() AS pid')) as { pid: number }[];
         locked.resolve(pid);
         await release.promise;
       });
@@ -576,7 +583,12 @@ integration(
             `INSERT INTO knowledge_revision
               (claim_id, meaning_revision, statement, editor_principal_id, reason)
              VALUES ($1, 2, $2, $3, $4)`,
-            [claim.value, 'Forbidden after retirement', authorId, 'Race fixture'],
+            [
+              claim.value,
+              'Forbidden after retirement',
+              authorId,
+              'Race fixture',
+            ],
           );
         });
         const revisionResult = revisionWriter.then(
