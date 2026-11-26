@@ -15,7 +15,7 @@ describe('PERF-01 k6 harness safety gate (Node tests, no HTTP traffic)', () => {
     expect(run.error).toBeUndefined();
     expect(run.status).toBe(0);
     expect(run.stdout).toContain('# fail 0');
-    expect(run.stdout).toContain('# tests 7');
+    expect(run.stdout).toContain('# tests 8');
   });
 
   it.each(['perf/k6/config.mjs', 'perf/k6/run.js'])(
