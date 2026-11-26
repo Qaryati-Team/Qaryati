@@ -85,10 +85,12 @@ export class PostgresRetirementStore {
         throw new RetirementPersistenceError();
       }
       const manager = this.manager(tx);
-      const rows: { id: string; retired: boolean }[] = await manager.query(
-        `SELECT c.id,
-                EXISTS (SELECT 1 FROM knowledge_retirement e
-                        WHERE e.claim_id = c.id) AS retired
+      // Acquire the claim lock in a standalone statement. A competing writer
+      // may commit while this SELECT waits; PostgreSQL READ COMMITTED does not
+      // guarantee that a subquery in the same locking statement sees that
+      // later commit. Read lifecycle only in a fresh statement AFTER locking.
+      const rows: { id: string }[] = await manager.query(
+        `SELECT c.id
            FROM knowledge_claim c
            JOIN knowledge_claim_village v ON v.claim_id = c.id
           WHERE c.id = $1 AND v.village_id = $2
@@ -96,11 +98,16 @@ export class PostgresRetirementStore {
         [claimId.value, villageId.value],
       );
       if (!rows.length) return Object.freeze({ status: 'missing' });
-      if (
-        rows.length !== 1 ||
-        rows[0].id !== claimId.value ||
-        typeof rows[0].retired !== 'boolean'
-      ) {
+      if (rows.length !== 1 || rows[0].id !== claimId.value) {
+        throw new RetirementPersistenceError();
+      }
+      const state: { retired: boolean }[] = await manager.query(
+        `SELECT EXISTS (
+           SELECT 1 FROM knowledge_retirement WHERE claim_id = $1
+         ) AS retired`,
+        [claimId.value],
+      );
+      if (state.length !== 1 || typeof state[0].retired !== 'boolean') {
         throw new RetirementPersistenceError();
       }
       if (!this.currentMeaning) {
@@ -138,7 +145,7 @@ export class PostgresRetirementStore {
           claimId,
           villageId,
           meaningRevision: selected.meaningRevision,
-          lifecycle: rows[0].retired
+          lifecycle: state[0].retired
             ? ('retired' as const)
             : ('active' as const),
         }),
