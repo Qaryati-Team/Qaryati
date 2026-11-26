@@ -535,7 +535,11 @@ integration(
         [persistedId],
       );
       expect(rows).toEqual([
-        { assessment_id: persistedId, id: persistedId, actor_id: verifierId },
+        {
+          assessment_id: persistedId,
+          id: persistedId,
+          actor_id: verifierId,
+        },
       ]);
     });
 
@@ -589,6 +593,5 @@ integration(
         ),
       ).toEqual(before);
     });
-
   },
 );
