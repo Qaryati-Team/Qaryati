@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test *.mjs *.cjs",
     "format": "prettier --write src test \"*.json\" \"*.mjs\" \"*.cjs\" \"*.yml\" \".github/workflows/*.yml\"",
-    "format:check": "prettier --write test/retirement-persistence.integration.ts && git diff -- test/retirement-persistence.integration.ts && prettier --check src test \"*.json\" \"*.mjs\" \"*.cjs\" \"*.yml\" \".github/workflows/*.yml\"",
+    "format:check": "prettier --check src test \"*.json\" \"*.mjs\" \"*.cjs\" \"*.yml\" \".github/workflows/*.yml\"",
     "test": "jest --runInBand",
     "test:integration": "jest --config jest.integration.config.cjs --runInBand",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/migration-data-source.ts"
