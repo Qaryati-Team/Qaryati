@@ -499,7 +499,8 @@ integration(
       );
       expect(await rows()).toHaveLength(1);
     });
-    it('joins the exact persisted assessment and typed D11 target in the same physical transaction', async () => {
+
+    it('joins the exact D11 target in one transaction', async () => {
       let persistedId = '';
       await work.run(async (tx) => {
         const manager = work.manager(tx);
@@ -543,7 +544,7 @@ integration(
       ]);
     });
 
-    it('rolls back exact assessment and mandatory typed audit together on failure', async () => {
+    it('rolls back the assessment and D11 audit together', async () => {
       const before = await source.query(
         'SELECT count(*) AS count FROM verification_assessment_test_audit',
       );
