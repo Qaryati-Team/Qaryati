@@ -262,8 +262,26 @@ export class AssessKnowledgeApplication {
           // and editor-history precommit checks; never re-register them here.
           d.work.register(transaction, recheck);
           await recheck();
-          await d.writer!.append(candidate, intent.reason, transaction);
+          const persisted = await d.writer!.append(
+            candidate,
+            intent.villageId,
+            resolved.principal,
+            intent.reason,
+            transaction,
+          );
+          // Never let a missing/forged persistence receipt redirect the D11
+          // target to an unverified row or silently skip mandatory Audit.
+          if (
+            !persisted ||
+            typeof persisted.assessmentId !== 'string' ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+              persisted.assessmentId,
+            )
+          ) {
+            throw new Rejected('unavailable');
+          }
           await d.audit!.append(
+            Object.freeze({ assessmentId: persisted.assessmentId }),
             candidate,
             intent.reason,
             resolved.principal,
