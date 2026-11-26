@@ -7,7 +7,10 @@ import { AuthenticationService } from '../../../identity/application/authenticat
 import { IdentityUnitOfWork } from '../../../identity/infrastructure/unit-of-work';
 import { KnowledgeClaimId } from '../../../knowledge/domain';
 import { VillageId } from '../../../village/domain';
-import type { VerificationAssessmentWriter } from '../../application/assess-knowledge.ports';
+import type {
+  PersistedVerificationAssessment,
+  VerificationAssessmentWriter,
+} from '../../application/assess-knowledge.ports';
 import type { VerificationAssessmentCandidate } from '../../domain';
 import type { CurrentMeaningDecisionProvider } from './postgres-verification-target';
 
@@ -36,7 +39,7 @@ export class PostgresVerificationAssessment implements VerificationAssessmentWri
     principal: TrustedPrincipal,
     reason: string,
     transaction: TransactionContext,
-  ): Promise<void> {
+  ): Promise<PersistedVerificationAssessment> {
     try {
       const manager = this.work.manager(transaction);
       if (
@@ -143,13 +146,14 @@ export class PostgresVerificationAssessment implements VerificationAssessmentWri
         throw new Error('No retained citation for selected meaning.');
       }
 
+      const assessmentId = randomUUID();
       await manager.query(
         `INSERT INTO verification_assessment
           (id, claim_id, village_id, meaning_revision, evidence_version,
            verifier_principal_id, reason)
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [
-          randomUUID(),
+          assessmentId,
           candidate.claimId.value,
           villageId.value,
           candidate.meaningRevision,
@@ -158,6 +162,7 @@ export class PostgresVerificationAssessment implements VerificationAssessmentWri
           reason.trim(),
         ],
       );
+      return Object.freeze({ assessmentId });
     } catch {
       try {
         this.work.deny(transaction);
