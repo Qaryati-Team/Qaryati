@@ -25,3 +25,9 @@ This slice is a tangible storage primitive, **not** an approved/operational full
 ## Reconciliation with #102
 
 This isolated branch starts from updated main and preserves the existing `postgres-verification-target` export. Both target loading and assessment writing consume the same `CurrentMeaningDecisionProvider` contract. Neither registers a production selector; omission poisons the transaction and fails closed. A synthetic provider in PostgreSQL tests does not constitute authoritative current-meaning approval. The assessment's claim-wide citation watermark is distinct from exact-revision citation membership and sufficient-source review. Production wiring, accepted typed D11 assessment Audit, real V grants, Source rights and public activation are still blocked.
+
+## Exact assessment identity across the mandatory D11 boundary
+
+The assessment writer creates a single UUID, persists `verification_assessment(id)`, and returns an immutable `{ assessmentId }` receipt **inside the owning transaction**. The application validates this receipt and passes that **same ID** as the first input to `VerificationAssessmentAudit.append` in that transaction; no second lookup, guess, or reconstructed identifier is permitted. Missing or malformed receipts fail closed and poison the unit. The typed `KnowledgeAssessmentRecorded` production provider remains unregistered pending explicit D11 approval.
+
+The opt-in PostgreSQL regression creates a disposable, FK-enforced **synthetic audit table** referencing `verification_assessment(id)` and proves that the exact writer receipt becomes the real FK target in the same physical `IdentityUnitOfWork` transaction, plus rollback of both inserted rows after a failed mandatory append. This test fixture is not the production D11 schema or an authorization to activate it.
