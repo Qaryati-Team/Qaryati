@@ -6,6 +6,11 @@ import type { KnowledgeClaimId } from '../domain';
  * Structurally matches merged #102 without importing a Verification-owned type.
  */
 export interface KnowledgeCurrentMeaningReader {
+  /** First use requires the owning unit's open registration phase. Subsequent
+   * exact-target reads in that same physical unit reuse the original read
+   * participation and pure authority recheck, including during precommit.
+   * Values are freshly read; read participation never authorizes a write.
+   */
   resolveLocked(
     villageId: VillageId,
     claimId: KnowledgeClaimId,
