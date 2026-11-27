@@ -5,7 +5,7 @@ This harness covers an isolated health smoke test for NFR-016 / CON-009 and [Iss
 | Work                        | Status   |
 | --------------------------- | -------- |
 | Harness implementation      | Complete |
-| Live k6 health smoke        | Pending  |
+| Live k6 health smoke        | Complete |
 | Read-heavy workload         | Deferred |
 | Full performance baseline   | Pending  |
 | Evidence-based optimization | Pending  |
@@ -37,7 +37,7 @@ set +x
 umask 077
 test ! -e .env
 ip link set lo up
-test "$(ls /sys/class/net)" = lo
+test "$(ip -o link show | cut -d ':' -f 2 | tr -d ' ')" = lo
 
 run_id="smoke_$(openssl rand -hex 6)"
 perf_dir=$(mktemp -d /tmp/qaryati-perf.XXXXXXXX)
@@ -67,6 +67,7 @@ initdb -D "$pgdata" -U qaryati_perf_admin --auth-local=trust --auth-host=scram-s
 pg_ctl -D "$pgdata" -l "$perf_dir/postgres.log" \
   -o "-h 127.0.0.1 -p $DB_PORT -k $perf_dir -c log_min_error_statement=panic" -w start
 admin=(psql -X -h "$perf_dir" -p "$DB_PORT" -U qaryati_perf_admin -d postgres -v ON_ERROR_STOP=1)
+"${admin[@]}" -Atc 'SHOW server_version'
 "${admin[@]}" -v db="$DB_NAME" <<'SQL'
 \getenv app_password DB_PASSWORD
 CREATE ROLE qaryati_perf_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
@@ -107,6 +108,24 @@ env -i PATH="$PATH" HOME="$perf_dir" PERF_RUN_OPT_IN=yes PERF_SYNTHETIC_ONLY=yes
 ```
 
 Save only the sanitized k6 summary and exit code. Exit the namespace shell to stop the application and the test cluster and remove the temporary cluster directory. The cleanup trap stops PostgreSQL before removing the directory and leaves it in place if stopping fails. Recreate the database by running the procedure in a new namespace, which allocates a fresh directory and database name. Scope cleanup to the temporary cluster created and verified for that run. For an authorized synthetic write run, use a freshly prepared disposable database and the same whole-cluster cleanup after the run to remove persisted Village and Audit rows.
+
+## Recorded smoke — 2026-11-27
+
+- Tested code commit `b77d10d0bd229248544ce05ed07ce200a83a7ac5` on approved main `fdb8c8567d266fa9c5d8bddd1d3302930b8192bb`.
+- Fedora Linux 44 x86-64, Intel Core i7-7500U, Node.js `24.18.0`, PostgreSQL server `18.6`, and Grafana k6 `1.8.1` (`73b044f9f9`). Ran the built backend via `node dist/main.js` with `NODE_ENV=test`, port `3000`, and PostgreSQL at `127.0.0.1:5432` inside a loopback-only namespace.
+- The new `qaryati_smoke_5aec93636c38_test` database had no seed data. All seven registered migrations ran. The readiness probe returned HTTP `200` with `{"status":"ok","database":"up"}`. PostgreSQL recorded `SELECT 1` in the live `qaryati_perf_app` session on that database. Its client port `58950` matched the API process's established socket. The API and PostgreSQL stopped and the temporary cluster was removed after the run.
+- Ran `GET /api/v1/health` with 1 VU for 10 seconds, both opt-in flags set, run ID `smoke_5aec93636c38`, and a clean k6 process environment without proxies or bearer tokens. No write workload ran.
+
+| Metric                                         | Result              |
+| ---------------------------------------------- | ------------------- |
+| Requests total / successful / failed           | 20 / 20 / 0         |
+| Checks passed / failed                         | 20 / 0              |
+| Requests per second                            | 1.966381            |
+| HTTP response time average / median            | 6.87 ms / 3.03 ms   |
+| HTTP response time p95 / maximum               | 19.99 ms / 57.76 ms |
+| `checks` threshold `rate>0.999`                | Passed at 100%      |
+| `perf_unexpected_error` threshold `rate<0.001` | Passed at 0%        |
+| k6 exit code                                   | 0                   |
 
 ## Interpreting results
 
