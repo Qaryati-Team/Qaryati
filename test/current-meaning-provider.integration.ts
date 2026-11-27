@@ -157,6 +157,189 @@ async function bounded<T>(promise: Promise<T>, ms = 3500): Promise<T> {
         provider: new TypeOrmKnowledgeCurrentMeaning(work, authority),
       };
     }
+    it('reenters the actual Verification target during closed-registration precommit on the owning transaction', async () => {
+      const f = fixture();
+      await f.work.run((tx) => f.provider.initialize(village, claim, 7, tx));
+      await db.source.query(
+        'INSERT INTO knowledge_citation_head VALUES($1,0)',
+        [claim.value],
+      );
+      const before = await snapshot();
+      const target = new PostgresVerificationTargetStore(f.work, f.provider);
+      f.authority.authorize = jest.fn(f.authority.authorize);
+      const normal = jest.spyOn(f.work, 'register');
+      const final = jest.spyOn(f.work, 'registerAuthorization');
+      let observed: VerificationTargetLoad | undefined;
+      let established: VerificationTargetLoad | undefined;
+      let counts: readonly number[] | undefined;
+      try {
+        await f.work.run(async (tx) => {
+          const manager = f.work.manager(tx),
+            runner = manager.queryRunner;
+          // Real IAM-before-claim lock mechanics; authorization remains SYNTHETIC.
+          await manager.query(IAM_SHARED_LOCK);
+          const physical = await manager.query(
+            'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
+          );
+          established = await target.loadLocked(village, claim, tx);
+          expect(established).toMatchObject({
+            status: 'current',
+            target: { meaningRevision: 7, evidenceVersion: 0 },
+          });
+          expect(await target.loadLocked(village, claim, tx)).toEqual(
+            established,
+          );
+          f.work.register(tx, async () => {
+            observed = await target.loadLocked(village, claim, tx);
+            expect(f.work.manager(tx)).toBe(manager);
+            expect(manager.queryRunner).toBe(runner);
+            expect(
+              await manager.query(
+                'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
+              ),
+            ).toEqual(physical);
+          });
+          counts = [normal.mock.calls.length, final.mock.calls.length];
+        });
+        expect(observed).toEqual(established);
+        expect(counts).toEqual([2, 1]);
+        expect([normal.mock.calls.length, final.mock.calls.length]).toEqual(
+          counts,
+        );
+        expect(f.authority.authorize).toHaveBeenCalledTimes(1);
+        expect(await snapshot()).toEqual(before);
+      } finally {
+        normal.mockRestore();
+        final.mockRestore();
+      }
+    }, 15000);
+    it('reentrant reads observe an explicitly advanced pointer rather than a cached meaning', async () => {
+      const f = fixture();
+      await f.work.run((tx) => f.provider.initialize(village, claim, 7, tx));
+      const before = await snapshot();
+      let finalRead: unknown;
+      await f.work.run(async (tx) => {
+        expect(await f.provider.resolveLocked(village, claim, tx)).toEqual({
+          status: 'current',
+          meaningRevision: 7,
+        });
+        await f.provider.advance(village, claim, 7, 13, tx);
+        expect(await f.provider.resolveLocked(village, claim, tx)).toEqual({
+          status: 'current',
+          meaningRevision: 13,
+        });
+        f.work.register(tx, async () => {
+          finalRead = await f.provider.resolveLocked(village, claim, tx);
+        });
+      });
+      expect(finalRead).toEqual({ status: 'current', meaningRevision: 13 });
+      const after = await snapshot();
+      expect(after.pointers).toEqual([
+        { claim_id: claim.value, meaning_revision: '13' },
+      ]);
+      expect({ ...after, pointers: before.pointers }).toEqual(before);
+    }, 15000);
+    it.each([
+      'first-read',
+      'new-claim',
+      'new-village',
+      'new-operation',
+      'revoked',
+      'swallowed-sql',
+    ] as const)(
+      'failed closed-registration reentry rolls back staged revision and preserves the committed snapshot: %s',
+      async (mode) => {
+        const f = fixture();
+        await f.work.run((tx) => f.provider.initialize(village, claim, 7, tx));
+        const before = await snapshot();
+        let callbackReached = false,
+          staged = false;
+        let result: unknown, failure: unknown, sqlFailure: unknown;
+        await expect(
+          f.work.run(async (tx) => {
+            if (mode !== 'first-read')
+              await f.provider.resolveLocked(village, claim, tx);
+            await new TypeOrmKnowledgeRepository(f.work).insertRevision(
+              revision(17),
+              tx,
+            );
+            expect(
+              await f.work
+                .manager(tx)
+                .query(
+                  'SELECT meaning_revision FROM knowledge_revision WHERE claim_id=$1 AND meaning_revision=17',
+                  [claim.value],
+                ),
+            ).toEqual([{ meaning_revision: '17' }]);
+            staged = true;
+            if (mode === 'revoked') f.state.valid = false;
+            if (mode === 'swallowed-sql')
+              f.authority.recheck = async (_request, context) => {
+                try {
+                  await f.work.manager(context).query('SELECT 1 / 0');
+                } catch (error) {
+                  sqlFailure = error;
+                }
+                return true;
+              };
+            f.work.register(tx, async () => {
+              callbackReached = true;
+              try {
+                if (mode === 'new-operation')
+                  await f.provider.advance(village, claim, 7, 13, tx);
+                else
+                  result = await f.provider.resolveLocked(
+                    mode === 'new-village'
+                      ? VillageId.from('synthetic:v2')
+                      : village,
+                    mode === 'new-claim'
+                      ? KnowledgeClaimId.from('synthetic:other')
+                      : claim,
+                    tx,
+                  );
+              } catch (error) {
+                failure = error;
+              }
+            });
+          }),
+        ).rejects.toBeInstanceOf(AuthorizationDeniedError);
+        expect(staged).toBe(true);
+        expect(callbackReached).toBe(true);
+        if (mode === 'new-operation')
+          expect(failure).toEqual(
+            new CurrentMeaningPersistenceError('unavailable'),
+          );
+        else expect(result).toEqual({ status: 'unavailable' });
+        if (mode === 'swallowed-sql')
+          expect(sqlFailure).toMatchObject({ driverError: { code: '22012' } });
+        expect(await snapshot()).toEqual(before);
+      },
+      15000,
+    );
+    it('does not reuse an earlier transaction read decision after commit', async () => {
+      const f = fixture();
+      await f.work.run((tx) => f.provider.initialize(village, claim, 7, tx));
+      await f.work.run(async (tx) => {
+        expect(await f.provider.resolveLocked(village, claim, tx)).toEqual({
+          status: 'current',
+          meaningRevision: 7,
+        });
+      });
+      const before = await snapshot();
+      f.state.allowed = false;
+      let result: unknown;
+      await expect(
+        f.work.run(async (tx) => {
+          await new TypeOrmKnowledgeRepository(f.work).insertRevision(
+            revision(17),
+            tx,
+          );
+          result = await f.provider.resolveLocked(village, claim, tx);
+        }),
+      ).rejects.toBeInstanceOf(AuthorizationDeniedError);
+      expect(result).toEqual({ status: 'unavailable' });
+      expect(await snapshot()).toEqual(before);
+    }, 15000);
     it.each(['explicit-pointer', 'missing-pointer'] as const)(
       'composes merged Verification target with the real provider and evidence head: %s',
       async (mode) => {

@@ -16,6 +16,12 @@ function positive(n: unknown): n is number {
   return typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
 }
 
+interface ReadParticipation {
+  readonly manager: EntityManager;
+  ready: boolean;
+  readonly recheck: () => Promise<void>;
+}
+
 /** PROPOSED unregistered foundation. No MAX, allocation, lifecycle inference,
  * admission/Audit replacement, fallback authority, DataSource or own transaction.
  * Lock order: trusted IAM scope -> ordinal claim locks -> pointer -> evidence
@@ -25,6 +31,11 @@ export class TypeOrmKnowledgeCurrentMeaning
   implements KnowledgeCurrentMeaningReader, KnowledgeCurrentMeaningWriter
 {
   private readonly lock: TypeOrmKnowledgeClaimLock;
+  // Provider-private read participation only; never a cached meaning or write grant.
+  private readonly reads = new WeakMap<
+    TransactionContext,
+    Map<string, ReadParticipation>
+  >();
   private readonly runners = new WeakMap<
     TransactionContext,
     NonNullable<EntityManager['queryRunner']>
@@ -160,6 +171,44 @@ export class TypeOrmKnowledgeCurrentMeaning
       runner = manager.queryRunner,
       authority = this.authority;
     this.active(tx, manager);
+    const key = JSON.stringify([villageId.value, claimId.value]);
+    const reads = this.reads.get(tx) ?? new Map<string, ReadParticipation>();
+    const previous = operation === 'resolve' ? reads.get(key) : undefined;
+    if (previous) {
+      if (!previous.ready || previous.manager !== manager)
+        throw new Error('Unavailable');
+      // Reuse the ORIGINAL decision/request. Pure recheck takes no new IAM lock
+      // and registers nothing, even when called after SEC-02 closes registration.
+      await previous.recheck();
+      return manager;
+    }
+    const recheck = async () => {
+      try {
+        this.active(tx, manager);
+        if ((await authority.recheck(request, tx)) !== true)
+          throw new Error('Unavailable');
+        this.active(tx, manager);
+        // Detect an authority callback that swallowed an owning-manager SQL error.
+        await manager.query('SELECT 1');
+        this.active(tx, manager);
+      } catch {
+        this.poison(tx);
+        throw new CurrentMeaningPersistenceError('unavailable');
+      }
+    };
+    // Check the registration phase BEFORE a first authority call or claim lock.
+    // A new target/operation in finalization must fail closed, never self-enrol.
+    this.work.register(tx, async () => {
+      if (manager.queryRunner !== runner) throw new Error('Unavailable');
+      this.active(tx, manager);
+      await manager.query('SELECT 1');
+    });
+    this.work.registerAuthorization(tx, recheck);
+    const participation = { manager, ready: false, recheck };
+    if (operation === 'resolve') {
+      this.reads.set(tx, reads);
+      reads.set(key, participation);
+    }
     // Validate pre-established authority reentrantly. Verification may already
     // hold this claim: the authority must NOT begin new IAM locking here.
     // This foundation cannot prove an arbitrary authority obeys global order.
@@ -178,27 +227,7 @@ export class TypeOrmKnowledgeCurrentMeaning
       (operation !== 'resolve' && villages.length !== 1)
     )
       throw new Error('Unavailable');
-    this.work.register(tx, async () => {
-      if (manager.queryRunner !== runner) throw new Error('Unavailable');
-      this.active(tx, manager);
-      await manager.query('SELECT 1');
-    });
-    this.work.registerAuthorization(tx, async () => {
-      try {
-        this.active(tx, manager);
-        if ((await authority.recheck(request, tx)) !== true)
-          throw new Error('Unavailable');
-        this.active(tx, manager);
-        // A recheck may swallow a SQL error and leave PostgreSQL aborted even
-        // though the QueryRunner still reports an active transaction. Probe the
-        // owning manager after authority evaluation, without registering checks.
-        await manager.query('SELECT 1');
-        this.active(tx, manager);
-      } catch {
-        this.poison(tx);
-        throw new CurrentMeaningPersistenceError('unavailable');
-      }
-    });
+    participation.ready = true;
     return manager;
   }
   private active(tx: TransactionContext, manager: EntityManager): void {
@@ -217,6 +246,7 @@ export class TypeOrmKnowledgeCurrentMeaning
     if (!original) this.runners.set(tx, runner);
   }
   private poison(tx: TransactionContext): void {
+    for (const read of this.reads.get(tx)?.values() ?? []) read.ready = false;
     try {
       this.work.deny(tx);
     } catch {

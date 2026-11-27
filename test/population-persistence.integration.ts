@@ -9,6 +9,8 @@ import {
   TrustedExecutionContext,
   TrustedPrincipal,
 } from '../src/modules/population/application';
+import { GetPopulationObservationHandler } from '../src/modules/population/application/query/get-population-observation.handler';
+import { ListPopulationHistoryHandler } from '../src/modules/population/application/query/list-population-history.handler';
 import {
   PopulationContextEvidenceAssessment,
   PopulationObservationId,
@@ -20,6 +22,7 @@ import {
   PopulationObservationPersistence1794780000000,
   TypeOrmPopulationObservationRepository,
 } from '../src/modules/population/infrastructure/persistence';
+import { TypeOrmPopulationQueryRepository } from '../src/modules/population/infrastructure/persistence/query/typeorm-population-query.repository';
 import {
   AdministrativeAffiliation,
   GeographicProximity,
@@ -194,7 +197,7 @@ const SCHEMA_OPEN_BUDGET_MS =
 const SCHEMA_CLOSE_BUDGET_MS = POOL_CLOSE_ALLOWANCE_MS + ADMIN_ROUND_TRIP_MS;
 
 /**
- * Seventeen cases share ONE migrated schema, opened in beforeAll and dropped
+ * These cases share ONE migrated schema, opened in beforeAll and dropped
  * in afterAll, instead of migrating a schema per case. Isolation:
  * - Jest runs this file's tests one at a time, and afterEach awaits any work
  *   a timed-out test left running before the next test starts.
@@ -809,6 +812,159 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
     await insertVillage(source, id);
     return id;
   }
+
+  it(
+    'distinguishes empty Population history from a missing Village',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const village = await ownVillage(source, 'history-empty');
+        const list = new ListPopulationHistoryHandler(
+          new TypeOrmPopulationQueryRepository(source),
+        );
+
+        await expect(list.execute(village)).resolves.toEqual({
+          status: 'found',
+          observations: [],
+        });
+        await expect(
+          list.execute('village::population/absent'),
+        ).resolves.toEqual({
+          status: 'village-not-found',
+        });
+      });
+    },
+    sharedTestTimeout(VILLAGE_INSERT_STATEMENTS + 2),
+  );
+
+  it(
+    'reads every independent observation in timestamp and ID order in a read-only transaction',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const village = await ownVillage(source, 'history-order');
+        const exact = '900719925474099312345678901234567890';
+        const time = '2026-01-02T03:04:05.000001Z';
+        const later = '2026-01-02T03:04:05.000002Z';
+        const definition = ' usual-resident ';
+        const coverage = ' entire village boundary ';
+        // Synthetic timestamps make both the tie and the sub-millisecond
+        // difference deterministic without updating any immutable rows.
+        await source.query(
+          `INSERT INTO population_observation (
+             id, village_id, population_count, reference_period_state,
+             reference_period_value, reference_period_precision, source_state,
+             source_reference, citation_context, contextual_evidence,
+             definition, coverage, recorded_at
+           ) VALUES
+             ('history-c', $1, $2, 'known', '1945', 'year', 'traceable',
+              'source::three', 'Synthetic page 2', 'sufficient', NULL, NULL, $3),
+             ('history-a', $1, 0, 'unknown', NULL, NULL, 'traceable',
+              'source::four', 'Synthetic page 5', 'sufficient', NULL, NULL, $4),
+             ('history-b', $1, $2, 'known', '1945', 'year', 'traceable',
+              'source::two', 'Synthetic page 3', 'sufficient', $5, $6, $3),
+             ('history-d', $1, 42, 'known', '1945', 'year', 'unknown',
+              NULL, NULL, 'insufficient', NULL, NULL, $3)`,
+          [village, exact, time, later, definition, coverage],
+        );
+
+        const result = await source.transaction(async (manager) => {
+          await manager.query('SET TRANSACTION READ ONLY');
+          const list = new ListPopulationHistoryHandler(
+            new TypeOrmPopulationQueryRepository(manager),
+          );
+          return list.execute(village);
+        });
+
+        const common = {
+          villageId: village,
+          populationCount: exact,
+          referencePeriod: { state: 'known', value: '1945', precision: 'year' },
+          incompletenessReasons: [],
+          recordedAt: time,
+        };
+        expect(result).toEqual({
+          status: 'found',
+          observations: [
+            { ...common, observationId: 'history-b', definition, coverage },
+            { ...common, observationId: 'history-c' },
+            {
+              ...common,
+              observationId: 'history-d',
+              populationCount: '42',
+              incompletenessReasons: ['unknown-source'],
+            },
+            {
+              ...common,
+              observationId: 'history-a',
+              populationCount: '0',
+              referencePeriod: { state: 'unknown' },
+              incompletenessReasons: ['unknown-reference-period'],
+              recordedAt: later,
+            },
+          ],
+        });
+        expect(await observationsIn(source, village)).toBe(4);
+      });
+    },
+    // Village, fixture insert, BEGIN/SET/SELECT/COMMIT, row count.
+    sharedTestTimeout(VILLAGE_INSERT_STATEMENTS + 6),
+  );
+
+  it(
+    'finds a real admitted observation only under its own Village ID',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const village = await ownVillage(source, "history-detail-'quoted'");
+        const { handler } = await compose(source);
+        const admitted = await handler.execute(
+          command({ villageId: village }),
+          trustedContext,
+        );
+        const id = admitted.observationId.value;
+
+        const result = await source.transaction(async (manager) => {
+          await manager.query('SET TRANSACTION READ ONLY');
+          const get = new GetPopulationObservationHandler(
+            new TypeOrmPopulationQueryRepository(manager),
+          );
+          await expect(get.execute(VILLAGE, id)).resolves.toEqual({
+            status: 'observation-not-found',
+          });
+          await expect(
+            get.execute(village, 'observation::absent'),
+          ).resolves.toEqual({
+            status: 'observation-not-found',
+          });
+          return get.execute(village, id);
+        });
+
+        expect(result).toEqual({
+          status: 'found',
+          observation: {
+            observationId: id,
+            villageId: village,
+            populationCount: '1200',
+            referencePeriod: {
+              state: 'known',
+              value: '2000-07',
+              precision: 'month',
+            },
+            definition: ' usual-resident ',
+            coverage: 'entire village boundary',
+            incompletenessReasons: [],
+            recordedAt: expect.stringMatching(
+              /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/,
+            ),
+          },
+        });
+        expect(await observationsIn(source, village)).toBe(1);
+        expect(await auditsIn(source, village)).toBe(1);
+      });
+    },
+    // Village, compose, admission, BEGIN/SET/3 SELECTs/COMMIT, 2 counts.
+    sharedTestTimeout(
+      VILLAGE_INSERT_STATEMENTS + COMPOSE_STATEMENTS + WRITE_STATEMENTS + 8,
+    ),
+  );
 
   it(
     'applies the migrations once and replays nothing',
