@@ -1,0 +1,1113 @@
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import { DataSource } from 'typeorm';
+import type {
+  TransactionContext,
+  TrustedPrincipal,
+} from '../src/common/application/security-context';
+import { DATABASE_MIGRATIONS } from '../src/database/database-options';
+import { PopulationD11Audit1795820000000 } from '../src/modules/audit/infrastructure/population-d11-audit.migration';
+import { PostgresPopulationD11Audit } from '../src/modules/audit/infrastructure/postgres-population-d11-audit';
+import {
+  AuthenticationService,
+  SessionIssuer,
+} from '../src/modules/identity/application/authentication';
+import { PolicyDecision } from '../src/modules/identity/application/policy';
+import type {
+  PopulationReservationAssignmentAuthority,
+  PopulationReservationAudit,
+  PopulationReservationAuditEvidence,
+  PopulationReservationTarget,
+} from '../src/modules/identity/application/population-reservation.ports';
+import {
+  AuthorityEntity,
+  IDENTITY_ENTITIES,
+  PrincipalEntity,
+} from '../src/modules/identity/infrastructure/entities';
+import { IdentityStore } from '../src/modules/identity/infrastructure/identity-store';
+import { PopulationReservation1795900000000 } from '../src/modules/identity/infrastructure/population-reservation.migration';
+import {
+  PostgresInitialPopulationReservation,
+  PostgresPopulationReservationIssuer,
+} from '../src/modules/identity/infrastructure/postgres-population-reservation';
+import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
+import { KnowledgeStorage1795160000000 } from '../src/modules/knowledge/infrastructure/persistence/knowledge.migration';
+import {
+  AdmitPopulationObservationHandler,
+  type AdmitPopulationObservationCommand,
+} from '../src/modules/population/application';
+import type {
+  InitialPopulationBinding,
+  PreparedInitialPopulationCitation,
+  ReservedPopulationTarget,
+} from '../src/modules/population/application/initial-population-admission.ports';
+import {
+  PopulationContextEvidenceAssessment,
+  PopulationObservationId,
+  PopulationReferencePeriodPrecision,
+  PopulationSubmissionIntent,
+} from '../src/modules/population/domain';
+import { InitialPopulationUnitOfWork } from '../src/modules/population/infrastructure/initial-population-unit-of-work';
+import { PolicyPopulationAuthorization } from '../src/modules/population/infrastructure/population-policy.adapter';
+import {
+  POPULATION_ENTITIES,
+  TypeOrmPopulationObservationRepository,
+} from '../src/modules/population/infrastructure/persistence';
+import { SourceId } from '../src/modules/sources/domain/source-id';
+import { CITATION_ENTITIES } from '../src/modules/sources/infrastructure/persistence/citation-evidence.entities';
+import { CitationEvidence1795340000000 } from '../src/modules/sources/infrastructure/persistence/citation-evidence.migration';
+import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
+import { TypeOrmCitationEvidenceRepository } from '../src/modules/sources/infrastructure/persistence/typeorm-citation-evidence.repository';
+import { VillageId } from '../src/modules/village/domain';
+import { runCleanup, villageHttpCleanupSteps } from './support/cleanup';
+import { OwnedTestSchema } from './support/owned-test-schema';
+
+const describePg =
+  process.env.POPULATION_RESERVATION_TEST_ALLOW_SCHEMA === 'true'
+    ? describe
+    : describe.skip;
+const profile = {
+  schemaPrefix: 'pop_reservation_test_',
+  markerPrefix: 'qaryati-pop-reservation-owner:',
+};
+const villageId = VillageId.from('reservation-test-village');
+const sourceId = SourceId.from('reservation-test-source');
+const command: AdmitPopulationObservationCommand = {
+  intent: PopulationSubmissionIntent.NewObservation,
+  villageId: villageId.value,
+  count: '15',
+  referencePeriod: {
+    state: 'known',
+    value: '1900',
+    precision: PopulationReferencePeriodPrecision.Year,
+  },
+  source: {
+    state: 'traceable',
+    sourceReference: 'synthetic archive',
+    citationContext: 'synthetic census',
+  },
+  contextualEvidence: PopulationContextEvidenceAssessment.Sufficient,
+  changeReason: 'Synthetic Census admission',
+};
+
+function signal<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+async function bounded<T>(promise: Promise<T>) {
+  const timeout = new AbortController();
+  try {
+    return await Promise.race([
+      promise,
+      delay(3000, undefined, { signal: timeout.signal }).then(() => {
+        throw new Error('Timed out waiting for the PostgreSQL test barrier.');
+      }),
+    ]);
+  } finally {
+    timeout.abort();
+  }
+}
+
+describePg('Member 1 Population reservations on PostgreSQL', () => {
+  const schema = profile.schemaPrefix + randomUUID().replaceAll('-', '');
+  let bootstrap: DataSource | undefined;
+  let owned: OwnedTestSchema | undefined;
+  let source: DataSource;
+  let work: IdentityUnitOfWork;
+  let iam: IdentityStore;
+  let authentication: AuthenticationService;
+
+  beforeAll(async () => {
+    const { DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD } = process.env;
+    const port = Number(DB_PORT);
+    if (
+      DB_HOST !== '127.0.0.1' ||
+      !Number.isInteger(port) ||
+      port < 1 ||
+      port > 65535 ||
+      DB_NAME !== 'qaryati_pop_reservation_test' ||
+      DB_USER !== 'qaryati_test_user' ||
+      !DB_PASSWORD
+    ) {
+      throw new Error(
+        'Reservation tests require the dedicated loopback database and restricted role.',
+      );
+    }
+    const options = {
+      type: 'postgres' as const,
+      host: DB_HOST,
+      port,
+      database: DB_NAME,
+      username: DB_USER,
+      password: DB_PASSWORD,
+      synchronize: false,
+      migrationsRun: false,
+      connectTimeoutMS: 3000,
+      logging: false as const,
+    };
+    bootstrap = await new DataSource(options).initialize();
+    expect(
+      await bootstrap.query(`SELECT current_database() AS db, current_user AS role,
+      (rolsuper OR rolcreatedb OR rolcreaterole OR rolinherit OR rolreplication OR rolbypassrls
+        OR has_schema_privilege('public', 'CREATE')) AS elevated FROM pg_roles WHERE rolname = current_user`),
+    ).toEqual([{ db: DB_NAME, role: DB_USER, elevated: false }]);
+    owned = new OwnedTestSchema(bootstrap, schema, profile);
+    await owned.create();
+    source = await new DataSource({
+      ...options,
+      schema,
+      entities: [
+        ...IDENTITY_ENTITIES,
+        ...POPULATION_ENTITIES,
+        ...CITATION_ENTITIES,
+      ],
+      migrations: [
+        ...DATABASE_MIGRATIONS,
+        ProtectedSources1795110000000,
+        KnowledgeStorage1795160000000,
+        CitationEvidence1795340000000,
+        PopulationD11Audit1795820000000,
+        PopulationReservation1795900000000,
+      ],
+      extra: {
+        options: `-c search_path=${schema}`,
+        max: 7,
+        statement_timeout: 7500,
+      },
+    }).initialize();
+    await source.runMigrations();
+    work = new IdentityUnitOfWork(source);
+    iam = new IdentityStore(source, work);
+    authentication = new AuthenticationService(iam);
+    await source.transaction(async (manager) => {
+      await manager.query(
+        "INSERT INTO village (id, identity_status) VALUES ($1, 'resolved')",
+        [villageId.value],
+      );
+      await manager.query(
+        "INSERT INTO village_name (village_id, name_ordinal, name_text) VALUES ($1, 0, 'Fixture Village')",
+        [villageId.value],
+      );
+      await manager.query(
+        "INSERT INTO village_name_role VALUES ($1, 0, 'current-common')",
+        [villageId.value],
+      );
+      await manager.query(
+        "INSERT INTO village_identity_fact VALUES ($1, 0, 'place', 'Fixture context')",
+        [villageId.value],
+      );
+      await manager.query(
+        "INSERT INTO village_administrative_affiliation (village_id, knowledge_state) VALUES ($1, 'unknown')",
+        [villageId.value],
+      );
+      await manager.query(
+        "INSERT INTO village_geographic_proximity VALUES ($1, 'unknown')",
+        [villageId.value],
+      );
+    });
+    await source.query(
+      "INSERT INTO information_source (id,origin_type,origin_context) VALUES ($1,'archive','Fixture collection')",
+      [sourceId.value],
+    );
+    await source.query(`CREATE TABLE fixture_reservation_audit (
+      reservation_id uuid NOT NULL REFERENCES iam_population_reservation(id),
+      grant_id uuid NOT NULL REFERENCES iam_authority(id),
+      operation text NOT NULL,
+      actor_id uuid NOT NULL REFERENCES iam_principal(id),
+      occurred_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+      PRIMARY KEY (reservation_id, operation)
+    )`);
+  }, 30000);
+
+  afterAll(() =>
+    runCleanup(villageHttpCleanupSteps({ source, owned, bootstrap })),
+  );
+
+  async function principal() {
+    const id = randomUUID();
+    await source
+      .getRepository(PrincipalEntity)
+      .insert({ id, kind: 'human', disabled: false });
+    const credential = await new SessionIssuer(iam, () => true).issue(
+      id,
+      300000,
+    );
+    const result = await authentication.authenticate(
+      `Bearer ${credential.token}`,
+    );
+    if (result.status !== 'authenticated')
+      throw new Error('Synthetic authentication failed.');
+    return { ...result, id };
+  }
+
+  async function fixture(
+    options: {
+      readonly noPopulation?: boolean;
+      readonly denyAssignment?: boolean;
+      readonly noPrivilegedPolicy?: boolean;
+      readonly wrongApproval?: boolean;
+      readonly missingAudit?: boolean;
+      readonly finalSourceUse?: () => boolean;
+      readonly auditHook?: (
+        event: PopulationReservationAuditEvidence,
+        tx: TransactionContext,
+      ) => Promise<void>;
+    } = {},
+  ) {
+    const executor = await principal();
+    const recipient = await principal();
+    const approver = await principal();
+    const target: PopulationReservationTarget = Object.freeze({
+      villageId,
+      sourceId,
+      observationId: PopulationObservationId.from(randomUUID()),
+      purpose: 'initial-population-admission',
+    });
+    const scope = {
+      kind: 'object' as const,
+      villageId: villageId.value,
+      objectType: 'population-observation',
+      objectId: target.observationId.value,
+    };
+    const from = new Date(Date.now() - 1000);
+    const until = new Date(Date.now() + 300000);
+    const grants = source.getRepository(AuthorityEntity);
+    await grants.insert({
+      id: randomUUID(),
+      principalId: executor.id,
+      responsibility: 'Access Maintainer',
+      operation: 'Manage Access Assignments',
+      informationType: 'Access Assignment',
+      permission: 'S',
+      scope,
+      validFrom: from,
+      expiresAt: until,
+      approval: {
+        approver: approver.id,
+        executor: executor.id,
+        recipient: executor.id,
+        evidence: 'synthetic-s-approval',
+        delegation: 'synthetic-s-delegation',
+      },
+    });
+    if (!options.noPopulation) {
+      await grants.insert({
+        id: randomUUID(),
+        principalId: recipient.id,
+        responsibility: 'Contributor',
+        operation: 'Add / Correct Population',
+        informationType: 'Population Information',
+        permission: 'W',
+        scope: { kind: 'village', villageId: villageId.value },
+        validFrom: from,
+        expiresAt: until,
+      });
+    }
+    const assignments: PopulationReservationAssignmentAuthority = {
+      async authorize(request) {
+        if (
+          options.denyAssignment ||
+          request.executorId !== executor.id ||
+          request.recipientId !== recipient.id ||
+          request.target.villageId.value !== target.villageId.value ||
+          request.target.sourceId.value !== target.sourceId.value ||
+          request.target.purpose !== target.purpose ||
+          request.target.observationId.value !== target.observationId.value ||
+          request.authority.operation !== 'Maintain Source Attribution' ||
+          request.authority.permission !== 'W' ||
+          request.authority.informationType !== 'Source Attribution'
+        )
+          return undefined;
+        return Object.freeze({
+          request: options.wrongApproval
+            ? { ...request, recipientId: executor.id }
+            : request,
+          approverId: approver.id,
+          approvalReference: 'fixture-approval',
+          delegationReference: 'fixture-delegation',
+          expiresAt: until.getTime(),
+        });
+      },
+      async recheck(approval) {
+        return approval.approverId === approver.id;
+      },
+    };
+    const lifecycleAudit: PopulationReservationAudit = {
+      async append(event, tx) {
+        const actor = authentication.actor(event.actor);
+        if (!actor) throw new Error('Missing fixture actor.');
+        await work
+          .manager(tx)
+          .query(
+            'INSERT INTO fixture_reservation_audit (reservation_id, grant_id, operation, actor_id) VALUES ($1,$2,$3,$4)',
+            [
+              event.reservationId,
+              event.originalGrantId,
+              event.operation,
+              actor.id,
+            ],
+          );
+        await options.auditHook?.(event, tx);
+        return true;
+      },
+    };
+    const policy = new PolicyDecision(
+      authentication,
+      iam,
+      work,
+      !options.noPrivilegedPolicy,
+    );
+    const adapter = new PostgresInitialPopulationReservation(
+      work,
+      iam,
+      authentication,
+      policy,
+      options.missingAudit
+        ? (undefined as unknown as PopulationReservationAudit)
+        : lifecycleAudit,
+    );
+    const issuer = new PostgresPopulationReservationIssuer(
+      work,
+      iam,
+      authentication,
+      policy,
+      assignments,
+      options.missingAudit
+        ? (undefined as unknown as PopulationReservationAudit)
+        : lifecycleAudit,
+    );
+    const issue = (lifetime = 60000) =>
+      issuer.issue(
+        executor.principal,
+        recipient.principal,
+        target,
+        lifetime,
+        'Synthetic assignment',
+      );
+    const d11 = new PostgresPopulationD11Audit(authentication, work);
+    const prepared = new WeakMap<
+      TransactionContext,
+      PreparedInitialPopulationCitation
+    >();
+    const citation = new TypeOrmCitationEvidenceRepository(
+      work,
+      {
+        async authorize(t, s, p, tx) {
+          const decision = prepared.get(tx);
+          return decision &&
+            t.kind === 'population' &&
+            t.observationId.equals(decision.binding.observationId) &&
+            t.villageId.equals(decision.binding.villageId) &&
+            s.equals(decision.binding.sourceId) &&
+            p === decision.binding.principal
+            ? { actorId: recipient.id }
+            : undefined;
+        },
+        async participates(tx) {
+          return work.manager(tx).queryRunner?.isTransactionActive === true;
+        },
+        async recheck(tx) {
+          return prepared.has(tx);
+        },
+      },
+      d11,
+    );
+    const repository = new TypeOrmPopulationObservationRepository(work);
+    const handler = new AdmitPopulationObservationHandler({
+      principalResolver: authentication,
+      authorization: new PolicyPopulationAuthorization(policy),
+      repository,
+      unitOfWork: new InitialPopulationUnitOfWork(work),
+      idSupplier: { next: () => target.observationId },
+      audit: d11,
+      initialAdmission: {
+        reservation: adapter,
+        citation: {
+          async prepare(binding, tx) {
+            if (
+              binding.sourceId !== sourceId ||
+              (options.finalSourceUse?.() ?? true) !== true
+            )
+              return { status: 'denied' } as const;
+            const decision = Object.freeze({
+              status: 'prepared' as const,
+              binding,
+              recheck: async () =>
+                prepared.get(tx) === decision &&
+                (options.finalSourceUse?.() ?? true),
+            });
+            prepared.set(tx, decision);
+            return decision;
+          },
+          async appendInitial(
+            decision,
+            observation,
+            expectedEvidenceVersion,
+            reason,
+            tx,
+          ) {
+            if (decision !== prepared.get(tx))
+              throw new Error('Invalid fixture Citation participation.');
+            d11.bindCitationActor(tx, decision.binding.principal);
+            const result = await citation.appendPopulation(
+              {
+                kind: 'population',
+                observationId: observation.id,
+                villageId: observation.villageId,
+              },
+              {
+                eventId: randomUUID(),
+                sourceId: decision.binding.sourceId,
+                expectedEvidenceVersion,
+                reason,
+              },
+              decision.binding.principal,
+              tx,
+            );
+            if (result.evidenceVersion !== 1)
+              throw new Error('Unexpected fixture head.');
+            return {
+              kind: 'population-citation-event',
+              eventId: result.eventId,
+              evidenceVersion: 1,
+            };
+          },
+        },
+      },
+    });
+    const admit = (reserved: ReservedPopulationTarget) =>
+      handler.executeReserved(command, recipient.context, reserved);
+    const binding = (reserved: ReservedPopulationTarget) =>
+      Object.freeze({
+        ...reserved,
+        villageId,
+        principal: recipient.principal,
+        purpose: target.purpose,
+      });
+    return {
+      executor,
+      recipient,
+      target,
+      issuer,
+      issue,
+      admit,
+      adapter,
+      binding,
+      policy,
+    };
+  }
+
+  async function state(reserved: ReservedPopulationTarget) {
+    const [row] = await source.query<
+      {
+        state: string;
+        grant: string;
+        observation: boolean;
+        head: string | null;
+        citation: string | null;
+        audit: number;
+        lifecycle: string[];
+      }[]
+    >(
+      `SELECT r.state, r.grant_id AS grant,
+      EXISTS (SELECT 1 FROM population_observation WHERE id = r.observation_id) AS observation,
+      (SELECT h.evidence_version FROM population_citation_head h WHERE h.observation_id = r.observation_id) AS head,
+      (SELECT e.event_id FROM population_citation_event e WHERE e.observation_id = r.observation_id) AS citation,
+      (SELECT count(*)::int FROM population_d11_audit_event a
+       WHERE a.observation_id = r.observation_id OR a.citation_event_id IN
+         (SELECT e.event_id FROM population_citation_event e WHERE e.observation_id = r.observation_id)) AS audit,
+      ARRAY(SELECT a.operation FROM fixture_reservation_audit a WHERE a.reservation_id = r.id ORDER BY a.operation) AS lifecycle
+      FROM iam_population_reservation r WHERE r.id = $1`,
+      [reserved.reservationId],
+    );
+    return row;
+  }
+
+  const available = {
+    state: 'available',
+    observation: false,
+    head: null,
+    citation: null,
+    audit: 0,
+    lifecycle: ['assignment', 'issuance'],
+  };
+
+  async function pid(tx: TransactionContext) {
+    const [row] = await work
+      .manager(tx)
+      .query<{ pid: number }[]>('SELECT pg_backend_pid() AS pid');
+    return row.pid;
+  }
+
+  async function waitForBlocking(
+    holder: number,
+    waitingFor: 'iam' | 'reservation',
+  ) {
+    for (let i = 0; i < 125; i++) {
+      const rows = await source.query<{ pid: number }[]>(
+        'SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid)) AND query LIKE $2',
+        [
+          holder,
+          waitingFor === 'iam'
+            ? '%pg_advisory_xact_lock%'
+            : '%iam_population_reservation%FOR UPDATE%',
+        ],
+      );
+      if (rows.length > 0) return;
+      await delay(20);
+    }
+    throw new Error('Expected PostgreSQL lock blocker was not observed.');
+  }
+
+  function hold(operation: PopulationReservationAuditEvidence['operation']) {
+    const entered = signal<number>();
+    const release = signal<void>();
+    return {
+      entered,
+      release,
+      auditHook: async (
+        event: PopulationReservationAuditEvidence,
+        tx: TransactionContext,
+      ) => {
+        if (event.operation === operation) {
+          entered.resolve(await pid(tx));
+          await bounded(release.promise);
+        }
+      },
+    };
+  }
+
+  async function awaitExpiry(
+    reserved: ReservedPopulationTarget,
+    tx?: TransactionContext,
+  ) {
+    const manager = tx ? work.manager(tx) : source.manager;
+    await manager.query(
+      `SELECT pg_sleep(GREATEST(0, EXTRACT(epoch FROM expires_at - clock_timestamp())) + 0.01)
+      FROM iam_population_reservation WHERE id = $1`,
+      [reserved.reservationId],
+    );
+  }
+
+  it('commits the original grant, observation, heads, distinct real D11 events and exact consumption once', async () => {
+    const f = await fixture();
+    const reserved = await f.issue();
+    const original = await state(reserved);
+    expect(original).toMatchObject(available);
+    const receipt = await f.admit(reserved);
+    expect(await state(reserved)).toEqual({
+      state: 'consumed',
+      grant: original.grant,
+      observation: true,
+      head: '1',
+      citation: receipt.citation.eventId,
+      audit: 2,
+      lifecycle: ['assignment', 'consumption', 'issuance'],
+    });
+    await expect(f.admit(reserved)).rejects.toMatchObject({
+      outcome: 'not-authorized',
+    });
+  });
+
+  it.each([
+    'no independent approval',
+    'approval substitution',
+    'default policy',
+    'missing Audit',
+    'self assignment',
+  ] as const)('denies %s without a reservation or grant', async (mode) => {
+    const f = await fixture({
+      denyAssignment: mode === 'no independent approval',
+      wrongApproval: mode === 'approval substitution',
+      noPrivilegedPolicy: mode === 'default policy',
+      missingAudit: mode === 'missing Audit',
+    });
+    const attempt =
+      mode === 'self assignment'
+        ? f.issuer.issue(
+            f.executor.principal,
+            f.executor.principal,
+            f.target,
+            60000,
+            'Self assignment',
+          )
+        : f.issue();
+    await expect(attempt).rejects.toThrow('Authorization denied.');
+    expect(
+      await source.query(
+        'SELECT id FROM iam_population_reservation WHERE observation_id=$1',
+        [f.target.observationId.value],
+      ),
+    ).toEqual([]);
+    expect(
+      await source.getRepository(AuthorityEntity).countBy({
+        principalId: f.recipient.id,
+        operation: 'Maintain Source Attribution',
+      }),
+    ).toBe(0);
+  });
+
+  it.each(['assignment', 'issuance'] as const)(
+    'rolls back grant and reservation on required %s Audit failure',
+    async (operation) => {
+      const f = await fixture({
+        auditHook: async (event) => {
+          if (event.operation === operation)
+            throw new Error('Synthetic lifecycle Audit failure');
+        },
+      });
+      await expect(f.issue()).rejects.toThrow(
+        'Synthetic lifecycle Audit failure',
+      );
+      expect(
+        await source.query(
+          'SELECT id FROM iam_population_reservation WHERE observation_id=$1',
+          [f.target.observationId.value],
+        ),
+      ).toEqual([]);
+      expect(
+        await source.getRepository(AuthorityEntity).countBy({
+          principalId: f.recipient.id,
+          operation: 'Maintain Source Attribution',
+        }),
+      ).toBe(0);
+      expect(
+        await source.query(
+          'SELECT operation FROM fixture_reservation_audit WHERE actor_id=$1',
+          [f.executor.id],
+        ),
+      ).toEqual([]);
+    },
+  );
+
+  it('rolls back reservation revocation when its required Audit fails', async () => {
+    const f = await fixture({
+      auditHook: async (event) => {
+        if (event.operation === 'revocation')
+          throw new Error('Revocation Audit failure.');
+      },
+    });
+    const reserved = await f.issue();
+    await expect(
+      f.issuer.revoke(
+        f.executor.principal,
+        reserved.reservationId,
+        'Synthetic test',
+      ),
+    ).rejects.toThrow('Revocation Audit failure.');
+    expect(await state(reserved)).toMatchObject(available);
+  });
+
+  it('poisons the transaction if a participant tries to upgrade shared IAM', async () => {
+    await expect(
+      work.run(async (tx) => {
+        await iam.lock(tx);
+        await expect(iam.lockExclusive(tx)).rejects.toThrow(
+          'IAM lock upgrade denied.',
+        );
+      }),
+    ).rejects.toThrow('Authorization denied.');
+  });
+
+  it('refuses duplicate issuance and an ObservationId already persisted before issuance', async () => {
+    const f = await fixture();
+    await f.issue();
+    await expect(f.issue()).rejects.toThrow('Authorization denied.');
+    const other = await fixture();
+    await source.query(
+      `INSERT INTO population_observation
+      (id,village_id,population_count,reference_period_state,reference_period_value,reference_period_precision,source_state,contextual_evidence)
+      VALUES($1,$2,15,'known','1900','year','unknown','insufficient')`,
+      [other.target.observationId.value, villageId.value],
+    );
+    await expect(other.issue()).rejects.toThrow('Authorization denied.');
+  });
+
+  it('enforces immutable binding, restrictive grant references, protected deletion and migration replay', async () => {
+    const f = await fixture();
+    const reserved = await f.issue();
+    const { grant } = await state(reserved);
+    const id = [reserved.reservationId];
+    await expect(
+      source.query(
+        "UPDATE iam_population_reservation SET source_id='different' WHERE id=$1",
+        id,
+      ),
+    ).rejects.toMatchObject({ code: '55000' });
+    await expect(
+      source.query('DELETE FROM iam_authority WHERE id=$1', [grant]),
+    ).rejects.toMatchObject({ code: '23001' });
+    await expect(
+      source.query('DELETE FROM iam_population_reservation WHERE id=$1', id),
+    ).rejects.toMatchObject({ code: '55000' });
+    await expect(
+      source.query(
+        'TRUNCATE iam_population_reservation, fixture_reservation_audit',
+      ),
+    ).rejects.toMatchObject({ code: '55000' });
+    await f.issuer.revoke(
+      f.executor.principal,
+      reserved.reservationId,
+      'Synthetic revocation',
+    );
+    await expect(
+      source.query(
+        "UPDATE iam_population_reservation SET state='available' WHERE id=$1",
+        id,
+      ),
+    ).rejects.toMatchObject({ code: '55000' });
+    await expect(
+      new PopulationReservation1795900000000().down(),
+    ).rejects.toThrow('reviewed retention migration');
+    await expect(source.runMigrations()).resolves.toEqual([]);
+    expect((await state(reserved)).lifecycle).toEqual([
+      'assignment',
+      'issuance',
+      'revocation',
+    ]);
+  });
+
+  it.each([
+    'wrong Village',
+    'wrong Source',
+    'wrong observation',
+    'wrong reservation',
+    'wrong principal',
+    'wrong purpose',
+    'forged principal',
+  ] as const)('poisons an admission with %s', async (kind) => {
+    const f = await fixture();
+    const reserved = await f.issue();
+    const original = f.binding(reserved);
+    const cases: Record<typeof kind, Partial<InitialPopulationBinding>> = {
+      'wrong Village': { villageId: VillageId.from('other') },
+      'wrong Source': { sourceId: SourceId.from('other') },
+      'wrong observation': {
+        observationId: PopulationObservationId.from('other'),
+      },
+      'wrong reservation': { reservationId: randomUUID() },
+      'wrong principal': { principal: f.executor.principal },
+      'wrong purpose': {
+        purpose: 'different' as InitialPopulationBinding['purpose'],
+      },
+      'forged principal': { principal: Object.freeze({}) as TrustedPrincipal },
+    };
+    const binding = Object.freeze({ ...original, ...cases[kind] });
+    await expect(
+      work.run(async (tx) => {
+        expect(await f.adapter.lockAndAuthorize(binding, tx)).toEqual({
+          status: 'denied',
+        });
+      }),
+    ).rejects.toThrow('Authorization denied.');
+    expect(await state(reserved)).toMatchObject(available);
+  });
+
+  it.each(['ambiguous', 'replacement', 'revoked'] as const)(
+    'rejects a %s exact grant in PostgreSQL',
+    async (kind) => {
+      const f = await fixture();
+      const reserved = await f.issue();
+      const { grant } = await state(reserved);
+      const repository = source.getRepository(AuthorityEntity);
+      const original = await repository.findOneByOrFail({ id: grant });
+      if (kind !== 'ambiguous') await iam.revokeAuthority(grant);
+      if (kind !== 'revoked')
+        await repository.insert({ ...original, id: randomUUID() });
+      await expect(f.admit(reserved)).rejects.toMatchObject({
+        outcome: 'not-authorized',
+      });
+      expect(await state(reserved)).toMatchObject(available);
+    },
+  );
+
+  it('requires independent Population W and a live reservation before lookup or insert', async () => {
+    const f = await fixture({ noPopulation: true });
+    const reservation = await f.issue();
+    await expect(f.admit(reservation)).rejects.toMatchObject({
+      outcome: 'not-authorized',
+    });
+    const expiring = await fixture();
+    const expired = await expiring.issue(1000);
+    await awaitExpiry(expired);
+    await expect(expiring.admit(expired)).rejects.toMatchObject({
+      outcome: 'not-authorized',
+    });
+    expect(await state(expired)).toMatchObject(available);
+  });
+
+  it('rejects a substituted transaction and rolls back a caught required participant exception', async () => {
+    const f = await fixture();
+    const reserved = await f.issue();
+    const binding = f.binding(reserved);
+    await expect(
+      work.run(async (tx) => {
+        expect((await f.adapter.lockAndAuthorize(binding, tx)).status).toBe(
+          'locked',
+        );
+        await expect(
+          work.run(async (other) => {
+            await expect(
+              f.adapter.stageConsumption(binding, other),
+            ).rejects.toThrow('Authorization denied.');
+          }),
+        ).rejects.toThrow('Authorization denied.');
+      }),
+    ).rejects.toThrow('Authorization denied.');
+    await expect(
+      f.adapter.lockAndAuthorize(binding, {} as TransactionContext),
+    ).resolves.toEqual({ status: 'denied' });
+    expect(await state(reserved)).toMatchObject(available);
+  });
+
+  it('protects the reserved ObservationId from insertion without owning consumption', async () => {
+    const f = await fixture();
+    const reserved = await f.issue();
+    await expect(
+      source.query(
+        `INSERT INTO population_observation
+      (id,village_id,population_count,reference_period_state,reference_period_value,reference_period_precision,source_state,contextual_evidence)
+      VALUES($1,$2,15,'known','1900','year','unknown','insufficient')`,
+        [f.target.observationId.value, villageId.value],
+      ),
+    ).rejects.toMatchObject({
+      code: '55000',
+      message: 'Reserved Population observation requires owning consumption',
+    });
+    const binding = f.binding(reserved);
+    await expect(
+      work.run(async (tx) => {
+        expect((await f.adapter.lockAndAuthorize(binding, tx)).status).toBe(
+          'locked',
+        );
+        await expect(
+          f.adapter.stageConsumption(binding, tx),
+        ).rejects.toMatchObject({ code: '55000' });
+      }),
+    ).rejects.toThrow('Authorization denied.');
+    expect(await state(reserved)).toMatchObject(available);
+  });
+
+  it.each([
+    'reservation expiry',
+    'grant expiry',
+    'Source-use denial',
+    'caught final SQL',
+    'consumption Audit',
+  ] as const)(
+    'rolls back every composed effect on %s after business writes',
+    async (kind) => {
+      let live = true;
+      let stagedEvidence: unknown;
+      let injected = false;
+      let finalSqlCode: unknown;
+      let sourceUseRechecked = false;
+      const f = await fixture({
+        finalSourceUse: () => {
+          if (!live) sourceUseRechecked = true;
+          return live;
+        },
+        auditHook: async (event, tx) => {
+          if (event.operation !== 'consumption') return;
+          const manager = work.manager(tx);
+          const [staged] = await manager.query<
+            { observation: boolean; head: boolean; d11: number }[]
+          >(
+            `SELECT EXISTS(SELECT 1 FROM population_observation WHERE id=$1) AS observation,
+            EXISTS(SELECT 1 FROM population_citation_head WHERE observation_id=$1 AND evidence_version=1) AS head,
+            (SELECT count(*)::int FROM population_d11_audit_event a WHERE a.observation_id=$1 OR a.citation_event_id IN
+              (SELECT ev.event_id FROM population_citation_event ev WHERE ev.observation_id=$1)) AS d11`,
+            [event.target.observationId.value],
+          );
+          stagedEvidence = staged;
+          if (kind === 'consumption Audit') {
+            injected = true;
+            throw new Error('Fixture consumption evidence failure.');
+          }
+          if (kind === 'Source-use denial') live = false;
+          if (kind === 'reservation expiry') {
+            await awaitExpiry(
+              {
+                reservationId: event.reservationId,
+                observationId: event.target.observationId,
+                sourceId,
+              },
+              tx,
+            );
+          }
+          if (kind === 'grant expiry') {
+            // Shorten only the grant inside the synthetic test transaction to exercise
+            // final grant expiry while the reservation remains within its own interval.
+            await manager.query(
+              'UPDATE iam_authority SET "expiresAt" = clock_timestamp() + interval \'30 milliseconds\' WHERE id=$1',
+              [event.originalGrantId],
+            );
+            await manager.query('SELECT pg_sleep(0.05)');
+          }
+          if (kind === 'caught final SQL') {
+            work.registerAuthorization(tx, async () => {
+              try {
+                await manager.query('SELECT 1 / 0');
+              } catch (error) {
+                finalSqlCode = (error as { code?: unknown }).code;
+              }
+            });
+          }
+          injected = true;
+        },
+      });
+      const reserved = await f.issue(
+        kind === 'reservation expiry' ? 1250 : 60000,
+      );
+      await expect(f.admit(reserved)).rejects.toMatchObject({
+        outcome: 'unavailable',
+      });
+      expect(stagedEvidence).toEqual({ observation: true, head: true, d11: 2 });
+      expect(injected).toBe(true);
+      if (kind === 'caught final SQL') expect(finalSqlCode).toBe('22012');
+      if (kind === 'Source-use denial') expect(sourceUseRechecked).toBe(true);
+      expect(await state(reserved)).toMatchObject(available);
+    },
+  );
+
+  it('rejects an aborted final-only transaction even when its last callback catches the SQL error', async () => {
+    await expect(
+      work.run(async (tx) => {
+        work.registerAuthorization(tx, async () => {
+          await work
+            .manager(tx)
+            .query('SELECT 1 / 0')
+            .catch(() => undefined);
+        });
+        return 'would-be receipt';
+      }),
+    ).rejects.toMatchObject({ code: '25P02' });
+  });
+
+  it('serializes simultaneous issuance and rejects the fresh-snapshot loser', async () => {
+    const h = hold('issuance');
+    const f = await fixture({ auditHook: h.auditHook });
+    const first = f.issue();
+    void first.catch(() => undefined);
+    let second: ReturnType<typeof f.issue> | undefined;
+    try {
+      const holder = await bounded(h.entered.promise);
+      second = f.issue();
+      void second.catch(() => undefined);
+      await waitForBlocking(holder, 'iam');
+      h.release.resolve();
+      expect(await state(await first)).toMatchObject(available);
+      await expect(second).rejects.toThrow('Authorization denied.');
+    } finally {
+      h.release.resolve();
+      await Promise.allSettled([first, second]);
+    }
+  });
+
+  it('observes reservation row blocking for concurrent double consumption', async () => {
+    const h = hold('consumption');
+    const f = await fixture({ auditHook: h.auditHook });
+    const reserved = await f.issue();
+    const first = f.admit(reserved);
+    void first.catch(() => undefined);
+    let second: ReturnType<typeof f.admit> | undefined;
+    try {
+      const holder = await bounded(h.entered.promise);
+      second = f.admit(reserved);
+      void second.catch(() => undefined);
+      await waitForBlocking(holder, 'reservation');
+      h.release.resolve();
+      expect((await first).citation.evidenceVersion).toBe(1);
+      await expect(second).rejects.toMatchObject({ outcome: 'not-authorized' });
+      expect(await state(reserved)).toMatchObject({
+        state: 'consumed',
+        audit: 2,
+      });
+    } finally {
+      h.release.resolve();
+      await Promise.allSettled([first, second]);
+    }
+  });
+
+  it('denies a waiting admission after reservation revocation commits first', async () => {
+    const h = hold('revocation');
+    const f = await fixture({ auditHook: h.auditHook });
+    const reserved = await f.issue();
+    const first = f.issuer.revoke(
+      f.executor.principal,
+      reserved.reservationId,
+      'Synthetic race revocation',
+    );
+    void first.catch(() => undefined);
+    let second: ReturnType<typeof f.admit> | undefined;
+    try {
+      const holder = await bounded(h.entered.promise);
+      second = f.admit(reserved);
+      void second.catch(() => undefined);
+      await waitForBlocking(holder, 'iam');
+      h.release.resolve();
+      await first;
+      await expect(second).rejects.toMatchObject({ outcome: 'not-authorized' });
+      expect(await state(reserved)).toMatchObject({
+        state: 'revoked',
+        observation: false,
+        audit: 0,
+      });
+    } finally {
+      h.release.resolve();
+      await Promise.allSettled([first, second]);
+    }
+  });
+
+  it.each(['commit', 'rollback'] as const)(
+    'blocks revocation until admission %s releases shared IAM',
+    async (outcome) => {
+      const h = hold('consumption');
+      const f = await fixture({
+        auditHook: async (event, tx) => {
+          await h.auditHook(event, tx);
+          if (event.operation === 'consumption' && outcome === 'rollback')
+            throw new Error('Synthetic admission rollback.');
+        },
+      });
+      const reserved = await f.issue();
+      const first = f.admit(reserved);
+      void first.catch(() => undefined);
+      let second: ReturnType<typeof f.issuer.revoke> | undefined;
+      try {
+        const holder = await bounded(h.entered.promise);
+        second = f.issuer.revoke(
+          f.executor.principal,
+          reserved.reservationId,
+          'Synthetic waiting revocation',
+        );
+        void second.catch(() => undefined);
+        await waitForBlocking(holder, 'iam');
+        h.release.resolve();
+        if (outcome === 'commit') {
+          expect((await first).citation.evidenceVersion).toBe(1);
+          await expect(second).rejects.toThrow('Authorization denied.');
+          expect(await state(reserved)).toMatchObject({
+            state: 'consumed',
+            audit: 2,
+          });
+        } else {
+          await expect(first).rejects.toMatchObject({ outcome: 'unavailable' });
+          await expect(second).resolves.toBeUndefined();
+          expect(await state(reserved)).toMatchObject({
+            state: 'revoked',
+            observation: false,
+            audit: 0,
+          });
+        }
+      } finally {
+        h.release.resolve();
+        await Promise.allSettled([first, second]);
+      }
+    },
+  );
+});
