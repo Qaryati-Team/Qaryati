@@ -4,6 +4,7 @@ import {
   PopulationAdmissionDecision,
   PopulationAdmissionOutcome,
   PopulationCount,
+  PopulationContextEvidenceAssessment,
   PopulationCoverage,
   PopulationDefinition,
   PopulationDomainError,
@@ -43,6 +44,10 @@ import type {
   InitialPopulationTransactions,
   ReservedPopulationTarget,
 } from './initial-population-admission.ports';
+import type {
+  PopulationAssessmentCandidate,
+  PopulationContextualEvidenceAssessmentPort,
+} from './population-contextual-evidence-assessment.ports';
 
 export interface AdmitPopulationObservationDependencies {
   readonly principalResolver: TrustedPrincipalResolver;
@@ -53,6 +58,7 @@ export interface AdmitPopulationObservationDependencies {
   /** New writes fail closed when the required typed Audit provider is absent. */
   readonly audit?: PopulationObservationAudit;
   readonly initialAdmission?: InitialPopulationParticipation;
+  readonly contextualEvidenceAssessor?: PopulationContextualEvidenceAssessmentPort;
 }
 
 type SupportedIntent =
@@ -82,10 +88,8 @@ interface ReservedAdmission {
  *   observation only when classification is `exact-resubmission`, and
  *   otherwise rejects without overwriting or re-creating anything.
  * - `additional-evidence` and `correction` are deferred workflows.
- * - An unknown-period observation that D08 would accept is `unavailable`.
- *   Its acceptance would rest only on the caller-asserted contextual-evidence
- *   assessment, and no authoritative assessment contract exists yet. D08
- *   rejections are still reported as rejections.
+ * - Reserved unknown-period admission requires a trusted PA-08 assessment.
+ *   Caller-asserted sufficiency cannot authorize a new unknown-period write.
  */
 export class AdmitPopulationObservationHandler {
   constructor(
@@ -231,20 +235,43 @@ export class AdmitPopulationObservationHandler {
     }
 
     const id = reserved?.target.observationId ?? this.supplyId();
-    const observation = requireAdmitted(
-      invalidOnDomainError(() => admitCandidate(input, id, villageId)),
+    const candidate = invalidOnDomainError(() =>
+      candidateFrom(input, id, villageId),
     );
-    if (!observation.observation.referencePeriod.isKnown) {
-      // The command's contextual-evidence assessment is an untrusted caller
-      // assertion, and admitting an unknown period depends on it (D08). With
-      // no accepted authoritative assessment contract, fail closed before any
-      // persistence or audit. Known periods do not depend on that assessment.
+    const needsAssessment =
+      !candidate.referencePeriod.isKnown && candidate.source.isTraceable;
+    const assessor = this.dependencies.contextualEvidenceAssessor;
+    if (needsAssessment && (!reserved || !assessor)) {
+      // Preserve legacy rejection of insufficient context. Caller sufficiency
+      // never reaches domain admission for an unknown-period write.
+      if (
+        !reserved &&
+        input.contextualEvidence !==
+          PopulationContextEvidenceAssessment.Sufficient
+      ) {
+        invalidOnDomainError(() =>
+          requireAdmitted(
+            PopulationObservation.admit({
+              ...candidate,
+              contextualEvidence: input.contextualEvidence,
+            }),
+          ),
+        );
+      }
       throw new AdmitPopulationObservationError('unavailable');
     }
+    const assess =
+      needsAssessment && reserved && assessor
+        ? { candidate, assessor }
+        : undefined;
+    // Known periods and both-unknown rejection need no Source assessment.
+    const ordinary = assess
+      ? undefined
+      : admitWithContext(candidate, input.contextualEvidence);
     const reason = invalidOnDomainError(() =>
       requirePopulationNonBlank(input.changeReason, 'Change reason'),
     );
-    if (reserved && !observation.observation.source.isTraceable) {
+    if (reserved && !candidate.source.isTraceable) {
       // The accepted two-stage contract requires a typed Source binding.
       throw new AdmitPopulationObservationError('unavailable');
     }
@@ -259,8 +286,15 @@ export class AdmitPopulationObservationHandler {
           }),
           transaction,
           reserved.registerFinalRecheck,
+          assess,
         )
       : undefined;
+    const observation =
+      ordinary ??
+      admitWithContext(
+        candidate,
+        PopulationContextEvidenceAssessment.Sufficient,
+      );
 
     try {
       await this.dependencies.repository.insert(
@@ -477,12 +511,22 @@ function admitCandidate(
   villageId: VillageId,
 ): PopulationAdmissionDecision {
   return PopulationObservation.admit({
+    ...candidateFrom(input, id, villageId),
+    contextualEvidence: input.contextualEvidence,
+  });
+}
+
+function candidateFrom(
+  input: CapturedCommand,
+  id: PopulationObservationId,
+  villageId: VillageId,
+): PopulationAssessmentCandidate {
+  return Object.freeze({
     id,
     villageId,
     count: PopulationCount.from(input.count),
     referencePeriod: referencePeriodFrom(input.referencePeriod),
     source: sourceFrom(input.source),
-    contextualEvidence: input.contextualEvidence,
     definition:
       input.definition === undefined
         ? undefined
@@ -492,6 +536,17 @@ function admitCandidate(
         ? undefined
         : PopulationCoverage.from(input.coverage),
   });
+}
+
+function admitWithContext(
+  candidate: PopulationAssessmentCandidate,
+  contextualEvidence: PopulationContextEvidenceAssessment,
+) {
+  return invalidOnDomainError(() =>
+    requireAdmitted(
+      PopulationObservation.admit({ ...candidate, contextualEvidence }),
+    ),
+  );
 }
 
 function referencePeriodFrom(

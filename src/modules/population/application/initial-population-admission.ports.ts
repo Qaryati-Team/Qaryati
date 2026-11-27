@@ -6,6 +6,7 @@ import type {
 import type { SourceId } from '../../sources/domain/source-id';
 import type { VillageId } from '../../village/domain';
 import type { PopulationObservation, PopulationObservationId } from '../domain';
+import type { PreparedPopulationEvidence } from './population-contextual-evidence-assessment.ports';
 
 /** Internal handoff after separate trusted issuance. Supplies identifiers only. */
 export interface ReservedPopulationTarget {
@@ -62,6 +63,8 @@ export interface PreparedInitialPopulationCitation {
   readonly binding: InitialPopulationBinding;
   /** Revalidate the original independent Source-use decision in this unit. */
   readonly recheck: InitialPopulationRecheck;
+  /** Required for PA-08. Capture in this unit only after independent Source-use. */
+  readonly evidence?: PreparedPopulationEvidence;
 }
 
 export interface InitialPopulationCitationReceipt {
@@ -81,7 +84,8 @@ export interface InitialPopulationCitation {
 
   /** Reuse the same prepared participation and verify the persisted target.
    * Append the event, advance head 0 -> 1 and append its mandatory typed Audit
-   * in this transaction. Return the actual stored event identity.
+   * in this transaction. When supplied, use the exact prepared evidence snapshot.
+   * Return the actual stored event identity.
    */
   appendInitial(
     prepared: PreparedInitialPopulationCitation,

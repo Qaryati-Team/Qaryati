@@ -187,12 +187,17 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
 
   async function fixture(
     options: {
+      assessUnknownPeriod?: boolean;
+      substituteCitationEvent?: boolean;
+      finalAssessment?: 'reject-once' | 'caught-statement';
       state?: 'expired' | 'revoked';
       failure?: Failure;
       onLockAttempt?: (backend: number) => void;
       onFinalCheck?: () => Promise<void>;
     } = {},
   ) {
+    let rechecks = 0;
+    let stagedAtAssessment: unknown;
     const handler = new AdmitPopulationObservationHandler({
       principalResolver: {
         resolve: async () => ({ status: 'resolved', principal }),
@@ -202,6 +207,75 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
       unitOfWork: new InitialPopulationUnitOfWork(work),
       idSupplier: { next: () => PopulationObservationId.from(randomUUID()) },
       repository: new TypeOrmPopulationObservationRepository(work),
+      contextualEvidenceAssessor: options.assessUnknownPeriod
+        ? {
+            async assess(request) {
+              const { binding, candidate, evidence, transaction } = request;
+              expect(
+                work.manager(transaction).queryRunner?.isTransactionActive,
+              ).toBe(true);
+              expect(evidence.binding).toBe(binding);
+              expect(candidate.id).toBe(binding.observationId);
+              expect(candidate.villageId).toBe(binding.villageId);
+              expect(candidate.count.toString()).toBe(command.count);
+              expect(candidate.referencePeriod.isKnown).toBe(false);
+              return {
+                status: 'sufficient',
+                request,
+                proof: Object.freeze({ snapshot: evidence.snapshot }),
+              };
+            },
+            async recheck(request, proof, receipt) {
+              rechecks += 1;
+              expect(proof).toEqual({ snapshot: request.evidence.snapshot });
+              const { binding, transaction } = request;
+              const manager = work.manager(transaction);
+              const [staged] = await manager.query<unknown[]>(
+                `
+                SELECT o.village_id, o.reference_period_state, o.contextual_evidence,
+                  c.source_id, h.version, r.consumed,
+                  ca.event_id IS NOT NULL AS citation_audited,
+                  a.observation_id IS NOT NULL AS admission_audited
+                FROM population_observation o
+                JOIN fixture_citation_event c ON c.observation_id = o.id AND c.id = $2
+                JOIN fixture_evidence_head h ON h.observation_id = o.id
+                JOIN fixture_admission_audit a ON a.observation_id = o.id
+                JOIN fixture_citation_audit ca ON ca.event_id = c.id
+                JOIN fixture_reservation r ON r.id = $3 AND r.observation_id = o.id
+                WHERE o.id = $1
+                `,
+                [
+                  binding.observationId.value,
+                  receipt.eventId,
+                  binding.reservationId,
+                ],
+              );
+              stagedAtAssessment = staged;
+              if (!staged) return false;
+              expect(staged).toEqual({
+                village_id: binding.villageId.value,
+                reference_period_state: 'unknown',
+                contextual_evidence: 'sufficient',
+                source_id: binding.sourceId.value,
+                version: receipt.evidenceVersion,
+                consumed: true,
+                citation_audited: true,
+                admission_audited: true,
+              });
+              if (options.finalAssessment === 'reject-once' && rechecks === 1)
+                return false;
+              if (options.finalAssessment === 'caught-statement') {
+                try {
+                  await manager.query('SELECT 1 / 0');
+                } catch {
+                  // The existing final-check adapter must detect the aborted transaction.
+                  return true;
+                }
+              }
+              return true;
+            },
+          }
+        : undefined,
       initialAdmission: {
         reservation: {
           async lockAndAuthorize(binding, tx) {
@@ -275,10 +349,17 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
           },
         },
         citation: {
-          async prepare(binding) {
+          async prepare(binding, tx) {
             return {
               status: 'prepared',
               binding,
+              evidence: options.assessUnknownPeriod
+                ? Object.freeze({
+                    binding,
+                    transaction: tx,
+                    snapshot: Object.freeze({ sourceId: binding.sourceId }),
+                  })
+                : undefined,
               recheck: async () => options.failure !== 'final-source-use',
             };
           },
@@ -309,7 +390,7 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
               throw new Error('Synthetic Citation Audit failure.');
             return {
               kind: 'population-citation-event',
-              eventId,
+              eventId: options.substituteCitationEvent ? randomUUID() : eventId,
               evidenceVersion: 1,
             };
           },
@@ -362,7 +443,20 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
     );
     return {
       target,
-      run: () => handler.executeReserved(command, context, target),
+      run: () =>
+        handler.executeReserved(
+          options.assessUnknownPeriod
+            ? {
+                ...command,
+                referencePeriod: { state: 'unknown' },
+                contextualEvidence:
+                  PopulationContextEvidenceAssessment.Insufficient,
+              }
+            : command,
+          context,
+          target,
+        ),
+      stagedAtAssessment: () => stagedAtAssessment,
     };
   }
 
@@ -430,6 +524,75 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
   ])('rolls back every effect on %s failure', async (failure) => {
     const f = await fixture({ failure });
     await expect(f.run()).rejects.toMatchObject({ outcome: 'unavailable' });
+    expect(await effects(f.target)).toEqual(expectedEffects(0));
+  });
+
+  it('admits PA-08 with the assessed Village and actual initial Citation after commit', async () => {
+    const f = await fixture({ assessUnknownPeriod: true });
+    const result = await f.run();
+    expect(result).toMatchObject({
+      observationId: f.target.observationId,
+      outcome: 'accepted-incomplete',
+      incompletenessReasons: ['unknown-reference-period'],
+      citation: { evidenceVersion: 1 },
+    });
+    expect(await effects(f.target)).toEqual(expectedEffects(1));
+    expect(
+      await source.query(
+        `
+        SELECT o.village_id, o.reference_period_value, o.reference_period_precision, c.source_id, h.version
+        FROM population_observation o
+        JOIN fixture_citation_event c ON c.observation_id = o.id AND c.id = $2
+        JOIN fixture_evidence_head h ON h.observation_id = o.id
+        WHERE o.id = $1
+        `,
+        [f.target.observationId.value, result.citation.eventId],
+      ),
+    ).toEqual([
+      {
+        village_id: village,
+        reference_period_value: null,
+        reference_period_precision: null,
+        source_id: f.target.sourceId.value,
+        version: 1,
+      },
+    ]);
+  });
+
+  it('rolls back all staged PA-08 effects on final assessment failure and permits a fresh attempt', async () => {
+    const f = await fixture({
+      assessUnknownPeriod: true,
+      finalAssessment: 'reject-once',
+    });
+    await expect(f.run()).rejects.toMatchObject({ outcome: 'unavailable' });
+    expect(f.stagedAtAssessment()).toMatchObject({
+      consumed: true,
+      admission_audited: true,
+      citation_audited: true,
+    });
+    expect(await effects(f.target)).toEqual(expectedEffects(0));
+    await expect(f.run()).resolves.toMatchObject({
+      outcome: 'accepted-incomplete',
+    });
+    expect(await effects(f.target)).toEqual(expectedEffects(1));
+  });
+
+  it('rolls back PA-08 when the staged Citation differs from the assessed receipt', async () => {
+    const f = await fixture({
+      assessUnknownPeriod: true,
+      substituteCitationEvent: true,
+    });
+    await expect(f.run()).rejects.toMatchObject({ outcome: 'unavailable' });
+    expect(await effects(f.target)).toEqual(expectedEffects(0));
+  });
+
+  it('rolls back PA-08 when the final assessment participant catches a SQL failure', async () => {
+    const f = await fixture({
+      assessUnknownPeriod: true,
+      finalAssessment: 'caught-statement',
+    });
+    await expect(f.run()).rejects.toMatchObject({ outcome: 'unavailable' });
+    expect(f.stagedAtAssessment()).toMatchObject({ consumed: true });
     expect(await effects(f.target)).toEqual(expectedEffects(0));
   });
 

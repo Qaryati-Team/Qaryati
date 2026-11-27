@@ -263,8 +263,8 @@ jobs:
             'does not reuse an earlier transaction read decision after commit',
           ]);
           const initial = verifyReport('Population initial admission', process.env.POP_INITIAL_JEST_REPORT,
-            process.env.POP_INITIAL_JEST_STATUS, 1, 12);
-          verifySuite(initial, 'test/population-initial-admission.integration.ts', 12, [
+            process.env.POP_INITIAL_JEST_STATUS, 1, 16);
+          verifySuite(initial, 'test/population-initial-admission.integration.ts', 16, [
             'commits the actual citation identity and admits exactly once on replay',
             'denies a expired reservation without effects',
             'denies a revoked reservation without effects',
@@ -276,11 +276,15 @@ jobs:
             'rolls back every effect on caught-statement failure',
             'rolls back every effect on caught-final-statement failure',
             'rolls back every effect on caught-participant failure',
+            'admits PA-08 with the assessed Village and actual initial Citation after commit',
+            'rolls back all staged PA-08 effects on final assessment failure and permits a fresh attempt',
+            'rolls back PA-08 when the staged Citation differs from the assessed receipt',
+            'rolls back PA-08 when the final assessment participant catches a SQL failure',
             'serializes two attempts on one reservation and returns success only after commit',
           ]);
           const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34 passed; total 112/112; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
-          const initialEvidence = 'Population initial admission PostgreSQL: 12/12 passed in exactly one suite; 0 failed/skipped/pending/todo.';
+          const initialEvidence = 'Population initial admission PostgreSQL: 16/16 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(initialEvidence);
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n`);
           NODE
