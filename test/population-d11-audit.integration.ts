@@ -59,7 +59,9 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
       !process.env.DB_USER ||
       !process.env.DB_PASSWORD
     )
-      throw new Error('Population D11 requires isolated loopback _test database.');
+      throw new Error(
+        'Population D11 requires isolated loopback _test database.',
+      );
     bootstrap = await new DataSource(config()).initialize();
     await bootstrap.query(`CREATE SCHEMA "${schema}"`);
     source = await new DataSource({
@@ -228,9 +230,11 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
         },
         tx,
       );
-      expect(await manager.query(
-        'SELECT count(*) AS count FROM population_d11_audit_event',
-      )).toEqual([{ count: '2' }]);
+      expect(
+        await manager.query(
+          'SELECT count(*) AS count FROM population_d11_audit_event',
+        ),
+      ).toEqual([{ count: '2' }]);
       after = await manager.query(
         'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
       );
@@ -242,78 +246,69 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
       'PopulationCitationEvidenceAppended',
       'PopulationObservationAdmitted',
     ]);
-    expect(events.every((e: { actor_id: string }) => e.actor_id === actorId)).toBe(true);
+    expect(
+      events.every((e: { actor_id: string }) => e.actor_id === actorId),
+    ).toBe(true);
     for (const event of events)
-      expect(new Date(event.occurred_at).getTime()).toBeGreaterThanOrEqual(start - 2000);
+      expect(new Date(event.occurred_at).getTime()).toBeGreaterThanOrEqual(
+        start - 2000,
+      );
   });
 
   it('rolls back observation when its Audit target association is wrong', async () => {
     const id = `synthetic:d11:wrong:${randomUUID()}`;
     const different = observation(id + ':different');
-    await expect(work.run(async (tx) => {
-      await insertObservation(id, work.manager(tx));
-      await audit.appendObservationAdmitted({
-        target: different,
-        actor: principal,
-        reason: 'Wrong target',
-        transaction: tx,
-      });
-    })).rejects.toThrow('Required Population admission Audit failed');
-    expect(await source.query('SELECT id FROM population_observation WHERE id=$1', [id]))
-      .toEqual([]);
+    await expect(
+      work.run(async (tx) => {
+        await insertObservation(id, work.manager(tx));
+        await audit.appendObservationAdmitted({
+          target: different,
+          actor: principal,
+          reason: 'Wrong target',
+          transaction: tx,
+        });
+      }),
+    ).rejects.toThrow('Required Population admission Audit failed');
+    expect(
+      await source.query('SELECT id FROM population_observation WHERE id=$1', [
+        id,
+      ]),
+    ).toEqual([]);
   });
 
   it('rejects a forged principal and poisons a caught Audit failure', async () => {
     const id = `synthetic:d11:forged:${randomUUID()}`;
     const forged = Object.freeze({}) as TrustedPrincipal;
-    await expect(work.run(async (tx) => {
-      await insertObservation(id, work.manager(tx));
-      try {
-        await audit.appendObservationAdmitted({
-          target: observation(id),
-          actor: forged,
-          reason: 'Forged actor',
-          transaction: tx,
-        });
-      } catch {
-        // Even a caller swallowing a required failure must never commit.
-      }
-    })).rejects.toThrow();
-    expect(await source.query('SELECT id FROM population_observation WHERE id=$1', [id]))
-      .toEqual([]);
+    await expect(
+      work.run(async (tx) => {
+        await insertObservation(id, work.manager(tx));
+        try {
+          await audit.appendObservationAdmitted({
+            target: observation(id),
+            actor: forged,
+            reason: 'Forged actor',
+            transaction: tx,
+          });
+        } catch {
+          // Even a caller swallowing a required failure must never commit.
+        }
+      }),
+    ).rejects.toThrow();
+    expect(
+      await source.query('SELECT id FROM population_observation WHERE id=$1', [
+        id,
+      ]),
+    ).toEqual([]);
   });
 
   it('rejects mismatched citation actor and rolls back citation/head/Audit', async () => {
     const id = `synthetic:d11:citation:${randomUUID()}`;
-    await expect(work.run(async (tx) => {
-      const manager = work.manager(tx);
-      await insertObservation(id, manager);
-      audit.bindCitationActor(tx, principal);
-      await insertCitation(id, `${id}:citation`, manager);
-      await audit.appendPopulation(
-        { kind: 'population', observationId: PopulationObservationId.from(id), villageId: village },
-        {
-          eventId: `${id}:citation`,
-          actorId: randomUUID(),
-          evidenceVersion: 1,
-          reason: 'Mismatched actor',
-          sourceId: SourceId.from('synthetic:population-d11:source'),
-        },
-        tx,
-      );
-    })).rejects.toThrow('Required Population Citation Audit failed');
-    expect(await source.query('SELECT id FROM population_observation WHERE id=$1', [id]))
-      .toEqual([]);
-    expect(await rows(id)).toEqual([]);
-  });
-
-  it('rejects missing typed citation and poisons even a swallowed failure', async () => {
-    const id = `synthetic:d11:absent-citation:${randomUUID()}`;
-    await expect(work.run(async (tx) => {
-      const manager = work.manager(tx);
-      await insertObservation(id, manager);
-      audit.bindCitationActor(tx, principal);
-      try {
+    await expect(
+      work.run(async (tx) => {
+        const manager = work.manager(tx);
+        await insertObservation(id, manager);
+        audit.bindCitationActor(tx, principal);
+        await insertCitation(id, `${id}:citation`, manager);
         await audit.appendPopulation(
           {
             kind: 'population',
@@ -322,19 +317,55 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
           },
           {
             eventId: `${id}:citation`,
-            actorId,
+            actorId: randomUUID(),
             evidenceVersion: 1,
-            reason: 'Citation not persisted',
+            reason: 'Mismatched actor',
             sourceId: SourceId.from('synthetic:population-d11:source'),
           },
           tx,
         );
-      } catch {
-        // Mandatory Audit failure was caught by an untrusted caller.
-      }
-    })).rejects.toThrow();
+      }),
+    ).rejects.toThrow('Required Population Citation Audit failed');
     expect(
-      await source.query('SELECT id FROM population_observation WHERE id=$1', [id]),
+      await source.query('SELECT id FROM population_observation WHERE id=$1', [
+        id,
+      ]),
+    ).toEqual([]);
+    expect(await rows(id)).toEqual([]);
+  });
+
+  it('rejects missing typed citation and poisons even a swallowed failure', async () => {
+    const id = `synthetic:d11:absent-citation:${randomUUID()}`;
+    await expect(
+      work.run(async (tx) => {
+        const manager = work.manager(tx);
+        await insertObservation(id, manager);
+        audit.bindCitationActor(tx, principal);
+        try {
+          await audit.appendPopulation(
+            {
+              kind: 'population',
+              observationId: PopulationObservationId.from(id),
+              villageId: village,
+            },
+            {
+              eventId: `${id}:citation`,
+              actorId,
+              evidenceVersion: 1,
+              reason: 'Citation not persisted',
+              sourceId: SourceId.from('synthetic:population-d11:source'),
+            },
+            tx,
+          );
+        } catch {
+          // Mandatory Audit failure was caught by an untrusted caller.
+        }
+      }),
+    ).rejects.toThrow();
+    expect(
+      await source.query('SELECT id FROM population_observation WHERE id=$1', [
+        id,
+      ]),
     ).toEqual([]);
     expect(await rows(id)).toEqual([]);
   });
@@ -345,15 +376,20 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
     await work.run(async (tx) => {
       await insertObservation(id, work.manager(tx));
       await audit.appendObservationAdmitted({
-        target, actor: principal, reason: 'Protected event', transaction: tx,
+        target,
+        actor: principal,
+        reason: 'Protected event',
+        transaction: tx,
       });
     });
-    await expect(source.query(
-      `INSERT INTO population_d11_audit_event
+    await expect(
+      source.query(
+        `INSERT INTO population_d11_audit_event
         (id,action,observation_id,actor_id,reason)
        VALUES($1,'PopulationObservationAdmitted','missing-observation',$2,'Wrong target')`,
-      [randomUUID(), actorId],
-    )).rejects.toMatchObject({ driverError: { code: '23503' } });
+        [randomUUID(), actorId],
+      ),
+    ).rejects.toMatchObject({ driverError: { code: '23503' } });
     for (const sql of [
       "UPDATE population_d11_audit_event SET reason='tamper'",
       'DELETE FROM population_d11_audit_event',
@@ -366,9 +402,9 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
   });
 
   it('refuses a destructive migration reversal without deleting evidence', async () => {
-    await expect(
-      new PopulationD11Audit1795820000000().down(),
-    ).rejects.toThrow('retention migration');
+    await expect(new PopulationD11Audit1795820000000().down()).rejects.toThrow(
+      'retention migration',
+    );
     expect(await source.runMigrations()).toHaveLength(0);
   });
 });
