@@ -63,7 +63,10 @@ export class PopulationReservation1795900000000 implements MigrationInterface {
               = (to_jsonb(OLD) - ARRAY['state','changed_at','consumed_observation_id','consumed_by_xact'])
           THEN
             NEW.changed_at := clock_timestamp();
-            IF NEW.state = 'revoked' THEN RETURN NEW; END IF;
+            IF NEW.state = 'revoked' AND EXISTS (
+              SELECT 1 FROM iam_authority a WHERE a.id = OLD.grant_id
+                AND a.revoked = true FOR SHARE
+            ) THEN RETURN NEW; END IF;
             IF NEW.state = 'consumed' AND NEW.changed_at >= OLD.valid_from
               AND NEW.changed_at < OLD.expires_at
               AND NEW.consumed_by_xact = pg_current_xact_id()

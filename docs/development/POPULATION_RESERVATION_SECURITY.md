@@ -18,7 +18,9 @@ decision before commit. Privileged policy evaluation is restricted to isolated
 synthetic composition. Issuance inserts the original exact Contributor W grant
 and the reservation together with separate required assignment and issuance
 Audit acknowledgements. Revocation takes the same exclusive IAM lock and
-requires independent authority and its own lifecycle Audit acknowledgement.
+marks the grant bound to the locked reservation as revoked before transitioning
+the reservation. Both updates and the required lifecycle Audit commit together
+after final authorization. The grant row remains available as Audit provenance.
 
 The opt-in migration creates the reservation table with restrictive references
 to IAM principals and the original grant, Village, Source and (after
@@ -27,8 +29,10 @@ observation exists. A per-ID lock serializes issuance with observation inserts.
 A deferred constraint requires a reserved ID insert to be matched by exact
 consumption in the same transaction. Existing unreserved IDs continue to work.
 The reservation's trusted bindings and issuance provenance are immutable.
-Available may advance once to consumed or revoked. Database time bounds
-admission and finalization. Delete, truncate and reverse migration fail closed.
+Available may advance once to consumed or revoked. PostgreSQL requires the
+bound grant to be revoked before allowing the revocation transition. Database
+time bounds admission and finalization. Delete, truncate and reverse migration
+fail closed.
 The migration and services are outside runtime registration.
 
 ## Admission and rollback

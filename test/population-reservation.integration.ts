@@ -54,6 +54,7 @@ import {
   TypeOrmPopulationObservationRepository,
 } from '../src/modules/population/infrastructure/persistence';
 import { SourceId } from '../src/modules/sources/domain/source-id';
+import { citationPolicyRequest } from '../src/modules/sources/infrastructure/citation-identity-policy';
 import { CITATION_ENTITIES } from '../src/modules/sources/infrastructure/persistence/citation-evidence.entities';
 import { CitationEvidence1795340000000 } from '../src/modules/sources/infrastructure/persistence/citation-evidence.migration';
 import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
@@ -251,6 +252,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       readonly noPrivilegedPolicy?: boolean;
       readonly wrongApproval?: boolean;
       readonly missingAudit?: boolean;
+      readonly recheckAssignment?: () => boolean;
       readonly finalSourceUse?: () => boolean;
       readonly auditHook?: (
         event: PopulationReservationAuditEvidence,
@@ -333,7 +335,10 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         });
       },
       async recheck(approval) {
-        return approval.approverId === approver.id;
+        return (
+          approval.approverId === approver.id &&
+          (options.recheckAssignment?.() ?? true)
+        );
       },
     };
     const lifecycleAudit: PopulationReservationAudit = {
@@ -501,11 +506,15 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     };
   }
 
-  async function state(reserved: ReservedPopulationTarget) {
-    const [row] = await source.query<
+  async function state(
+    reserved: Pick<ReservedPopulationTarget, 'reservationId'>,
+    manager = source.manager,
+  ) {
+    const [row] = await manager.query<
       {
         state: string;
         grant: string;
+        grantRevoked: boolean;
         observation: boolean;
         head: string | null;
         citation: string | null;
@@ -513,7 +522,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         lifecycle: string[];
       }[]
     >(
-      `SELECT r.state, r.grant_id AS grant,
+      `SELECT r.state, r.grant_id AS grant, g.revoked AS "grantRevoked",
       EXISTS (SELECT 1 FROM population_observation WHERE id = r.observation_id) AS observation,
       (SELECT h.evidence_version FROM population_citation_head h WHERE h.observation_id = r.observation_id) AS head,
       (SELECT e.event_id FROM population_citation_event e WHERE e.observation_id = r.observation_id) AS citation,
@@ -521,7 +530,8 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
        WHERE a.observation_id = r.observation_id OR a.citation_event_id IN
          (SELECT e.event_id FROM population_citation_event e WHERE e.observation_id = r.observation_id)) AS audit,
       ARRAY(SELECT a.operation FROM fixture_reservation_audit a WHERE a.reservation_id = r.id ORDER BY a.operation) AS lifecycle
-      FROM iam_population_reservation r WHERE r.id = $1`,
+      FROM iam_population_reservation r JOIN iam_authority g ON g.id = r.grant_id
+      WHERE r.id = $1`,
       [reserved.reservationId],
     );
     return row;
@@ -529,6 +539,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
 
   const available = {
     state: 'available',
+    grantRevoked: false,
     observation: false,
     head: null,
     citation: null,
@@ -602,6 +613,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     expect(await state(reserved)).toEqual({
       state: 'consumed',
       grant: original.grant,
+      grantRevoked: false,
       observation: true,
       head: '1',
       citation: receipt.citation.eventId,
@@ -684,14 +696,110 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     },
   );
 
+  it('revokes the exact original grant and preserves unrelated authority and Audit provenance', async () => {
+    const f = await fixture();
+    const reserved = await f.issue();
+    const before = await state(reserved);
+    const repository = source.getRepository(AuthorityEntity);
+    const original = await repository.findOneByOrFail({ id: before.grant });
+    const unrelatedRequest = citationPolicyRequest({
+      kind: 'population-observation',
+      observationId: PopulationObservationId.from(randomUUID()),
+      villageId,
+    });
+    const unrelatedGrantId = randomUUID();
+    await repository.insert({
+      ...original,
+      id: unrelatedGrantId,
+      scope: unrelatedRequest.scope,
+    });
+    const request = citationPolicyRequest({
+      kind: 'population-observation',
+      observationId: reserved.observationId,
+      villageId,
+    });
+    const evaluate = () =>
+      work.run((transaction) =>
+        f.policy.evaluate(request, {
+          principal: f.recipient.principal,
+          transaction,
+        }),
+      );
+    const evaluateOriginalGrant = () =>
+      work.run((transaction) =>
+        f.policy.evaluateOriginalGrant(
+          request,
+          { principal: f.recipient.principal, transaction },
+          original.id,
+        ),
+      );
+    await expect(evaluate()).resolves.toEqual({ effect: 'allow' });
+    await expect(evaluateOriginalGrant()).resolves.toEqual({ effect: 'allow' });
+
+    await f.issuer.revoke(
+      f.executor.principal,
+      reserved.reservationId,
+      'Synthetic revocation',
+    );
+
+    expect(await state(reserved)).toEqual({
+      ...before,
+      state: 'revoked',
+      grantRevoked: true,
+      lifecycle: ['assignment', 'issuance', 'revocation'],
+    });
+    expect(await repository.findOneByOrFail({ id: original.id })).toEqual({
+      ...original,
+      revoked: true,
+    });
+    expect(
+      await source.query(
+        "SELECT grant_id, actor_id FROM fixture_reservation_audit WHERE reservation_id=$1 AND operation='revocation'",
+        [reserved.reservationId],
+      ),
+    ).toEqual([{ grant_id: original.id, actor_id: f.executor.id }]);
+    await expect(evaluate()).rejects.toThrow('Authorization denied.');
+    await expect(evaluateOriginalGrant()).rejects.toThrow(
+      'Authorization denied.',
+    );
+    await work.run(async (transaction) => {
+      const context = { principal: f.recipient.principal, transaction };
+      expect(
+        await f.policy.evaluateOriginalGrant(
+          unrelatedRequest,
+          context,
+          unrelatedGrantId,
+        ),
+      ).toEqual({ effect: 'allow' });
+      expect(
+        await f.policy.evaluate(
+          {
+            operation: 'Add / Correct Population',
+            informationType: 'Population Information',
+            permission: 'W',
+            scope: { kind: 'village', villageId: villageId.value },
+          },
+          context,
+        ),
+      ).toEqual({ effect: 'allow' });
+    });
+  });
+
   it('rolls back reservation revocation when its required Audit fails', async () => {
     const f = await fixture({
-      auditHook: async (event) => {
-        if (event.operation === 'revocation')
+      auditHook: async (event, tx) => {
+        if (event.operation === 'revocation') {
+          expect(await state(event, work.manager(tx))).toMatchObject({
+            state: 'revoked',
+            grantRevoked: true,
+          });
           throw new Error('Revocation Audit failure.');
+        }
       },
     });
     const reserved = await f.issue();
+    const before = await state(reserved);
+    expect(before).toMatchObject(available);
     await expect(
       f.issuer.revoke(
         f.executor.principal,
@@ -699,7 +807,50 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         'Synthetic test',
       ),
     ).rejects.toThrow('Revocation Audit failure.');
-    expect(await state(reserved)).toMatchObject(available);
+    expect(await state(reserved)).toEqual(before);
+  });
+
+  it('rolls back reservation, original grant and Audit when final revocation authorization fails', async () => {
+    let revocationAuditStaged = false;
+    const f = await fixture({
+      recheckAssignment: () => !revocationAuditStaged,
+      auditHook: async (event, tx) => {
+        if (event.operation === 'revocation') {
+          expect(await state(event, work.manager(tx))).toMatchObject({
+            state: 'revoked',
+            grantRevoked: true,
+            lifecycle: ['assignment', 'issuance', 'revocation'],
+          });
+          revocationAuditStaged = true;
+        }
+      },
+    });
+    const reserved = await f.issue();
+    const before = await state(reserved);
+    expect(before).toMatchObject(available);
+    await expect(
+      f.issuer.revoke(
+        f.executor.principal,
+        reserved.reservationId,
+        'Synthetic revocation',
+      ),
+    ).rejects.toThrow('Authorization denied.');
+    expect(revocationAuditStaged).toBe(true);
+    expect(await state(reserved)).toEqual(before);
+  });
+
+  it('rejects direct SQL reservation revocation while the exact original grant is active', async () => {
+    const f = await fixture();
+    const reserved = await f.issue();
+    const before = await state(reserved);
+    expect(before).toMatchObject(available);
+    await expect(
+      source.query(
+        "UPDATE iam_population_reservation SET state='revoked' WHERE id=$1",
+        [reserved.reservationId],
+      ),
+    ).rejects.toMatchObject({ code: '55000' });
+    expect(await state(reserved)).toEqual(before);
   });
 
   it('poisons the transaction if a participant tries to upgrade shared IAM', async () => {
@@ -728,6 +879,9 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
   });
 
   it('enforces immutable binding, restrictive grant references, protected deletion and migration replay', async () => {
+    expect(DATABASE_MIGRATIONS).not.toContain(
+      PopulationReservation1795900000000,
+    );
     const f = await fixture();
     const reserved = await f.issue();
     const { grant } = await state(reserved);
@@ -821,7 +975,10 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       await expect(f.admit(reserved)).rejects.toMatchObject({
         outcome: 'not-authorized',
       });
-      expect(await state(reserved)).toMatchObject(available);
+      expect(await state(reserved)).toMatchObject({
+        ...available,
+        grantRevoked: kind !== 'ambiguous',
+      });
     },
   );
 
@@ -1049,11 +1206,13 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       second = f.admit(reserved);
       void second.catch(() => undefined);
       await waitForBlocking(holder, 'iam');
+      expect(await state(reserved)).toMatchObject(available);
       h.release.resolve();
       await first;
       await expect(second).rejects.toMatchObject({ outcome: 'not-authorized' });
       expect(await state(reserved)).toMatchObject({
         state: 'revoked',
+        grantRevoked: true,
         observation: false,
         audit: 0,
       });
@@ -1093,6 +1252,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
           await expect(second).rejects.toThrow('Authorization denied.');
           expect(await state(reserved)).toMatchObject({
             state: 'consumed',
+            grantRevoked: false,
             audit: 2,
           });
         } else {
@@ -1100,6 +1260,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
           await expect(second).resolves.toBeUndefined();
           expect(await state(reserved)).toMatchObject({
             state: 'revoked',
+            grantRevoked: true,
             observation: false,
             audit: 0,
           });

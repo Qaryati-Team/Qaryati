@@ -304,6 +304,13 @@ export class PostgresPopulationReservationIssuer {
         target,
         tx,
       );
+      const grant = await manager
+        .getRepository(AuthorityEntity)
+        .update(
+          { id: row.grant_id, principalId: row.principal_id },
+          { revoked: true },
+        );
+      if (grant.affected !== 1) throw new AuthorizationDeniedError();
       await manager.query(
         'UPDATE iam_population_reservation SET state = $2 WHERE id = $1',
         [reservationId, 'revoked'],

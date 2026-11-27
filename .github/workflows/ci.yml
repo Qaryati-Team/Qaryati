@@ -312,12 +312,15 @@ jobs:
           const initialEvidence = 'Population initial admission PostgreSQL: 16/16 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(initialEvidence);
           const reservation = verifyReport('Population reservation', process.env.RESERVATION_JEST_REPORT,
-            process.env.RESERVATION_JEST_STATUS, 1, 36);
-          verifySuite(reservation, 'test/population-reservation.integration.ts', 36, [
+            process.env.RESERVATION_JEST_STATUS, 1, 39);
+          verifySuite(reservation, 'test/population-reservation.integration.ts', 39, [
             'commits the original grant, observation, heads, distinct real D11 events and exact consumption once',
             'protects the reserved ObservationId from insertion without owning consumption',
             'rolls back grant and reservation on required issuance Audit failure',
+            'revokes the exact original grant and preserves unrelated authority and Audit provenance',
             'rolls back reservation revocation when its required Audit fails',
+            'rolls back reservation, original grant and Audit when final revocation authorization fails',
+            'rejects direct SQL reservation revocation while the exact original grant is active',
             'poisons the transaction if a participant tries to upgrade shared IAM',
             'rolls back every composed effect on grant expiry after business writes',
             'rolls back every composed effect on caught final SQL after business writes',
@@ -327,7 +330,8 @@ jobs:
             'blocks revocation until admission commit releases shared IAM',
             'blocks revocation until admission rollback releases shared IAM',
           ]);
-          const reservationEvidence = 'Population reservation PostgreSQL: 36/36 passed in exactly one suite; 0 failed/skipped/pending/todo.';
+          const reservationEvidence = 'Population reservation PostgreSQL: 39/39 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(reservationEvidence);
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n`);
           NODE
+          exit "$population_status"
