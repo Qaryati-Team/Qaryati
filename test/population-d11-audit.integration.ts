@@ -33,11 +33,13 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
   const schema = `population_d11_test_${randomUUID().replaceAll('-', '')}`;
   const village = VillageId.from('synthetic:population-d11:village');
   const actorId = randomUUID();
+  const otherActorId = randomUUID();
   let bootstrap: DataSource;
   let source: DataSource;
   let work: IdentityUnitOfWork;
   let audit: PostgresPopulationD11Audit;
   let principal: TrustedPrincipal;
+  let otherPrincipal: TrustedPrincipal;
 
   const config = () => ({
     type: 'postgres' as const,
@@ -90,8 +92,8 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
     const authentication = new AuthenticationService(identity);
     audit = new PostgresPopulationD11Audit(authentication, work);
     await source.query(
-      "INSERT INTO iam_principal(id,kind,disabled) VALUES($1,'human',false)",
-      [actorId],
+      "INSERT INTO iam_principal(id,kind,disabled) VALUES($1,'human',false),($2,'human',false)",
+      [actorId, otherActorId],
     );
     // Deferred Village name-role integrity requires one physical transaction.
     await source.transaction(async (manager) => {
@@ -131,6 +133,16 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
     if (result.status !== 'authenticated')
       throw new Error('Synthetic test principal unavailable');
     principal = result.principal;
+    const secondToken = await new SessionIssuer(identity, () => true).issue(
+      otherActorId,
+      300000,
+    );
+    const second = await authentication.authenticate(
+      `Bearer ${secondToken.token}`,
+    );
+    if (second.status !== 'authenticated')
+      throw new Error('Second synthetic test principal unavailable');
+    otherPrincipal = second.principal;
   }, 30000);
 
   afterAll(async () => {
@@ -256,6 +268,110 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
       expect(new Date(event.occurred_at).getTime()).toBeGreaterThanOrEqual(
         start - 2000,
       );
+  });
+
+  it.each(['admission-first', 'citation-binding-first'] as const)(
+    'rejects two different authenticated actors in %s order and rolls back both writes even if the denial is caught',
+    async (order) => {
+      const id = `synthetic:d11:cross-actor:${order}:${randomUUID()}`;
+      const eventId = `${id}:citation`;
+      const target = observation(id);
+      const countsBefore = await source.query(
+        'SELECT count(*) AS count FROM population_d11_audit_event',
+      );
+      await expect(
+        work.run(async (tx) => {
+          const manager = work.manager(tx);
+          await insertObservation(id, manager);
+          await insertCitation(id, eventId, manager);
+          if (order === 'admission-first') {
+            await audit.appendObservationAdmitted({
+              target,
+              actor: principal,
+              reason: 'First authenticated actor',
+              transaction: tx,
+            });
+            // A distinct, genuinely authenticated principal tries to
+            // overwrite the transaction's admission actor binding.
+            try {
+              audit.bindCitationActor(tx, otherPrincipal);
+            } catch {
+              // A swallowed mismatch must still force outer rollback.
+            }
+          } else {
+            audit.bindCitationActor(tx, otherPrincipal);
+            try {
+              await audit.appendObservationAdmitted({
+                target,
+                actor: principal,
+                reason: 'Different authenticated admission actor',
+                transaction: tx,
+              });
+            } catch {
+              // A swallowed mismatch must still force outer rollback.
+            }
+          }
+        }),
+      ).rejects.toThrow();
+      expect(
+        await source.query(
+          'SELECT id FROM population_observation WHERE id=$1',
+          [id],
+        ),
+      ).toEqual([]);
+      expect(
+        await source.query(
+          'SELECT event_id FROM population_citation_event WHERE event_id=$1',
+          [eventId],
+        ),
+      ).toEqual([]);
+      expect(
+        await source.query(
+          'SELECT observation_id FROM population_citation_head WHERE observation_id=$1',
+          [id],
+        ),
+      ).toEqual([]);
+      expect(await rows(id)).toEqual([]);
+      expect(
+        await source.query(
+          'SELECT count(*) AS count FROM population_d11_audit_event',
+        ),
+      ).toEqual(countsBefore);
+    },
+  );
+
+  it('accepts the same trusted actor when Citation binding precedes admission', async () => {
+    const id = `synthetic:d11:binding-first:${randomUUID()}`;
+    const target = observation(id);
+    await work.run(async (tx) => {
+      const manager = work.manager(tx);
+      audit.bindCitationActor(tx, principal);
+      await insertObservation(id, manager);
+      await audit.appendObservationAdmitted({
+        target,
+        actor: principal,
+        reason: 'Same authenticated principal',
+        transaction: tx,
+      });
+      await insertCitation(id, `${id}:citation`, manager);
+      await audit.appendPopulation(
+        { kind: 'population', observationId: target.id, villageId: village },
+        {
+          eventId: `${id}:citation`,
+          actorId,
+          evidenceVersion: 1,
+          reason: 'Same authenticated principal citation',
+          sourceId: SourceId.from('synthetic:population-d11:source'),
+        },
+        tx,
+      );
+    });
+    expect(await rows(id)).toHaveLength(2);
+    expect(
+      (await rows(id)).every(
+        (event: { actor_id: string }) => event.actor_id === actorId,
+      ),
+    ).toBe(true);
   });
 
   it('rolls back observation when its Audit target association is wrong', async () => {
