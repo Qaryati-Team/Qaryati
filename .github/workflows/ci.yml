@@ -179,6 +179,7 @@ jobs:
             test/population-citation-integration.integration.ts \
             test/knowledge-citation-cross-component.integration.ts \
             test/current-meaning-provider.integration.ts \
+            test/knowledge-material-revision-preparation.integration.ts \
             --verbose --json --outputFile="$SEC02_JEST_REPORT" || jest_status=$?
           export SEC02_JEST_STATUS="$jest_status"
           POP_INITIAL_JEST_REPORT="$(mktemp "$RUNNER_TEMP/pop-initial-jest.XXXXXX.json")"
@@ -222,7 +223,7 @@ jobs:
               assert.equal(matches[0].status, 'passed', title);
             }
           }
-          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 5, 112);
+          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 6, 122);
           verifySuite(sec02, 'test/knowledge-creation-integration.integration.ts', 17, [
             'SEC-02 rolls back all integrated writes when Knowledge W expires before final authorization',
             'SEC-02 rolls back all integrated writes when Source Attribution W expires before final authorization',
@@ -262,6 +263,18 @@ jobs:
             'failed closed-registration reentry rolls back staged revision and preserves the committed snapshot: swallowed-sql',
             'does not reuse an earlier transaction read decision after commit',
           ]);
+          verifySuite(sec02, 'test/knowledge-material-revision-preparation.integration.ts', 10, [
+            'prepares explicitly selected retained meaning and claim-wide evidence under one physical owner without mutation',
+            'rejects stale expected-current and rolls back even when the caller accepts the failure result',
+            'denies Village-only W before protected Knowledge queries',
+            'rejects unavailable/unsupported pointer without changing retained history',
+            'rejects unavailable/unsupported head without changing retained history',
+            'rejects unavailable/unsupported wrong-village without changing retained history',
+            'rejects unavailable/unsupported shared without changing retained history',
+            'SEC-02 grant-expiry rejects after preparation and rolls back staged test effects',
+            'SEC-02 current-revocation rejects after preparation and rolls back staged test effects',
+            'serializes two preparation owners through the actual claim row with observed PostgreSQL blockers',
+          ]);
           const initial = verifyReport('Population initial admission', process.env.POP_INITIAL_JEST_REPORT,
             process.env.POP_INITIAL_JEST_STATUS, 1, 12);
           verifySuite(initial, 'test/population-initial-admission.integration.ts', 12, [
@@ -278,7 +291,7 @@ jobs:
             'rolls back every effect on caught-participant failure',
             'serializes two attempts on one reservation and returns success only after commit',
           ]);
-          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34 passed; total 112/112; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10 passed; total 122/122; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
           const initialEvidence = 'Population initial admission PostgreSQL: 12/12 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(initialEvidence);
