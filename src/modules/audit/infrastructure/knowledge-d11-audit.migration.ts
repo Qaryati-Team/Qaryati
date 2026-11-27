@@ -69,7 +69,7 @@ export class KnowledgeD11Audit1795830000000 implements MigrationInterface {
     // the entire tuple even for direct SQL callers bypassing this provider.
     await runner.query(`
       CREATE FUNCTION knowledge_d11_verify_citation_target()
-      RETURNS trigger LANGUAGE plpgsql AS $
+      RETURNS trigger LANGUAGE plpgsql AS $knowledge_d11$
       BEGIN
         IF NEW.action = 'KnowledgeCitationEvidenceAppended' AND NOT EXISTS (
           SELECT 1 FROM knowledge_citation_event e
@@ -83,7 +83,7 @@ export class KnowledgeD11Audit1795830000000 implements MigrationInterface {
             USING ERRCODE = '23503';
         END IF;
         RETURN NEW;
-      END $
+      END $knowledge_d11$
     `);
     await runner.query(`
       CREATE TRIGGER knowledge_d11_match_citation_target
