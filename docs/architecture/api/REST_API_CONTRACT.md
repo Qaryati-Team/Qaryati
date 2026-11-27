@@ -169,6 +169,28 @@ An unavailable persistence, Audit or final authorization dependency
 returns a generic `503`. Actor, grants, timestamps, verification,
 classification and publication decisions are excluded from the DTO.
 
+**Revision recovery after 409.** The conflict response carries only the
+generic problem details. The revision in a successful protected PATCH
+receipt is a concurrency token for that Village. It may become stale as soon
+as another update commits. The merged public Village list and detail
+projections expose neither that token nor history.
+
+After a conflict, stop automatic retries, reconcile the intended change
+against an authorized fresh view, and resubmit only with the revision
+obtained through a reviewed protected recovery flow. Without that flow there
+is no supported automatic discovery after 409 or for a client without a
+usable receipt. Review requires an authenticated no-store recovery contract
+bound to the exact Village and the applicable per-Village write authority.
+Its disclosure, payload, errors and host remain subject to explicit review.
+The conflict response, public GET and unclassified history are outside that
+boundary. Never guess or increment a stale token or use a no-op as a probe.
+
+**Historical correction boundary.** The section-replacement rules describe
+the current implementation. Acceptance of requests that replace or remove
+historical meaning is blocked on the D02/D06/D11 distinction documented in
+[Village persistence](../../development/VILLAGE_PERSISTENCE.md#historical-meaning-and-important-change-evidence).
+The protected receipt records concurrency only.
+
 This slice provides implementation evidence for Issue #27 using synthetic
 sessions and grants. U01/F04 provisioning, U02 public field eligibility,
 Phase 2 Exit and final M3 acceptance remain open.

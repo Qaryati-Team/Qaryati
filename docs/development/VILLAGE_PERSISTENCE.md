@@ -107,6 +107,35 @@ retained, obsolete child rows are removed, and the Village row and its
 external references are preserved. The existing deferred integrity checks
 still apply.
 
+### Historical meaning and important-change evidence
+
+[D02, D06 and D11](../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md)
+distinguish current Village data, historical meaning, and protected
+important-change evidence. D02 preserves supplied historical roles and
+evidence-based language, script and temporal context. D06 and D11 require
+enough retained context to explain an important change and protect that
+evidence separately. They leave the storage representation open.
+
+An ordinary update changes the current aggregate and keeps omitted sections.
+For example, editing geography alone retains the historical name, role, and
+context already stored. A protected historical correction changes or
+withdraws an existing historical assertion and must preserve the historical
+meaning and any necessary provenance under a reviewed correction contract.
+A rename does not itself establish the dates or evidence needed to
+reinterpret the prior name as historical.
+
+The current PATCH implementation replaces the supplied names collection.
+Its reconciliation can remove a historical row that the collection omits or
+replace its context. That behavior demonstrates an open acceptance gap for
+historical replacement/removal under Issue #27. A revision counter and
+free-text reason cannot recover the displaced assertion. Before accepting
+that scope, review whether ordinary PATCH must reject or otherwise separate
+such requests, which prior meaning and provenance must be retained, and the
+authorized correction and retirement behavior. D06/D11 permit selective
+evidence. No full-snapshot requirement has been adopted.
+
+### Shared Audit and rollback
+
 The Audit adapter appends trusted actor, exact Village target and change
 reason using the same transaction; PostgreSQL supplies the timestamp.
 Audit or final authorization failure rolls back the revision and all child
@@ -116,6 +145,20 @@ exposes only the Village ID and revision.
 The HTTP PostgreSQL suite applies both migrations over an existing Village
 and creation Audit record in a disposable schema. It uses synthetic grants
 and the actual TypeORM, policy and Audit adapters to test revision changes,
-concurrent conflict, no-op behavior and Audit failure rollback. Real
-provisioning and U01/U02 decisions remain outside this slice. The Audit
-contract extension is recorded for Member 4 review.
+concurrent conflict, no-op behavior and Audit failure rollback. The SEC-02
+expiry test observes the staged revision, changed child rows and actual
+`VillageUpdated` event inside the owning transaction before the final check.
+The final denial returns a generic 503 and rolls back all staged changes.
+It leaves the committed `VillageCreated` event intact.
+
+The merged AUD-01 creation path is [PR #75](https://github.com/Qaryati-Team/Qaryati/pull/75).
+The update uses the same `VillageAuditBridge`, `ImportantChangeEvidence`
+port, `AuditModule`, PostgreSQL provider and owning `IdentityUnitOfWork`.
+Member 4's disposition is required for the `VillageUpdated` action and its
+append-only action-check migration, the exact Village target and FK, and
+the protected context and retention needed for an interpretable D11 change
+record. It must also settle whether historical corrections use a distinct
+target or event. The [AUD-01 handoff](../planning/MEMBER_4_AUDIT_FOUNDATION_HANDOFF.md)
+records the shared atomicity and target principles. This test evidence
+covers transaction behavior. The event contract, U01 provisioning, and
+U02 disclosure decisions remain open.

@@ -11,6 +11,7 @@ import { AuditModule } from '../src/modules/audit/audit.module';
 import { AUDIT_ENTITIES } from '../src/modules/audit/infrastructure/change-audit.entity';
 import { VillageUpdatedAudit1795810000000 } from '../src/modules/audit/infrastructure/village-updated-audit.migration';
 import { SessionIssuer } from '../src/modules/identity/application/authentication';
+import { AuthorizationDeniedError } from '../src/modules/identity/domain/authorization';
 import { IDENTITY_ENTITIES } from '../src/modules/identity/infrastructure/entities';
 import { IdentityStore } from '../src/modules/identity/infrastructure/identity-store';
 import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
@@ -44,7 +45,15 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
   const body = () => ({
     names: [
       { text: 'Synthetic HTTP Village', roles: ['current-common'] },
-      { text: 'Synthetic Older Name', roles: ['historical'] },
+      {
+        text: 'Synthetic Older Name',
+        roles: ['historical'],
+        context: {
+          language: 'en',
+          script: 'Latn',
+          temporalContext: 'Synthetic archive period',
+        },
+      },
     ],
     identityContext: {
       status: 'resolved',
@@ -219,6 +228,7 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
       id: string,
       options: { expired?: boolean; revoked?: boolean } = {},
     ) {
+      const grantId = randomUUID();
       await source.query(
         `
         INSERT INTO iam_authority
@@ -228,7 +238,7 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
           'Village Information', $3::jsonb, $4, $5, $6)
       `,
         [
-          randomUUID(),
+          grantId,
           grantedId,
           JSON.stringify({ kind: 'village', villageId: id }),
           new Date(Date.now() - 60000),
@@ -236,10 +246,14 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
           options.revoked ?? false,
         ],
       );
+      return grantId;
     }
 
-    async function snapshot(id: string) {
-      const [row] = await source.query(
+    async function snapshot(
+      id: string,
+      reader: Pick<DataSource, 'query'> = source,
+    ) {
+      const [row] = await reader.query(
         `
         SELECT revision,
           (SELECT jsonb_agg(name_text ORDER BY name_ordinal) FROM village_name WHERE village_id = $1) AS names,
@@ -255,8 +269,8 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
       return row;
     }
 
-    const audits = (id: string) =>
-      source.query(
+    const audits = (id: string, reader: Pick<DataSource, 'query'> = source) =>
+      reader.query(
         `
       SELECT action, actor_id, reason FROM change_audit_event
       WHERE village_id = $1 ORDER BY action
@@ -382,7 +396,14 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
       await patch(missing, change(), grantedToken)
         .expect('Content-Type', /problem\+json/)
         .expect(404);
-      await patch(id, change('Stale', 2), grantedToken).expect(409);
+      await patch(id, change('Stale', 2), grantedToken)
+        .expect('Content-Type', /problem\+json/)
+        .expect(409, {
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          detail: 'Conflict',
+        });
       expect(await snapshot(id)).toMatchObject({ revision: 1 });
       expect(await audits(id)).toHaveLength(1);
     });
@@ -415,6 +436,21 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
         proximity: 'not-verified',
         places: ['Synthetic nearby place'],
       });
+      expect(
+        await source.query(
+          `SELECT name_text, language, script, temporal_context
+         FROM village_name JOIN village_name_role USING (village_id, name_ordinal)
+         WHERE village_id = $1 AND role_code = 'historical'`,
+          [id],
+        ),
+      ).toEqual([
+        {
+          name_text: 'Synthetic Older Name',
+          language: 'en',
+          script: 'Latn',
+          temporal_context: 'Synthetic archive period',
+        },
+      ]);
       await patch(
         id,
         {
@@ -530,6 +566,111 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
         action: 'VillageUpdated',
         actor_id: grantedId,
       });
+    });
+
+    it('rolls back the revision, Village child rows and real Audit when final authorization expires', async () => {
+      const { body: created } = await post(body(), grantedToken).expect(201);
+      const id = created.villageId as string;
+      const grantId = await grantEdit(id);
+      const before = await snapshot(id);
+      const beforeAudit = await audits(id);
+      const payload = {
+        ...change('Synthetic staged name'),
+        identityContext: {
+          status: 'resolved',
+          facts: [
+            {
+              kind: 'geographic-context',
+              description: 'Synthetic staged fact',
+            },
+          ],
+        },
+        geography: {
+          administrativeAffiliation: { state: 'not-applicable' },
+          proximity: {
+            state: 'known',
+            places: [{ designation: 'Synthetic staged place' }],
+          },
+        },
+      };
+
+      const work = app.get(IdentityUnitOfWork);
+      const register = work.registerAuthorization.bind(work);
+      let stagedVillage: unknown;
+      let stagedAudit: unknown;
+      let expired: boolean | undefined;
+      let finalFailure: unknown;
+
+      // Wrap the real SEC-02 callback to change the fixture grant only after
+      // the host write, actual Audit append and deferred integrity checks.
+      const hook = jest
+        .spyOn(work, 'registerAuthorization')
+        .mockImplementationOnce((transaction, check) =>
+          register(transaction, async () => {
+            const manager = work.manager(transaction);
+            stagedVillage = await snapshot(id, manager);
+            stagedAudit = await audits(id, manager);
+            await manager.query(
+              `UPDATE iam_authority SET "expiresAt" = clock_timestamp() - interval '1 second'
+             WHERE id = $1`,
+              [grantId],
+            );
+            const [grant] = await manager.query<{ expired: boolean }[]>(
+              'SELECT "expiresAt" <= clock_timestamp() AS expired FROM iam_authority WHERE id = $1',
+              [grantId],
+            );
+            expired = grant.expired;
+            try {
+              await check();
+            } catch (error) {
+              finalFailure = error;
+              throw error;
+            }
+          }),
+        );
+
+      try {
+        await patch(id, payload, grantedToken)
+          .expect('Content-Type', /problem\+json/)
+          .expect(503, {
+            type: 'about:blank',
+            title: 'Service Unavailable',
+            status: 503,
+            detail: 'The request could not be completed.',
+          });
+      } finally {
+        hook.mockRestore();
+      }
+
+      expect(stagedVillage).toEqual({
+        revision: 2,
+        names: ['Synthetic staged name'],
+        roles: ['current-common'],
+        facts: ['Synthetic staged fact'],
+        affiliation: 'not-applicable',
+        proximity: 'known',
+        places: ['Synthetic staged place'],
+      });
+      expect(stagedAudit).toEqual([
+        ...beforeAudit,
+        {
+          action: 'VillageUpdated',
+          actor_id: grantedId,
+          reason: payload.changeReason,
+        },
+      ]);
+      expect(expired).toBe(true);
+      expect(finalFailure).toBeInstanceOf(AuthorizationDeniedError);
+      expect(await snapshot(id)).toEqual(before);
+      expect(await audits(id)).toEqual(beforeAudit);
+
+      // The test's in-transaction expiry and its staged writes rolled back.
+      await patch(id, payload, grantedToken).expect(200, {
+        villageId: id,
+        revision: 2,
+      });
+      expect(await snapshot(id)).toEqual(stagedVillage);
+      expect(await audits(id)).toEqual(stagedAudit);
     });
 
     it('rolls back both revision and child writes when the real Audit insert fails', async () => {
