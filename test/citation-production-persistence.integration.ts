@@ -6,6 +6,11 @@ import {
   populationTarget,
   appendInput,
 } from './support/citation-production-database';
+import { IdentityAccess1794740000000 } from '../src/modules/identity/infrastructure/identity.migration';
+import { KnowledgeStorage1795160000000 } from '../src/modules/knowledge/infrastructure/persistence/knowledge.migration';
+import { PopulationObservationPersistence1794780000000 } from '../src/modules/population/infrastructure/persistence';
+import { CitationEvidence1795340000000 } from '../src/modules/sources/infrastructure/persistence/citation-evidence.migration';
+import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
 import { TypeOrmCitationEvidenceRepository } from '../src/modules/sources/infrastructure/persistence/typeorm-citation-evidence.repository';
 import {
   KnowledgeCitationEntity,
@@ -19,6 +24,10 @@ import {
 import { TypeOrmKnowledgeRepository } from '../src/modules/knowledge/infrastructure/persistence/typeorm-knowledge.repository';
 import { SYNTHETIC_AUTHOR } from './support/knowledge-production-database';
 import { VillageId } from '../src/modules/village/domain';
+import {
+  VillageNameRoleIntegrity1794760000000,
+  VillagePersistence1794750000000,
+} from '../src/modules/village/infrastructure/persistence';
 
 const enabled = citationDatabaseEnabled(process.env);
 (enabled ? describe : describe.skip)(
@@ -27,6 +36,19 @@ const enabled = citationDatabaseEnabled(process.env);
     let db: CitationProductionDatabase;
     beforeEach(async () => {
       db = new CitationProductionDatabase(process.env);
+      // Keep Citation last in this isolated ledger so the rollback test can
+      // exercise TypeORM's actual undo and replay against its own migration.
+      db.source.setOptions({
+        migrations: [
+          IdentityAccess1794740000000,
+          VillagePersistence1794750000000,
+          VillageNameRoleIntegrity1794760000000,
+          PopulationObservationPersistence1794780000000,
+          ProtectedSources1795110000000,
+          KnowledgeStorage1795160000000,
+          CitationEvidence1795340000000,
+        ],
+      });
       await db.start();
       await db.seed();
     }, 20000);
@@ -562,7 +584,9 @@ const enabled = citationDatabaseEnabled(process.env);
         'DROP TABLE synthetic_knowledge_citation_audit; DROP TABLE synthetic_population_citation_audit',
       );
       await db.source.undoLastMigration({ transaction: 'all' });
-      expect(await db.source.runMigrations()).toHaveLength(1);
+      expect((await db.source.runMigrations()).map(({ name }) => name)).toEqual(
+        ['CitationEvidence1795340000000'],
+      );
       for (const kind of ['knowledge', 'population'])
         await db.source.query(
           `CREATE TABLE synthetic_${kind}_citation_audit(event_id text PRIMARY KEY REFERENCES ${kind}_citation_event(event_id) ON DELETE RESTRICT,actor_id uuid NOT NULL REFERENCES iam_principal(id))`,

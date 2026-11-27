@@ -4,11 +4,12 @@ import { Module } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { DataSource } from 'typeorm';
+import { DataSource, type MigrationInterface } from 'typeorm';
 import { configureApp } from '../src/config/configure-app';
 import { DATABASE_MIGRATIONS } from '../src/database/database-options';
 import { AuditModule } from '../src/modules/audit/audit.module';
 import { AUDIT_ENTITIES } from '../src/modules/audit/infrastructure/change-audit.entity';
+import { VillageUpdatedAudit1795810000000 } from '../src/modules/audit/infrastructure/village-updated-audit.migration';
 import { SessionIssuer } from '../src/modules/identity/application/authentication';
 import { IDENTITY_ENTITIES } from '../src/modules/identity/infrastructure/entities';
 import { IdentityStore } from '../src/modules/identity/infrastructure/identity-store';
@@ -459,6 +460,43 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
           },
         ]),
       );
+    });
+
+    it('refuses rollback of the VillageUpdated Audit migration and preserves both Audit actions', async () => {
+      const id = await editableVillage();
+      await patch(id, change(), grantedToken).expect(200);
+      const before = await audits(id);
+      expect(before).toEqual([
+        {
+          action: 'VillageCreated',
+          actor_id: grantedId,
+          reason: 'Synthetic HTTP admission',
+        },
+        {
+          action: 'VillageUpdated',
+          actor_id: grantedId,
+          reason: 'Synthetic revision',
+        },
+      ]);
+
+      const migration: MigrationInterface =
+        new VillageUpdatedAudit1795810000000();
+      await expect(
+        source.transaction(async ({ queryRunner }) => {
+          if (!queryRunner) throw new Error('Expected a transaction runner.');
+          await migration.down(queryRunner);
+        }),
+      ).rejects.toThrow(
+        'Protected Village update evidence requires a separately reviewed retention migration.',
+      );
+
+      expect(await audits(id)).toEqual(before);
+      await patch(
+        id,
+        change('Synthetic subsequent revision', 2),
+        grantedToken,
+      ).expect(200, { villageId: id, revision: 3 });
+      expect(await audits(id)).toHaveLength(3);
     });
 
     it('keeps the revision and Audit count for a semantic no-op', async () => {
