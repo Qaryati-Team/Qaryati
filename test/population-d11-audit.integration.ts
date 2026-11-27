@@ -100,25 +100,25 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
         [village.value],
       );
       await manager.query(
-      "INSERT INTO village_name(village_id,name_ordinal,name_text) VALUES($1,0,'Synthetic population D11')",
-      [village.value],
-    );
+        "INSERT INTO village_name(village_id,name_ordinal,name_text) VALUES($1,0,'Synthetic population D11')",
+        [village.value],
+      );
       await manager.query(
-      "INSERT INTO village_name_role(village_id,name_ordinal,role_code) VALUES($1,0,'current-common')",
-      [village.value],
-    );
+        "INSERT INTO village_name_role(village_id,name_ordinal,role_code) VALUES($1,0,'current-common')",
+        [village.value],
+      );
       await manager.query(
-      "INSERT INTO village_identity_fact(village_id,fact_ordinal,kind,description) VALUES($1,0,'place','Synthetic test')",
-      [village.value],
-    );
+        "INSERT INTO village_identity_fact(village_id,fact_ordinal,kind,description) VALUES($1,0,'place','Synthetic test')",
+        [village.value],
+      );
       await manager.query(
-      "INSERT INTO village_administrative_affiliation(village_id,knowledge_state) VALUES($1,'unknown')",
-      [village.value],
-    );
+        "INSERT INTO village_administrative_affiliation(village_id,knowledge_state) VALUES($1,'unknown')",
+        [village.value],
+      );
       await manager.query(
-      "INSERT INTO village_geographic_proximity(village_id,knowledge_state) VALUES($1,'unknown')",
-      [village.value],
-    );
+        "INSERT INTO village_geographic_proximity(village_id,knowledge_state) VALUES($1,'unknown')",
+        [village.value],
+      );
     });
     await source.query(
       "INSERT INTO information_source(id,origin_type,origin_context,title) VALUES('synthetic:population-d11:source','archive','Synthetic source','Synthetic title')",
