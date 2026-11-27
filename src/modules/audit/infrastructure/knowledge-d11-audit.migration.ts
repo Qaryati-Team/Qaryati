@@ -9,7 +9,9 @@ export class KnowledgeD11Audit1795830000000 implements MigrationInterface {
 
   async up(runner: QueryRunner): Promise<void> {
     if (!runner.isTransactionActive)
-      throw new Error('Knowledge D11 requires an owning migration transaction.');
+      throw new Error(
+        'Knowledge D11 requires an owning migration transaction.',
+      );
     await runner.query(`
       CREATE TABLE knowledge_d11_audit_event (
         id uuid PRIMARY KEY,
