@@ -12,6 +12,7 @@ import {
   VillageDomainError,
   VillageGeography,
   VillageId,
+  VillageNameRole,
 } from '../domain';
 import type {
   CreateVillageCommand,
@@ -76,9 +77,12 @@ export interface VersionedVillage {
 
 export interface VillageChangedSections {
   readonly names: boolean;
-  readonly identityContext: boolean;
+  readonly appendIdentityFactsFrom?: number;
   readonly affiliation: boolean;
-  readonly proximity: boolean;
+  readonly proximity?: Readonly<{
+    appendPlacesFrom: number;
+    stateChanged: boolean;
+  }>;
 }
 
 export interface VillageUpdateRepository {
@@ -153,8 +157,13 @@ export class UpdateVillageHandler {
         }
 
         const { candidate, reason } = revise(current.village, input);
-        const changed = changedSections(current.village, candidate);
-        if (!Object.values(changed).some(Boolean)) {
+        const changed = planPreservingUpdate(current.village, candidate);
+        if (
+          !changed.names &&
+          changed.appendIdentityFactsFrom === undefined &&
+          !changed.affiliation &&
+          !changed.proximity
+        ) {
           return Object.freeze({ villageId: id, revision: current.revision });
         }
         if (current.revision === MAX_VILLAGE_REVISION) {
@@ -197,7 +206,17 @@ function capture(command: UpdateVillageCommand): UpdateVillageCommand {
       input.expectedRevision >= 1 &&
       input.expectedRevision <= MAX_VILLAGE_REVISION
     ) {
-      return input;
+      // The clone can come from another realm (for example in a test VM).
+      // Rebuild plain name context locally before the Domain Core validates it.
+      if (!Array.isArray(input.names)) return input;
+      return {
+        ...input,
+        names: input.names.map((name) =>
+          Object.prototype.toString.call(name?.context) === '[object Object]'
+            ? { ...name, context: { ...name.context } }
+            : name,
+        ),
+      };
     }
   } catch {
     // Malformed internal input uses the same safe response as HTTP validation.
@@ -250,30 +269,67 @@ function revise(current: Village, input: UpdateVillageCommand) {
   }
 }
 
-function changedSections(
+function planPreservingUpdate(
   before: Village,
   after: Village,
 ): VillageChangedSections {
-  // A name's roles overlap and have no ordering semantics in storage.
+  // Roles are a set, but the name's position is its persisted ordinal.
   const names = (village: Village) =>
     village.names.map(({ text, context, roles }) => ({
       text,
       context,
       roles: [...roles].sort(),
     }));
+  const previousNames = names(before);
+  const nextNames = names(after);
+  if (
+    previousNames.some(
+      (name, ordinal) =>
+        (name.roles.includes(VillageNameRole.Historical) ||
+          name.context.temporalContext !== undefined) &&
+        !isDeepStrictEqual(name, nextNames[ordinal]),
+    )
+  ) {
+    throw new UpdateVillageError('invalid-village');
+  }
+
+  const previousFacts = before.identityContext.facts;
+  const nextFacts = after.identityContext.facts;
+  const previousProximity = before.geography.proximity.knowledge;
+  const nextProximity = after.geography.proximity.knowledge;
+  const previousPlaces = previousProximity.value ?? [];
+  const nextPlaces = nextProximity.value ?? [];
+  const stateChanged = previousProximity.state !== nextProximity.state;
+  if (
+    !preservesPrefix(previousFacts, nextFacts) ||
+    (previousProximity.hasSuppliedValue &&
+      (stateChanged || !preservesPrefix(previousPlaces, nextPlaces)))
+  ) {
+    throw new UpdateVillageError('invalid-village');
+  }
+
   return {
-    names: !isDeepStrictEqual(names(before), names(after)),
-    identityContext: !isDeepStrictEqual(
-      before.identityContext,
-      after.identityContext,
-    ),
+    names: !isDeepStrictEqual(previousNames, nextNames),
+    appendIdentityFactsFrom:
+      nextFacts.length > previousFacts.length
+        ? previousFacts.length
+        : undefined,
     affiliation: !isDeepStrictEqual(
       before.geography.administrativeAffiliation,
       after.geography.administrativeAffiliation,
     ),
-    proximity: !isDeepStrictEqual(
-      before.geography.proximity,
-      after.geography.proximity,
-    ),
+    proximity:
+      stateChanged || nextPlaces.length > previousPlaces.length
+        ? { appendPlacesFrom: previousPlaces.length, stateChanged }
+        : undefined,
   };
+}
+
+function preservesPrefix<T>(
+  before: readonly T[],
+  after: readonly T[],
+): boolean {
+  return before.every((value, ordinal) =>
+    isDeepStrictEqual(value, after[ordinal]),
+  );
 }

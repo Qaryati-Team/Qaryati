@@ -101,11 +101,13 @@ revision or Audit semantics and are refused.
 Under the shared READ COMMITTED UnitOfWork, IAM locks precede the exact
 Village row lock. The update port rebuilds the domain snapshot from the
 locked Village. Material updates compare and increment the revision with
-a conditional SQL update before reconciling changed child sections. Child
-collections are keyed by Village ID and ordinal. Existing matching rows are
-retained, obsolete child rows are removed, and the Village row and its
-external references are preserved. The existing deferred integrity checks
-still apply.
+a conditional SQL update before persisting approved child changes. Child
+collections are keyed by Village ID and ordinal. Historical names stay at
+their stored ordinals. Identity facts and supplied proximity places receive
+new rows only at appended ordinals. A sparse persisted ordinal sequence
+fails closed because the update mapper cannot prove a positional match.
+The stable Village row, external references, and existing deferred integrity
+checks are retained.
 
 ### Historical meaning and important-change evidence
 
@@ -124,15 +126,15 @@ meaning and any necessary provenance under a reviewed correction contract.
 A rename does not itself establish the dates or evidence needed to
 reinterpret the prior name as historical.
 
-The current PATCH implementation replaces the supplied names collection.
-Its reconciliation can remove a historical row that the collection omits or
-replace its context. That behavior demonstrates an open acceptance gap for
-historical replacement/removal under Issue #27. A revision counter and
-free-text reason cannot recover the displaced assertion. Before accepting
-that scope, review whether ordinary PATCH must reject or otherwise separate
-such requests, which prior meaning and provenance must be retained, and the
-authorized correction and retirement behavior. D06/D11 permit selective
-evidence. No full-snapshot requirement has been adopted.
+The [Project Lead decision](https://github.com/Qaryati-Team/Qaryati/pull/116#issuecomment-7216198171)
+requires ordinary PATCH to reject removal, replacement, reclassification or
+reordering of historical or temporally contextualized names. All prior identity
+facts must form an exact prefix of the updated collection. Proximity with
+supplied places preserves the prior knowledge state and places, with new
+places appended after that prefix. The handler checks preservation against the
+locked Village and returns the existing validation error before advancing the
+revision or appending Audit. Corrections, retirement, and predecessor retention
+need separately reviewed contracts.
 
 ### Shared Audit and rollback
 
@@ -154,11 +156,9 @@ It leaves the committed `VillageCreated` event intact.
 The merged AUD-01 creation path is [PR #75](https://github.com/Qaryati-Team/Qaryati/pull/75).
 The update uses the same `VillageAuditBridge`, `ImportantChangeEvidence`
 port, `AuditModule`, PostgreSQL provider and owning `IdentityUnitOfWork`.
-Member 4's disposition is required for the `VillageUpdated` action and its
-append-only action-check migration, the exact Village target and FK, and
-the protected context and retention needed for an interpretable D11 change
-record. It must also settle whether historical corrections use a distinct
-target or event. The [AUD-01 handoff](../planning/MEMBER_4_AUDIT_FOUNDATION_HANDOFF.md)
-records the shared atomicity and target principles. This test evidence
-covers transaction behavior. The event contract, U01 provisioning, and
-U02 disclosure decisions remain open.
+The [Member 4 disposition](https://github.com/Qaryati-Team/Qaryati/pull/116#pullrequestreview-6086774007)
+accepted the bounded ordinary-update action, exact target/FK, forward-only
+action-check migration, and final-check rollback evidence on the previous
+head. The historical-preservation implementation needs review on its own head.
+Any future historical-correction event, target and retained context require
+a separate contract. U01 provisioning and U02 disclosure decisions remain open.

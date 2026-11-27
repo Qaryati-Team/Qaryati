@@ -55,6 +55,11 @@ export class VillagePersistenceMapper {
     ) {
       throw new VillagePersistenceMappingError();
     }
+    // PATCH uses array positions as persisted ordinals. A legacy gap would
+    // otherwise let a domain-level match conceal a rewrite or re-key.
+    requireDenseOrdinals(snapshot.names, 'nameOrdinal');
+    requireDenseOrdinals(snapshot.identityFacts, 'factOrdinal');
+    requireDenseOrdinals(snapshot.proximityPlaces, 'placeOrdinal');
     return { village: this.toDomain(snapshot), revision };
   }
 
@@ -261,6 +266,15 @@ function restoreProximity(
       return GeographicProximity.notVerified(places);
     default:
       throw new VillagePersistenceMappingError();
+  }
+}
+
+function requireDenseOrdinals<T extends Record<K, number>, K extends keyof T>(
+  rows: readonly T[],
+  ordinal: K,
+): void {
+  if (ordered(rows, ordinal).some((row, index) => row[ordinal] !== index)) {
+    throw new VillagePersistenceMappingError();
   }
 }
 

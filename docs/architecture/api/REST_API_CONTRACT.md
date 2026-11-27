@@ -144,14 +144,15 @@ privilege. The suite skips without opt-in. Run it with
 
 `PATCH /api/v1/villages/{villageId}` requires a valid bearer session,
 `expectedRevision` from 1 to 2,147,483,647, and a nonblank `changeReason`.
-Supply at least one semantic section. `names` replaces the ordered name
-collection, and `identityContext` replaces the resolved identity facts.
-`geography.administrativeAffiliation` and `geography.proximity` can be
-replaced independently. Omitted sections retain their current values.
-These structured sections replace the draft's free-form affiliation and
-relationship lists, which could not preserve the Domain Core's separate
-knowledge states. No independent geographic relationship collection is
-written by this endpoint.
+Supply at least one semantic section. Omitted sections retain their current
+values. When supplying `names`, send the ordered collection with existing
+historical or temporally contextualized assertions preserved at their original
+ordinals, including text, roles and context. When supplying `identityContext`,
+include the existing ordered facts exactly, followed by any additions.
+Administrative affiliation can be updated independently. Existing proximity
+with supplied places retains its knowledge state and places in their original
+order. Additional places may follow that prefix. No independent geographic
+relationship collection is written by this endpoint.
 
 The exact `Edit Village / Geography / Economy` W grant for `Village Information`
 must match the path Village. Authorization runs inside the update transaction
@@ -164,7 +165,8 @@ Errors use `application/problem+json`. Status `400` covers invalid request
 shape or identifier, `401` covers authentication, and `403` covers policy
 denial. An authorized missing target is `404`. A stale revision is `409`,
 including when the supplied change would otherwise be a no-op. An invalid
-resulting snapshot, blank reason or absent semantic change is `422`.
+resulting snapshot, destructive historical edit, blank reason or missing
+semantic section is `422`.
 An unavailable persistence, Audit or final authorization dependency
 returns a generic `503`. Actor, grants, timestamps, verification,
 classification and publication decisions are excluded from the DTO.
@@ -185,11 +187,10 @@ Its disclosure, payload, errors and host remain subject to explicit review.
 The conflict response, public GET and unclassified history are outside that
 boundary. Never guess or increment a stale token or use a no-op as a probe.
 
-**Historical correction boundary.** The section-replacement rules describe
-the current implementation. Acceptance of requests that replace or remove
-historical meaning is blocked on the D02/D06/D11 distinction documented in
-[Village persistence](../../development/VILLAGE_PERSISTENCE.md#historical-meaning-and-important-change-evidence).
-The protected receipt records concurrency only.
+**Historical correction boundary.** Ordinary PATCH preserves existing
+historical assertions. A separately reviewed correction or retirement workflow
+is needed to change or withdraw those assertions. The protected receipt records
+concurrency only. See [Village persistence](../../development/VILLAGE_PERSISTENCE.md#historical-meaning-and-important-change-evidence).
 
 This slice provides implementation evidence for Issue #27 using synthetic
 sessions and grants. U01/F04 provisioning, U02 public field eligibility,

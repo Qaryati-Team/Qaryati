@@ -204,7 +204,7 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
     ) => ({
       expectedRevision,
       changeReason: 'Synthetic revision',
-      names: [{ text, roles: ['current-common'] }],
+      names: [{ text, roles: ['current-common'] }, body().names[1]],
     });
 
     const patch = (id: string, payload: object, token?: string) => {
@@ -215,10 +215,10 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
       return call.send(payload);
     };
 
-    async function editableVillage() {
+    async function editableVillage(input = body()) {
       const {
         body: { villageId },
-      } = await post(body(), grantedToken).expect(201);
+      } = await post(input, grantedToken).expect(201);
       const id = villageId as string;
       await grantEdit(id);
       return id;
@@ -267,6 +267,26 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
         [id],
       );
       return row;
+    }
+
+    async function assertionRows(id: string) {
+      const [rows] = await source.query<Record<string, unknown[]>[]>(
+        `
+        SELECT
+          ARRAY(SELECT to_jsonb(n) || jsonb_build_object('row', n.ctid::text)
+                FROM village_name n WHERE village_id = $1 ORDER BY name_ordinal) AS names,
+          ARRAY(SELECT to_jsonb(r) || jsonb_build_object('row', r.ctid::text)
+                FROM village_name_role r WHERE village_id = $1 ORDER BY name_ordinal, role_code) AS roles,
+          ARRAY(SELECT to_jsonb(f) || jsonb_build_object('row', f.ctid::text)
+                FROM village_identity_fact f WHERE village_id = $1 ORDER BY fact_ordinal) AS facts,
+          ARRAY(SELECT to_jsonb(p) || jsonb_build_object('row', p.ctid::text)
+                FROM village_geographic_proximity p WHERE village_id = $1) AS proximity,
+          ARRAY(SELECT to_jsonb(p) || jsonb_build_object('row', p.ctid::text)
+                FROM village_geographic_proximity_place p WHERE village_id = $1 ORDER BY place_ordinal) AS places
+        `,
+        [id],
+      );
+      return rows;
     }
 
     const audits = (id: string, reader: Pick<DataSource, 'query'> = source) =>
@@ -458,24 +478,24 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
           identityContext: {
             status: 'resolved',
             facts: [
+              ...body().identityContext.facts,
               {
                 kind: 'geographic-context',
                 description: 'Synthetic updated context',
               },
             ],
           },
-          geography: { proximity: { state: 'unknown' } },
         },
         grantedToken,
       ).expect(200, { villageId: id, revision: 3 });
       expect(await snapshot(id)).toEqual({
         revision: 3,
-        names: ['Synthetic New Name'],
-        roles: ['current-common'],
-        facts: ['Synthetic updated context'],
+        names: ['Synthetic New Name', 'Synthetic Older Name'],
+        roles: ['current-common', 'historical'],
+        facts: ['Synthetic place context', 'Synthetic updated context'],
         affiliation: 'not-applicable',
-        proximity: 'unknown',
-        places: null,
+        proximity: 'not-verified',
+        places: ['Synthetic nearby place'],
       });
       expect(await audits(id)).toEqual(
         expect.arrayContaining([
@@ -496,6 +516,191 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
           },
         ]),
       );
+    });
+
+    const knownPlaces = [
+      { designation: 'Synthetic first place' },
+      { designation: 'Synthetic second place' },
+    ];
+
+    function villageWithAssertions() {
+      const input = body();
+      return {
+        ...input,
+        identityContext: {
+          ...input.identityContext,
+          facts: [
+            ...input.identityContext.facts,
+            {
+              kind: 'geographic-context',
+              description: 'Synthetic second fact',
+            },
+          ],
+        },
+        geography: {
+          ...input.geography,
+          proximity: { state: 'known', places: knownPlaces },
+        },
+      };
+    }
+
+    it.each([
+      [
+        'historical name replacement',
+        {
+          names: [body().names[0], { ...body().names[1], text: 'Replacement' }],
+        },
+      ],
+      ['historical name removal', { names: [body().names[0]] }],
+      [
+        'historical name reclassification',
+        {
+          names: [
+            body().names[0],
+            { ...body().names[1], roles: ['alternative'] },
+          ],
+        },
+      ],
+      ['historical name reordering', { names: [...body().names].reverse() }],
+      [
+        'identity fact replacement',
+        {
+          identityContext: {
+            ...body().identityContext,
+            facts: [{ kind: 'place', description: 'Replacement' }],
+          },
+        },
+      ],
+      ['identity fact removal', { identityContext: body().identityContext }],
+      [
+        'known proximity replacement',
+        {
+          geography: {
+            proximity: {
+              state: 'known',
+              places: [knownPlaces[0], { designation: 'Replacement' }],
+            },
+          },
+        },
+      ],
+      [
+        'known proximity place removal',
+        {
+          geography: {
+            proximity: { state: 'known', places: [knownPlaces[0]] },
+          },
+        },
+      ],
+      [
+        'known proximity removal',
+        { geography: { proximity: { state: 'unknown' } } },
+      ],
+    ] satisfies [string, object][])(
+      'rejects %s without changing rows, revision or Audit',
+      async (_case, sections) => {
+        const id = await editableVillage(villageWithAssertions());
+        const before = await snapshot(id);
+        const assertions = await assertionRows(id);
+        const evidence = await audits(id);
+        await patch(
+          id,
+          {
+            expectedRevision: 1,
+            changeReason: 'Synthetic prohibited edit',
+            ...sections,
+          },
+          grantedToken,
+        )
+          .expect('Content-Type', /problem\+json/)
+          .expect(422, {
+            type: 'about:blank',
+            title: 'Unprocessable Entity',
+            status: 422,
+            detail: 'Unprocessable Entity',
+          });
+        expect(await snapshot(id)).toEqual(before);
+        expect(await assertionRows(id)).toEqual(assertions);
+        expect(await audits(id)).toEqual(evidence);
+      },
+    );
+
+    it('appends names, identity facts and known places without rewriting their existing rows', async () => {
+      const input = villageWithAssertions();
+      const id = await editableVillage(input);
+      const before = await assertionRows(id);
+      await patch(
+        id,
+        {
+          expectedRevision: 1,
+          changeReason: 'Synthetic additive information',
+          names: [
+            ...input.names,
+            { text: 'Synthetic additional name', roles: ['alternative'] },
+          ],
+          identityContext: {
+            ...input.identityContext,
+            facts: [
+              ...input.identityContext.facts,
+              {
+                kind: 'geographic-context',
+                description: 'Synthetic additional fact',
+              },
+            ],
+          },
+          geography: {
+            proximity: {
+              state: 'known',
+              places: [
+                ...knownPlaces,
+                { designation: 'Synthetic additional place' },
+              ],
+            },
+          },
+        },
+        grantedToken,
+      ).expect(200, { villageId: id, revision: 2 });
+      const after = await assertionRows(id);
+      expect(after.names).toEqual([
+        ...before.names,
+        expect.objectContaining({
+          name_ordinal: 2,
+          name_text: 'Synthetic additional name',
+        }),
+      ]);
+      expect(after.roles).toEqual([
+        ...before.roles,
+        expect.objectContaining({ name_ordinal: 2, role_code: 'alternative' }),
+      ]);
+      expect(after.facts).toEqual([
+        ...before.facts,
+        expect.objectContaining({
+          fact_ordinal: 2,
+          description: 'Synthetic additional fact',
+        }),
+      ]);
+      expect(after.proximity).toEqual(before.proximity);
+      expect(after.places).toEqual([
+        ...before.places,
+        expect.objectContaining({
+          place_ordinal: 2,
+          designation: 'Synthetic additional place',
+        }),
+      ]);
+      expect(await audits(id)).toHaveLength(2);
+    });
+
+    it('fails closed when persisted ordinals cannot be reconciled without re-keying', async () => {
+      const id = await editableVillage();
+      await source.query(
+        'UPDATE village_identity_fact SET fact_ordinal = 2 WHERE village_id = $1',
+        [id],
+      );
+      const before = await assertionRows(id);
+
+      await patch(id, change(), grantedToken).expect(503);
+      expect(await snapshot(id)).toMatchObject({ revision: 1 });
+      expect(await assertionRows(id)).toEqual(before);
+      expect(await audits(id)).toHaveLength(1);
     });
 
     it('refuses rollback of the VillageUpdated Audit migration and preserves both Audit actions', async () => {
@@ -558,7 +763,10 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
       expect([a.status, b.status].sort()).toEqual([200, 409]);
       expect(await snapshot(id)).toMatchObject({
         revision: 2,
-        names: [a.status === 200 ? 'Concurrent A' : 'Concurrent B'],
+        names: [
+          a.status === 200 ? 'Concurrent A' : 'Concurrent B',
+          'Synthetic Older Name',
+        ],
       });
       const entries = await audits(id);
       expect(entries).toHaveLength(2);
@@ -579,6 +787,7 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
         identityContext: {
           status: 'resolved',
           facts: [
+            ...body().identityContext.facts,
             {
               kind: 'geographic-context',
               description: 'Synthetic staged fact',
@@ -644,9 +853,9 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
 
       expect(stagedVillage).toEqual({
         revision: 2,
-        names: ['Synthetic staged name'],
-        roles: ['current-common'],
-        facts: ['Synthetic staged fact'],
+        names: ['Synthetic staged name', 'Synthetic Older Name'],
+        roles: ['current-common', 'historical'],
+        facts: ['Synthetic place context', 'Synthetic staged fact'],
         affiliation: 'not-applicable',
         proximity: 'known',
         places: ['Synthetic staged place'],

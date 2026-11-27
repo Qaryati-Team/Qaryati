@@ -126,19 +126,11 @@ export class TypeOrmVillageRepository
     if (changed.names) {
       await this.#updateNames(manager, snapshot);
     }
-    if (changed.identityContext) {
-      await manager.upsert(
+    if (changed.appendIdentityFactsFrom !== undefined) {
+      await manager.insert(
         VillageIdentityFactEntity,
-        [...snapshot.identityFacts],
-        {
-          conflictPaths: ['villageId', 'factOrdinal'],
-          skipUpdateIfNoValuesChanged: true,
-        },
+        snapshot.identityFacts.slice(changed.appendIdentityFactsFrom),
       );
-      await manager.delete(VillageIdentityFactEntity, {
-        ...key,
-        factOrdinal: MoreThanOrEqual(snapshot.identityFacts.length),
-      });
     }
     if (changed.affiliation) {
       const { knowledgeState, placeDesignation, placeKind } =
@@ -156,28 +148,21 @@ export class TypeOrmVillageRepository
         throw new Error('Missing Village affiliation.');
     }
     if (changed.proximity) {
-      const updated = await manager.update(
-        VillageGeographicProximityEntity,
-        key,
-        {
-          knowledgeState: snapshot.geographicProximity.knowledgeState,
-        },
-      );
-      if (updated.affected !== 1) throw new Error('Missing Village proximity.');
-      if (snapshot.proximityPlaces.length) {
-        await manager.upsert(
-          VillageProximityPlaceEntity,
-          [...snapshot.proximityPlaces],
-          {
-            conflictPaths: ['villageId', 'placeOrdinal'],
-            skipUpdateIfNoValuesChanged: true,
-          },
+      if (changed.proximity.stateChanged) {
+        const updated = await manager.update(
+          VillageGeographicProximityEntity,
+          key,
+          { knowledgeState: snapshot.geographicProximity.knowledgeState },
         );
+        if (updated.affected !== 1)
+          throw new Error('Missing Village proximity.');
       }
-      await manager.delete(VillageProximityPlaceEntity, {
-        ...key,
-        placeOrdinal: MoreThanOrEqual(snapshot.proximityPlaces.length),
-      });
+      const appendedPlaces = snapshot.proximityPlaces.slice(
+        changed.proximity.appendPlacesFrom,
+      );
+      if (appendedPlaces.length > 0) {
+        await manager.insert(VillageProximityPlaceEntity, appendedPlaces);
+      }
     }
     return true;
   }

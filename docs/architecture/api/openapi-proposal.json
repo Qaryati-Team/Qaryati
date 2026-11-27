@@ -348,7 +348,7 @@
         ],
         "summary": "Revise village context within scoped authority",
         "operationId": "patchVillage",
-        "description": "Implemented UC-005. Requires the exact Village-scoped Edit Village / Geography / Economy W grant in the owning transaction. Material edits commit the next revision and VillageUpdated audit together. An authorized no-op returns the current revision.",
+        "description": "Implemented UC-005. Requires the exact Village-scoped Edit Village / Geography / Economy W grant in the owning transaction. Material edits commit the next revision and VillageUpdated audit together. Existing historical or temporally contextualized names, identity facts and supplied proximity assertions retain their original meaning and order. An authorized no-op returns the current revision.",
         "requestBody": {
           "required": true,
           "description": "Request data; identity/privileges never accepted from client fields.",
@@ -435,7 +435,7 @@
             }
           },
           "422": {
-            "description": "The resulting Village is invalid, the reason is blank, or no semantic field was supplied.",
+            "description": "The resulting Village is invalid, the request would alter a protected assertion, the reason is blank, or no semantic field was supplied.",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -15,6 +15,7 @@ import {
   GeographicProximity,
   IdentityContextKind,
   IdentityResolutionStatus,
+  PlaceReference,
   Village,
   VillageGeography,
   VillageId,
@@ -27,6 +28,20 @@ const id = VillageId.from('synthetic:village');
 const tx = Object.freeze({}) as TransactionContext;
 const actor = Object.freeze({}) as TrustedPrincipal;
 const context = Object.freeze({}) as TrustedExecutionContext;
+const historicalName = {
+  text: 'Historical Name',
+  roles: [VillageNameRole.Historical, VillageNameRole.Alternative],
+  context: {
+    language: 'en',
+    script: 'Latn',
+    temporalContext: 'Archive period',
+  },
+};
+const originalFact = {
+  kind: IdentityContextKind.Place,
+  description: 'Original identity fact',
+};
+const originalPlace = { designation: 'Original nearby place' };
 const command: UpdateVillageCommand = {
   villageId: id.value,
   expectedRevision: 1,
@@ -34,7 +49,7 @@ const command: UpdateVillageCommand = {
   names: [{ text: 'Changed Name', roles: [VillageNameRole.CurrentCommon] }],
 };
 
-function fixture() {
+function fixture(withProtectedAssertions = false) {
   const original = Village.admit({
     id,
     names: [
@@ -42,16 +57,14 @@ function fixture() {
         text: 'Old Name',
         roles: [VillageNameRole.CurrentCommon, VillageNameRole.English],
       }),
+      ...(withProtectedAssertions ? [VillageName.create(historicalName)] : []),
     ],
-    identityContext: VillageIdentityContext.resolved([
-      {
-        kind: IdentityContextKind.Place,
-        description: 'Original identity fact',
-      },
-    ]),
+    identityContext: VillageIdentityContext.resolved([originalFact]),
     geography: VillageGeography.create({
       administrativeAffiliation: AdministrativeAffiliation.unknown(),
-      proximity: GeographicProximity.notApplicable(),
+      proximity: withProtectedAssertions
+        ? GeographicProximity.known([PlaceReference.create(originalPlace)])
+        : GeographicProximity.notApplicable(),
     }),
   });
   const findForUpdate: jest.MockedFunction<
@@ -122,6 +135,142 @@ describe('UpdateVillageHandler', () => {
       reason: command.changeReason,
       transaction: tx,
     });
+  });
+
+  it.each([
+    ['name removal', { names: command.names }],
+    [
+      'name replacement',
+      {
+        names: [...command.names!, { ...historicalName, text: 'Replacement' }],
+      },
+    ],
+    [
+      'name reclassification',
+      {
+        names: [
+          ...command.names!,
+          { ...historicalName, roles: [VillageNameRole.Alternative] },
+        ],
+      },
+    ],
+    [
+      'name context change',
+      {
+        names: [
+          ...command.names!,
+          {
+            ...historicalName,
+            context: {
+              ...historicalName.context,
+              temporalContext: 'Other period',
+            },
+          },
+        ],
+      },
+    ],
+    ['name reorder', { names: [historicalName, ...command.names!] }],
+    [
+      'fact replacement',
+      {
+        identityContext: {
+          status: IdentityResolutionStatus.Resolved,
+          facts: [{ ...originalFact, description: 'Replacement' }],
+        },
+      },
+    ],
+    [
+      'fact removal',
+      {
+        identityContext: {
+          status: IdentityResolutionStatus.Resolved,
+          facts: [],
+        },
+      },
+    ],
+    [
+      'proximity replacement',
+      {
+        geography: {
+          proximity: {
+            state: GeographicKnowledgeState.Known,
+            places: [{ designation: 'Replacement' }],
+          },
+        },
+      },
+    ],
+    [
+      'proximity removal',
+      { geography: { proximity: { state: GeographicKnowledgeState.Unknown } } },
+    ],
+    [
+      'proximity reclassification',
+      {
+        geography: {
+          proximity: {
+            state: GeographicKnowledgeState.NotVerified,
+            places: [originalPlace],
+          },
+        },
+      },
+    ],
+  ] satisfies [string, Partial<UpdateVillageCommand>][])(
+    'rejects %s before persistence or Audit',
+    async (_case, sections) => {
+      const f = fixture(true);
+      await expect(
+        f.handler.execute(
+          { ...command, names: undefined, ...sections },
+          context,
+        ),
+      ).rejects.toMatchObject({ outcome: 'invalid-village' });
+      expect(f.update).not.toHaveBeenCalled();
+      expect(f.appendVillageUpdated).not.toHaveBeenCalled();
+    },
+  );
+
+  it('allows an ordinary name update and appends assertions at new ordinals', async () => {
+    const f = fixture(true);
+    const appendedFact = {
+      kind: IdentityContextKind.GeographicContext,
+      description: 'Additional context',
+    };
+    await expect(
+      f.handler.execute(
+        {
+          ...command,
+          names: [
+            ...command.names!,
+            { ...historicalName, roles: [...historicalName.roles].reverse() },
+          ],
+          identityContext: {
+            status: IdentityResolutionStatus.Resolved,
+            facts: [originalFact, appendedFact],
+          },
+          geography: {
+            proximity: {
+              state: GeographicKnowledgeState.Known,
+              places: [
+                originalPlace,
+                { designation: 'Additional nearby place' },
+              ],
+            },
+          },
+        },
+        context,
+      ),
+    ).resolves.toEqual({ villageId: id, revision: 2 });
+    const [updated, revision, plan, transaction] = f.update.mock.calls[0];
+    expect(updated.identityContext.facts).toEqual([originalFact, appendedFact]);
+    expect(revision).toBe(1);
+    expect(plan).toEqual({
+      names: true,
+      appendIdentityFactsFrom: 1,
+      affiliation: false,
+      proximity: { appendPlacesFrom: 1, stateChanged: false },
+    });
+    expect(transaction).toBe(tx);
+    expect(f.appendVillageUpdated).toHaveBeenCalledTimes(1);
   });
 
   it.each([
