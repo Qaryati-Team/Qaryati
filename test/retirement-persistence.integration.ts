@@ -224,9 +224,13 @@ integration(
       expect(source.options.synchronize).toBe(false);
       expect(source.options.migrationsRun).toBe(false);
       expect(await source.runMigrations()).toHaveLength(0);
-      await expect(source.undoLastMigration()).rejects.toThrow(
-        'Retirement history cannot be removed',
-      );
+      // The merged CurrentMeaning migration is later than Retirement;
+      // exercise the exact protected retirement migration, not whichever
+      // schema TypeORM considers the latest migration after reconciliation.
+      await expect(
+        new KnowledgeRetirement1795530000000().down(),
+      ).rejects.toThrow('Retirement history cannot be removed');
+      expect(await source.runMigrations()).toHaveLength(0);
       expect(
         await source.query(
           'SELECT count(*) FROM knowledge_revision WHERE claim_id=$1',
