@@ -4,18 +4,29 @@ import type { TrustedPrincipal } from '../src/common/application/security-contex
 import { DATABASE_MIGRATIONS } from '../src/database/database-options';
 import { KnowledgeD11Audit1795830000000 } from '../src/modules/audit/infrastructure/knowledge-d11-audit.migration';
 import { PostgresKnowledgeD11Audit } from '../src/modules/audit/infrastructure/postgres-knowledge-d11-audit';
-import { AuthenticationService, SessionIssuer } from '../src/modules/identity/application/authentication';
+import {
+  AuthenticationService,
+  SessionIssuer,
+} from '../src/modules/identity/application/authentication';
 import { IDENTITY_ENTITIES } from '../src/modules/identity/infrastructure/entities';
 import { IdentityStore } from '../src/modules/identity/infrastructure/identity-store';
 import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
-import { KnowledgeClaimId, KnowledgeRevision, KnowledgeStatement } from '../src/modules/knowledge/domain';
+import {
+  KnowledgeClaimId,
+  KnowledgeRevision,
+  KnowledgeStatement,
+} from '../src/modules/knowledge/domain';
 import { KNOWLEDGE_ENTITIES } from '../src/modules/knowledge/infrastructure/persistence/knowledge.entities';
 import { KnowledgeStorage1795160000000 } from '../src/modules/knowledge/infrastructure/persistence/knowledge.migration';
 import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
 import { CitationEvidence1795340000000 } from '../src/modules/sources/infrastructure/persistence/citation-evidence.migration';
 import { SourceId } from '../src/modules/sources/domain';
 import { VillageId } from '../src/modules/village/domain';
-import { seedKnowledgeParents, SYNTHETIC_AUTHOR, SYNTHETIC_EDITOR } from './support/knowledge-production-database';
+import {
+  seedKnowledgeParents,
+  SYNTHETIC_AUTHOR,
+  SYNTHETIC_EDITOR,
+} from './support/knowledge-production-database';
 
 const integration =
   process.env.IDENTITY_TEST_ALLOW_SCHEMA === 'true' ? describe : describe.skip;
@@ -51,7 +62,9 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
       !process.env.DB_USER ||
       !process.env.DB_PASSWORD
     )
-      throw new Error('Knowledge D11 requires a dedicated loopback _test database');
+      throw new Error(
+        'Knowledge D11 requires a dedicated loopback _test database',
+      );
     bootstrap = await new DataSource(config()).initialize();
     await bootstrap.query(`CREATE SCHEMA "${schema}"`);
     source = await new DataSource({
@@ -84,9 +97,16 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
     const authentication = new AuthenticationService(store);
     audit = new PostgresKnowledgeD11Audit(authentication, work);
 
-    async function authenticated(principalId: string): Promise<TrustedPrincipal> {
-      const issued = await new SessionIssuer(store, () => true).issue(principalId, 300000);
-      const result = await authentication.authenticate(`Bearer ${issued.token}`);
+    async function authenticated(
+      principalId: string,
+    ): Promise<TrustedPrincipal> {
+      const issued = await new SessionIssuer(store, () => true).issue(
+        principalId,
+        300000,
+      );
+      const result = await authentication.authenticate(
+        `Bearer ${issued.token}`,
+      );
       if (result.status !== 'authenticated')
         throw new Error('Synthetic authentication failed');
       return result.principal;
@@ -112,7 +132,10 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
       statement: KnowledgeStatement.from(`Synthetic meaning ${number}`),
     });
 
-  const target = (claim: KnowledgeClaimId, action: 'create' | 'material-revision') => ({
+  const target = (
+    claim: KnowledgeClaimId,
+    action: 'create' | 'material-revision',
+  ) => ({
     action,
     claimId: claim,
     villageId: village,
@@ -123,7 +146,10 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
     actorId,
   });
 
-  async function insertClaim(manager: ReturnType<IdentityUnitOfWork['manager']>, claim: KnowledgeClaimId) {
+  async function insertClaim(
+    manager: ReturnType<IdentityUnitOfWork['manager']>,
+    claim: KnowledgeClaimId,
+  ) {
     await manager.query(
       'INSERT INTO knowledge_claim(id,author_principal_id) VALUES($1,$2)',
       [claim.value, SYNTHETIC_AUTHOR],
@@ -143,7 +169,13 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
   ) {
     await manager.query(
       'INSERT INTO knowledge_revision(claim_id,meaning_revision,statement,editor_principal_id,reason) VALUES($1,$2,$3,$4,$5)',
-      [claim.value, number, `Synthetic meaning ${number}`, principal, 'Synthetic history'],
+      [
+        claim.value,
+        number,
+        `Synthetic meaning ${number}`,
+        principal,
+        'Synthetic history',
+      ],
     );
   }
 
@@ -184,7 +216,9 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
     let last: unknown;
     await work.run(async (tx) => {
       const manager = work.manager(tx);
-      first = await manager.query('SELECT pg_backend_pid() AS pid,txid_current()::text AS txid');
+      first = await manager.query(
+        'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
+      );
       await insertClaim(manager, claimId);
       await audit.append(
         target(claimId, 'create'),
@@ -213,7 +247,9 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
         evidence(eventId, SYNTHETIC_AUTHOR),
         tx,
       );
-      last = await manager.query('SELECT pg_backend_pid() AS pid,txid_current()::text AS txid');
+      last = await manager.query(
+        'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
+      );
     });
     expect(last).toEqual(first);
     const rows = await source.query(
@@ -229,7 +265,9 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
       expect(row.claim_id).toBe(claimId.value);
       expect(row.actor_id).toBe(SYNTHETIC_AUTHOR);
       expect(row.village_id).toBe(village.value);
-      expect(new Date(row.occurred_at).getTime()).toBeGreaterThanOrEqual(before - 2000);
+      expect(new Date(row.occurred_at).getTime()).toBeGreaterThanOrEqual(
+        before - 2000,
+      );
     }
     expect(rows[0].citation_event_id).toBe(eventId);
   });
@@ -237,7 +275,9 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
   it.each(['admission-first', 'citation-binding-first'] as const)(
     'rolls back all Knowledge/Citation/Audit writes for two authentic actors in %s order, even when caught',
     async (order) => {
-      const claim = KnowledgeClaimId.from(`synthetic:d11:cross:${randomUUID()}`);
+      const claim = KnowledgeClaimId.from(
+        `synthetic:d11:cross:${randomUUID()}`,
+      );
       const eventId = `${claim.value}:citation`;
       await expect(
         work.run(async (tx) => {
@@ -274,52 +314,77 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
         }),
       ).rejects.toThrow();
       expect(
-        await source.query('SELECT id FROM knowledge_claim WHERE id=$1', [claim.value]),
+        await source.query('SELECT id FROM knowledge_claim WHERE id=$1', [
+          claim.value,
+        ]),
       ).toEqual([]);
       expect(
-        await source.query('SELECT event_id FROM knowledge_citation_event WHERE event_id=$1', [eventId]),
+        await source.query(
+          'SELECT event_id FROM knowledge_citation_event WHERE event_id=$1',
+          [eventId],
+        ),
       ).toEqual([]);
       expect(
-        await source.query('SELECT claim_id FROM knowledge_citation_head WHERE claim_id=$1', [claim.value]),
+        await source.query(
+          'SELECT claim_id FROM knowledge_citation_head WHERE claim_id=$1',
+          [claim.value],
+        ),
       ).toEqual([]);
       expect(
-        await source.query('SELECT id FROM knowledge_d11_audit_event WHERE claim_id=$1', [claim.value]),
+        await source.query(
+          'SELECT id FROM knowledge_d11_audit_event WHERE claim_id=$1',
+          [claim.value],
+        ),
       ).toEqual([]);
     },
   );
 
   it('rejects spoofed application actor and poisons caught failure', async () => {
     const claim = KnowledgeClaimId.from(`synthetic:d11:spoof:${randomUUID()}`);
-    await expect(work.run(async (tx) => {
-      await insertClaim(work.manager(tx), claim);
-      try {
-        await audit.append(
-          target(claim, 'create'),
-          revision(claim, 1),
-          actor(author, SYNTHETIC_EDITOR),
-          'Spoofed actorId',
-          tx,
-        );
-      } catch {
-        // A valid principal cannot assert another principalId.
-      }
-    })).rejects.toThrow();
-    expect(await source.query('SELECT id FROM knowledge_claim WHERE id=$1', [claim.value])).toEqual([]);
+    await expect(
+      work.run(async (tx) => {
+        await insertClaim(work.manager(tx), claim);
+        try {
+          await audit.append(
+            target(claim, 'create'),
+            revision(claim, 1),
+            actor(author, SYNTHETIC_EDITOR),
+            'Spoofed actorId',
+            tx,
+          );
+        } catch {
+          // A valid principal cannot assert another principalId.
+        }
+      }),
+    ).rejects.toThrow();
+    expect(
+      await source.query('SELECT id FROM knowledge_claim WHERE id=$1', [
+        claim.value,
+      ]),
+    ).toEqual([]);
   });
 
   it('forbids wrong typed Knowledge revision/Village target and rolls back the owner transaction', async () => {
-    const claim = KnowledgeClaimId.from(`synthetic:d11:bad-revision:${randomUUID()}`);
-    await expect(work.run(async (tx) => {
-      await insertClaim(work.manager(tx), claim);
-      await audit.append(
-        target(claim, 'material-revision'),
-        revision(claim, 2),
-        actor(author, SYNTHETIC_AUTHOR),
-        'Revision not stored',
-        tx,
-      );
-    })).rejects.toThrow('Required Knowledge revision D11 Audit failed.');
-    expect(await source.query('SELECT id FROM knowledge_claim WHERE id=$1', [claim.value])).toEqual([]);
+    const claim = KnowledgeClaimId.from(
+      `synthetic:d11:bad-revision:${randomUUID()}`,
+    );
+    await expect(
+      work.run(async (tx) => {
+        await insertClaim(work.manager(tx), claim);
+        await audit.append(
+          target(claim, 'material-revision'),
+          revision(claim, 2),
+          actor(author, SYNTHETIC_AUTHOR),
+          'Revision not stored',
+          tx,
+        );
+      }),
+    ).rejects.toThrow('Required Knowledge revision D11 Audit failed.');
+    expect(
+      await source.query('SELECT id FROM knowledge_claim WHERE id=$1', [
+        claim.value,
+      ]),
+    ).toEqual([]);
   });
 
   it('enforces PostgreSQL FK and immutable event retention and refuses destructive down', async () => {
@@ -339,30 +404,38 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
       await expect(source.query(sql)).rejects.toMatchObject({
         driverError: { code: '55000' },
       });
-    await expect(
-      new KnowledgeD11Audit1795830000000().down(),
-    ).rejects.toThrow('retention migration');
+    await expect(new KnowledgeD11Audit1795830000000().down()).rejects.toThrow(
+      'retention migration',
+    );
     expect(await source.runMigrations()).toHaveLength(0);
   });
 
   it('blocks unsupported Population Citation and poisons transaction', async () => {
-    const claim = KnowledgeClaimId.from(`synthetic:d11:unsupported:${randomUUID()}`);
-    await expect(work.run(async (tx) => {
-      await insertClaim(work.manager(tx), claim);
-      try {
-        await audit.appendPopulation(
-          {
-            kind: 'population',
-            observationId: { value: 'synthetic:unknown' } as never,
-            villageId: village,
-          },
-          evidence('synthetic:unrelated', SYNTHETIC_AUTHOR),
-          tx,
-        );
-      } catch {
-        // Fail closed even if the caller ignores unsupported action.
-      }
-    })).rejects.toThrow();
-    expect(await source.query('SELECT id FROM knowledge_claim WHERE id=$1', [claim.value])).toEqual([]);
+    const claim = KnowledgeClaimId.from(
+      `synthetic:d11:unsupported:${randomUUID()}`,
+    );
+    await expect(
+      work.run(async (tx) => {
+        await insertClaim(work.manager(tx), claim);
+        try {
+          await audit.appendPopulation(
+            {
+              kind: 'population',
+              observationId: { value: 'synthetic:unknown' } as never,
+              villageId: village,
+            },
+            evidence('synthetic:unrelated', SYNTHETIC_AUTHOR),
+            tx,
+          );
+        } catch {
+          // Fail closed even if the caller ignores unsupported action.
+        }
+      }),
+    ).rejects.toThrow();
+    expect(
+      await source.query('SELECT id FROM knowledge_claim WHERE id=$1', [
+        claim.value,
+      ]),
+    ).toEqual([]);
   });
 });
