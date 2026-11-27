@@ -1,0 +1,489 @@
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import { DataSource } from 'typeorm';
+import { DATABASE_MIGRATIONS } from '../src/database/database-options';
+import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
+import {
+  AdmitPopulationObservationHandler,
+  type AdmitPopulationObservationCommand,
+  type ReservedPopulationTarget,
+  type TrustedExecutionContext,
+  type TrustedPrincipal,
+} from '../src/modules/population/application';
+import {
+  PopulationContextEvidenceAssessment,
+  PopulationObservationId,
+  PopulationReferencePeriodPrecision,
+  PopulationSubmissionIntent,
+} from '../src/modules/population/domain';
+import { InitialPopulationUnitOfWork } from '../src/modules/population/infrastructure/initial-population-unit-of-work';
+import {
+  POPULATION_ENTITIES,
+  TypeOrmPopulationObservationRepository,
+} from '../src/modules/population/infrastructure/persistence';
+import { SourceId } from '../src/modules/sources/domain/source-id';
+import { villageHttpCleanupSteps, runCleanup } from './support/cleanup';
+import { OwnedTestSchema } from './support/owned-test-schema';
+
+const profile = {
+  schemaPrefix: 'pop_initial_test_',
+  markerPrefix: 'qaryati-pop-initial-owner:',
+};
+const describePostgres =
+  process.env.POPULATION_INITIAL_TEST_ALLOW_SCHEMA === 'true'
+    ? describe
+    : describe.skip;
+const principal = Object.freeze({}) as TrustedPrincipal;
+const context = Object.freeze({}) as TrustedExecutionContext;
+const village = 'synthetic-village';
+const command: AdmitPopulationObservationCommand = {
+  intent: PopulationSubmissionIntent.NewObservation,
+  villageId: village,
+  count: '123',
+  referencePeriod: {
+    state: 'known',
+    value: '2000',
+    precision: PopulationReferencePeriodPrecision.Year,
+  },
+  source: {
+    state: 'traceable',
+    sourceReference: 'asserted reference',
+    citationContext: 'asserted context',
+  },
+  contextualEvidence: PopulationContextEvidenceAssessment.Sufficient,
+  changeReason: 'Synthetic admission',
+};
+
+type Failure =
+  | 'admission-audit'
+  | 'citation-audit'
+  | 'consumption'
+  | 'final-consumption'
+  | 'final-source-use'
+  | 'caught-statement'
+  | 'caught-final-statement'
+  | 'caught-participant';
+
+function signal<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+describePostgres('Initial Population orchestration on PostgreSQL', () => {
+  const schema = profile.schemaPrefix + randomUUID().replaceAll('-', '');
+  let bootstrap: DataSource | undefined;
+  let owned: OwnedTestSchema | undefined;
+  let source: DataSource;
+  let work: IdentityUnitOfWork;
+
+  beforeAll(async () => {
+    const { DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD } = process.env;
+    const port = Number(DB_PORT);
+    if (
+      DB_HOST !== '127.0.0.1' ||
+      !Number.isInteger(port) ||
+      port < 1 ||
+      port > 65535 ||
+      DB_NAME !== 'qaryati_pop_initial_test' ||
+      DB_USER !== 'qaryati_test_user' ||
+      !DB_PASSWORD
+    ) {
+      throw new Error(
+        'Initial Population tests require the dedicated loopback qaryati_pop_initial_test database and restricted test role.',
+      );
+    }
+    const options = {
+      type: 'postgres' as const,
+      host: DB_HOST,
+      port,
+      database: DB_NAME,
+      username: DB_USER,
+      password: DB_PASSWORD,
+      synchronize: false,
+      migrationsRun: false,
+      logging: false as const,
+      connectTimeoutMS: 3000,
+    };
+    bootstrap = await new DataSource(options).initialize();
+    expect(
+      await bootstrap.query(`
+      SELECT current_database() AS db, current_user AS role,
+        (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls
+          OR has_schema_privilege('public','CREATE')) AS elevated
+      FROM pg_roles WHERE rolname = current_user
+    `),
+    ).toEqual([{ db: DB_NAME, role: DB_USER, elevated: false }]);
+    owned = new OwnedTestSchema(bootstrap, schema, profile);
+    await owned.create();
+    source = await new DataSource({
+      ...options,
+      schema,
+      entities: [...POPULATION_ENTITIES],
+      migrations: [...DATABASE_MIGRATIONS],
+      extra: {
+        options: `-c search_path=${schema}`,
+        max: 6,
+        statement_timeout: 7000,
+      },
+    }).initialize();
+    await source.runMigrations();
+    work = new IdentityUnitOfWork(source);
+    await source.transaction(async (manager) => {
+      await manager.query("INSERT INTO village VALUES ($1, 'resolved')", [
+        village,
+      ]);
+      await manager.query(
+        "INSERT INTO village_name (village_id, name_ordinal, name_text) VALUES ($1, 0, 'Synthetic Village')",
+        [village],
+      );
+      await manager.query(
+        "INSERT INTO village_name_role VALUES ($1, 0, 'current-common')",
+        [village],
+      );
+      await manager.query(
+        "INSERT INTO village_identity_fact VALUES ($1, 0, 'place', 'Synthetic context')",
+        [village],
+      );
+      await manager.query(
+        "INSERT INTO village_administrative_affiliation (village_id, knowledge_state) VALUES ($1, 'unknown')",
+        [village],
+      );
+      await manager.query(
+        "INSERT INTO village_geographic_proximity VALUES ($1, 'unknown')",
+        [village],
+      );
+    });
+    // These tables model provider effects only inside the owned test schema.
+    await source.query(`
+      CREATE TABLE fixture_reservation (
+        id text PRIMARY KEY, observation_id text NOT NULL UNIQUE,
+        village_id text NOT NULL, source_id text NOT NULL,
+        expires_at timestamptz NOT NULL, revoked boolean NOT NULL,
+        consumed boolean NOT NULL DEFAULT false
+      );
+      CREATE TABLE fixture_citation_event (
+        id text PRIMARY KEY, observation_id text NOT NULL REFERENCES population_observation(id),
+        source_id text NOT NULL
+      );
+      CREATE TABLE fixture_evidence_head (
+        observation_id text PRIMARY KEY REFERENCES population_observation(id),
+        version integer NOT NULL CHECK (version = 1)
+      );
+      CREATE TABLE fixture_citation_audit (
+        event_id text PRIMARY KEY REFERENCES fixture_citation_event(id)
+      );
+      CREATE TABLE fixture_admission_audit (
+        observation_id text PRIMARY KEY REFERENCES population_observation(id)
+      );
+    `);
+  }, 30000);
+
+  afterAll(() =>
+    runCleanup(villageHttpCleanupSteps({ source, owned, bootstrap })),
+  );
+
+  async function fixture(
+    options: {
+      state?: 'expired' | 'revoked';
+      failure?: Failure;
+      onLockAttempt?: (backend: number) => void;
+      onFinalCheck?: () => Promise<void>;
+    } = {},
+  ) {
+    const handler = new AdmitPopulationObservationHandler({
+      principalResolver: {
+        resolve: async () => ({ status: 'resolved', principal }),
+      },
+      // Canonical Population W is covered by the existing authorization suite.
+      authorization: { authorizeForCommit: async () => ({ effect: 'allow' }) },
+      unitOfWork: new InitialPopulationUnitOfWork(work),
+      idSupplier: { next: () => PopulationObservationId.from(randomUUID()) },
+      repository: new TypeOrmPopulationObservationRepository(work),
+      initialAdmission: {
+        reservation: {
+          async lockAndAuthorize(binding, tx) {
+            const manager = work.manager(tx);
+            if (options.onLockAttempt) {
+              const [{ pid }] = await manager.query<{ pid: number }[]>(
+                'SELECT pg_backend_pid() AS pid',
+              );
+              options.onLockAttempt(pid);
+            }
+            await manager.query(
+              'SELECT id FROM fixture_reservation WHERE id = $1 FOR UPDATE',
+              [binding.reservationId],
+            );
+            const [available] = await manager.query<unknown[]>(
+              `
+              SELECT id FROM fixture_reservation
+              WHERE id = $1 AND observation_id = $2 AND village_id = $3 AND source_id = $4
+                AND expires_at > clock_timestamp() AND NOT revoked AND NOT consumed
+            `,
+              [
+                binding.reservationId,
+                binding.observationId.value,
+                binding.villageId.value,
+                binding.sourceId.value,
+              ],
+            );
+            return available
+              ? { status: 'locked', binding }
+              : { status: 'denied' };
+          },
+          async stageConsumption(binding, tx) {
+            const manager = work.manager(tx);
+            const [changed] = await manager.query<[{ id: string }[], number]>(
+              `
+              UPDATE fixture_reservation SET consumed = true WHERE id = $1 AND NOT consumed RETURNING id
+            `,
+              [binding.reservationId],
+            );
+            if (
+              changed[0]?.id !== binding.reservationId ||
+              options.failure === 'consumption'
+            ) {
+              throw new Error('Synthetic consumption failed.');
+            }
+            return async () => {
+              await options.onFinalCheck?.();
+              if (options.failure === 'caught-final-statement') {
+                try {
+                  await manager.query('SELECT 1 / 0');
+                } catch {
+                  return true;
+                }
+              }
+              if (options.failure === 'final-consumption') return false;
+              const [valid] = await manager.query<unknown[]>(
+                `
+                SELECT id FROM fixture_reservation
+                WHERE id = $1 AND observation_id = $2 AND village_id = $3 AND source_id = $4
+                  AND expires_at > clock_timestamp() AND NOT revoked AND consumed
+              `,
+                [
+                  binding.reservationId,
+                  binding.observationId.value,
+                  binding.villageId.value,
+                  binding.sourceId.value,
+                ],
+              );
+              return Boolean(valid);
+            };
+          },
+        },
+        citation: {
+          async prepare(binding) {
+            return {
+              status: 'prepared',
+              binding,
+              recheck: async () => options.failure !== 'final-source-use',
+            };
+          },
+          async appendInitial(prepared, observation, expected, txReason, tx) {
+            expect(expected).toBe(0);
+            expect(prepared.binding.observationId.value).toBe(
+              observation.id.value,
+            );
+            expect(prepared.binding.villageId.value).toBe(
+              observation.villageId.value,
+            );
+            expect(txReason).toBe(command.changeReason);
+            const manager = work.manager(tx);
+            const eventId = randomUUID();
+            await manager.query(
+              'INSERT INTO fixture_citation_event VALUES ($1, $2, $3)',
+              [eventId, observation.id.value, prepared.binding.sourceId.value],
+            );
+            await manager.query(
+              'INSERT INTO fixture_evidence_head VALUES ($1, 1)',
+              [observation.id.value],
+            );
+            await manager.query(
+              'INSERT INTO fixture_citation_audit VALUES ($1)',
+              [eventId],
+            );
+            if (options.failure === 'citation-audit')
+              throw new Error('Synthetic Citation Audit failure.');
+            return {
+              kind: 'population-citation-event',
+              eventId,
+              evidenceVersion: 1,
+            };
+          },
+        },
+      },
+      audit: {
+        async appendObservationAdmitted({ target, transaction }) {
+          const manager = work.manager(transaction);
+          await manager.query(
+            'INSERT INTO fixture_admission_audit VALUES ($1)',
+            [target.id.value],
+          );
+          if (options.failure === 'admission-audit')
+            throw new Error('Synthetic Admission Audit failure.');
+          if (options.failure === 'caught-statement') {
+            try {
+              await manager.query('SELECT 1 / 0');
+            } catch {
+              // The owning work detects the aborted SQL transaction.
+            }
+          }
+          if (options.failure === 'caught-participant') {
+            try {
+              throw new Error('Synthetic required participant failed.');
+            } catch {
+              work.deny(transaction);
+            }
+          }
+        },
+      },
+    });
+    const target: ReservedPopulationTarget = {
+      reservationId: randomUUID(),
+      observationId: handler.allocateInitialObservationId(),
+      sourceId: SourceId.from('typed-source'),
+    };
+    await source.query(
+      `
+      INSERT INTO fixture_reservation (id, observation_id, village_id, source_id, expires_at, revoked)
+      VALUES ($1, $2, $3, $4, clock_timestamp() + ($5::integer * interval '1 minute'), $6)
+    `,
+      [
+        target.reservationId,
+        target.observationId.value,
+        village,
+        target.sourceId.value,
+        options.state === 'expired' ? -1 : 5,
+        options.state === 'revoked',
+      ],
+    );
+    return {
+      target,
+      run: () => handler.executeReserved(command, context, target),
+    };
+  }
+
+  async function effects(target: ReservedPopulationTarget) {
+    const [result] = await source.query<unknown[]>(
+      `
+      SELECT consumed,
+        (SELECT count(*)::int FROM population_observation WHERE id = $1) AS observations,
+        (SELECT count(*)::int FROM fixture_citation_event WHERE observation_id = $1) AS citations,
+        (SELECT count(*)::int FROM fixture_evidence_head WHERE observation_id = $1) AS heads,
+        (SELECT count(*)::int FROM fixture_admission_audit WHERE observation_id = $1) AS admission_audits,
+        (SELECT count(*)::int FROM fixture_citation_audit a
+         JOIN fixture_citation_event e ON e.id = a.event_id WHERE e.observation_id = $1) AS citation_audits
+      FROM fixture_reservation WHERE id = $2
+    `,
+      [target.observationId.value, target.reservationId],
+    );
+    return result;
+  }
+  function expectedEffects(n: number) {
+    return {
+      consumed: Boolean(n),
+      observations: n,
+      citations: n,
+      heads: n,
+      admission_audits: n,
+      citation_audits: n,
+    };
+  }
+
+  it('commits the actual citation identity and admits exactly once on replay', async () => {
+    const f = await fixture();
+    const result = await f.run();
+    expect(await effects(f.target)).toEqual(expectedEffects(1));
+    expect(
+      await source.query(
+        'SELECT source_id FROM fixture_citation_event WHERE id = $1 AND observation_id = $2',
+        [result.citation.eventId, f.target.observationId.value],
+      ),
+    ).toEqual([{ source_id: f.target.sourceId.value }]);
+    await expect(f.run()).rejects.toMatchObject({ outcome: 'not-authorized' });
+    expect(await effects(f.target)).toEqual(expectedEffects(1));
+  });
+
+  it.each(['expired', 'revoked'] as const)(
+    'denies a %s reservation without effects',
+    async (state) => {
+      const f = await fixture({ state });
+      await expect(f.run()).rejects.toMatchObject({
+        outcome: 'not-authorized',
+      });
+      expect(await effects(f.target)).toEqual(expectedEffects(0));
+    },
+  );
+
+  it.each<Failure>([
+    'admission-audit',
+    'citation-audit',
+    'consumption',
+    'final-consumption',
+    'final-source-use',
+    'caught-statement',
+    'caught-final-statement',
+    'caught-participant',
+  ])('rolls back every effect on %s failure', async (failure) => {
+    const f = await fixture({ failure });
+    await expect(f.run()).rejects.toMatchObject({ outcome: 'unavailable' });
+    expect(await effects(f.target)).toEqual(expectedEffects(0));
+  });
+
+  it('serializes two attempts on one reservation and returns success only after commit', async () => {
+    const secondBackend = signal<number>();
+    const finalCheck = signal<void>();
+    const release = signal<void>();
+    let attempts = 0;
+    const f = await fixture({
+      onLockAttempt: (backend) => {
+        attempts += 1;
+        if (attempts === 2) secondBackend.resolve(backend);
+      },
+      onFinalCheck: async () => {
+        finalCheck.resolve();
+        await release.promise;
+      },
+    });
+    const first = f.run();
+    // Attach rejection handlers before waiting on either concurrent operation.
+    const settledFirst = Promise.allSettled([first]);
+    let settledSecond:
+      | Promise<PromiseSettledResult<Awaited<ReturnType<typeof f.run>>>[]>
+      | undefined;
+    try {
+      await finalCheck.promise;
+      settledSecond = Promise.allSettled([f.run()]);
+      const backend = await secondBackend.promise;
+      const until = Date.now() + 3000;
+      let blocked = false;
+      do {
+        const [row] = await source.query<{ blocked: boolean }[]>(
+          'SELECT cardinality(pg_blocking_pids($1)) > 0 AS blocked',
+          [backend],
+        );
+        blocked = row.blocked;
+        if (!blocked) await delay(20);
+      } while (!blocked && Date.now() < until);
+      expect(blocked).toBe(true);
+      expect(await effects(f.target)).toEqual(expectedEffects(0));
+    } finally {
+      release.resolve();
+      await settledFirst;
+      await settledSecond;
+    }
+    expect(await settledFirst).toEqual([
+      expect.objectContaining({ status: 'fulfilled' }),
+    ]);
+    expect(await settledSecond).toEqual([
+      {
+        status: 'rejected',
+        reason: expect.objectContaining({ outcome: 'not-authorized' }),
+      },
+    ]);
+    expect(await effects(f.target)).toEqual(expectedEffects(1));
+  }, 12000);
+});

@@ -59,6 +59,53 @@ It is **not** a verified `SourceId`, a citation evidence event, a source-rights
 (U04) decision or a publication permission. No accepted Source identity or
 evidence contract links Population to `sources`, so no source FK exists yet.
 
+## Reserved initial admission
+
+The unregistered Member 2 orchestration for [Issue #71](https://github.com/Qaryati-Team/Qaryati/issues/71)
+adds `allocateInitialObservationId()` and `executeReserved()` to the internal
+Population boundary. A trusted host preallocates the native ID before the
+protected transaction and passes that same ID, the typed Source ID and the
+independently issued reservation identifier. The asserted source context is
+preserved separately. The standalone POP-02 behavior remains available for
+the existing isolated composition. A handler composed with reservation
+participation requires the reserved path for new writes.
+
+1. Resolve the trusted principal with the existing resolver. In the owning
+   transaction, the canonical Population W adapter locks IAM and checks the
+   live session, principal and exact Village grant. SEC-02 rechecks that
+   authority before commit.
+2. Lock the reservation and require the provider to validate its original
+   exact-object Source Attribution W grant. Match the returned reservation
+   against the principal, Village, Source, observation, purpose and reservation
+   identifier supplied to the use case.
+3. Prepare Citation participation with independent Source-use approval before
+   protected Source lookup or insertion. Insert the reserved observation,
+   verify its persisted Village association, and append initial Citation
+   Evidence from head 0 to 1 with its required typed Audit.
+4. Append the separate mandatory Admission Audit and stage single-use
+   consumption. The providers supply required pure final rechecks for
+   Source-use and the exact staged consumption. The Member 2 transaction
+   adapter registers them in the existing SEC-02 final phase after deferred
+   constraints and verifies the PostgreSQL transaction stays live.
+5. Return the actual Citation event identity only after the owner commits.
+   The use case never retries an uncertain commit.
+
+All participants must use the same physical transaction and poison it on
+caught required failures. Synthetic providers prove orchestration and
+rollback in tests. Runtime activation requires Member 1's trusted reservation
+and original-grant provider, Member 3's pre-insert Source-use and initial
+Citation participants, and Member 4's real typed Audit providers. U01/F04,
+U04 and U02 remain separate gates. Unknown-period admission stays fail-closed
+pending authoritative D08 evidence. An unknown-source assertion also cannot
+use this reserved path because the accepted Citation contract requires an
+exact Source binding.
+
+The dedicated PostgreSQL suite requires `POPULATION_INITIAL_TEST_ALLOW_SCHEMA=true`,
+the existing `DB_*` variables, a disposable loopback `qaryati_pop_initial_test`
+database and the restricted `qaryati_test_user` role with schema creation only
+in the dedicated database. Run it with
+`npm run test:integration -- --runTestsByPath test/population-initial-admission.integration.ts`.
+
 ## Persistence
 
 `PopulationObservationPersistence1794780000000` is a forward-only migration,
