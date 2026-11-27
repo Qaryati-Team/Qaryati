@@ -1,0 +1,117 @@
+# PERF-01 — local, synthetic-only k6 harness
+
+This harness covers an isolated health smoke test for NFR-016 / CON-009 and [Issue #29](https://github.com/Qaryati-Team/Qaryati/issues/29).
+
+| Work                        | Status   |
+| --------------------------- | -------- |
+| Harness implementation      | Complete |
+| Live k6 health smoke        | Pending  |
+| Read-heavy workload         | Deferred |
+| Full performance baseline   | Pending  |
+| Evidence-based optimization | Pending  |
+
+## Workloads and safety guards
+
+- **Smoke** sends `GET /api/v1/health`. It verifies that k6 can exercise the running backend and its database readiness check.
+- **Read** remains deferred. The Village list rejects `limit=10` and Population history has no public route. Keep both read approval assertions unset until both routes, an eligible synthetic Village, and U02-approved public projections are available.
+- **Write** sends `POST /api/v1/villages` and persists synthetic Village and `VillageCreated` Audit rows. It requires both `PERF_WRITES_APPROVED=yes` and `PERF_UNDERSTAND_MUTATIONS=yes`, plus an independently authorized, synthetic test-only Contributor session. Supply its `PERF_WRITE_BEARER` through a private process environment and keep it out of command arguments, Git, and logs. The harness has no grant or session provisioning.
+
+Every workload requires `PERF_RUN_OPT_IN=yes`, `PERF_SYNTHETIC_ONLY=yes`, a unique `PERF_RUN_ID`, and a `PERF_DB_NAME` ending in `_test`. The database name is an operator assertion. Verify the running application's database session before testing. Targets are loopback HTTP origins with explicit ports, redirects are disabled, and HTTP(S)/ALL_PROXY variables in either case are rejected. Runs are bounded to 1–3 VUs and 5–30 seconds with a 0.5-second pause per iteration. Configuration errors omit environment values.
+
+## Reproduce the isolated smoke on Linux
+
+Use a fresh checkout without a `.env` file. Install locked Node dependencies with `npm ci` and build with `npm run build`. Install k6 from [Grafana's installation guide](https://grafana.com/docs/k6/latest/set-up/install-k6/) and make PostgreSQL 18 server/client tools, k6, `curl`, `openssl`, `ip`, and `ss` available on `PATH`. Record `git rev-parse HEAD`, `node --version`, `postgres --version`, and `k6 version`.
+
+From the repository root as a regular user on a Linux host that supports unprivileged user and network namespaces, open a Bash session with a clean environment and a private network namespace. The API binds all interfaces by default, so bring up loopback as the only interface in this namespace.
+
+```bash
+env -i PATH="$PATH" HOME="$HOME" TERM="${TERM:-dumb}" \
+  unshare --user --map-current-user --net --keep-caps bash --noprofile --norc
+```
+
+In that shell, run the following block. It creates a new PostgreSQL cluster and a dedicated database, without copying or seeding any data.
+
+```bash
+set -euo pipefail
+set +x
+umask 077
+test ! -e .env
+ip link set lo up
+test "$(ls /sys/class/net)" = lo
+
+run_id="smoke_$(openssl rand -hex 6)"
+perf_dir=$(mktemp -d /tmp/qaryati-perf.XXXXXXXX)
+pgdata="$perf_dir/pgdata"
+app_pid=
+cleanup() {
+  if [[ -n "$app_pid" ]]; then
+    kill -TERM "$app_pid" 2>/dev/null || true
+    wait "$app_pid" || true
+  fi
+  if [[ -f "$pgdata/postmaster.pid" ]]; then
+    pg_ctl -D "$pgdata" -m fast -w stop || return 1
+  fi
+  [[ "$perf_dir" == /tmp/qaryati-perf.* && -O "$perf_dir" ]] || return 1
+  rm -rf -- "$perf_dir"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+export DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=qaryati_perf_app
+export DB_NAME="qaryati_${run_id}_test"
+export DB_PASSWORD="$(openssl rand -hex 24)"
+export NODE_ENV=test PORT=3000
+
+initdb -D "$pgdata" -U qaryati_perf_admin --auth-local=trust --auth-host=scram-sha-256
+pg_ctl -D "$pgdata" -l "$perf_dir/postgres.log" \
+  -o "-h 127.0.0.1 -p $DB_PORT -k $perf_dir -c log_min_error_statement=panic" -w start
+admin=(psql -X -h "$perf_dir" -p "$DB_PORT" -U qaryati_perf_admin -d postgres -v ON_ERROR_STOP=1)
+"${admin[@]}" -v db="$DB_NAME" <<'SQL'
+\getenv app_password DB_PASSWORD
+CREATE ROLE qaryati_perf_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+  NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD :'app_password';
+CREATE DATABASE :"db" OWNER qaryati_perf_app TEMPLATE template0;
+REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC;
+REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
+SQL
+
+npm run migration:run
+PGAPPNAME="qaryati-perf-$run_id" node dist/main.js > "$perf_dir/api.log" 2>&1 &
+app_pid=$!
+health=$(curl --noproxy '*' --retry 10 --retry-connrefused --retry-delay 1 \
+  --max-time 3 --fail --silent --show-error --write-out '|%{http_code}' \
+  http://127.0.0.1:3000/api/v1/health)
+test "$health" = '{"status":"ok","database":"up"}|200'
+printf 'Readiness %s\n' "$health"
+
+# Inspect PostgreSQL from its private admin socket after the API health call.
+observed=$("${admin[@]}" -At -v db="$DB_NAME" -v app="qaryati-perf-$run_id" <<'SQL'
+SELECT datname, usename, client_addr, client_port, pid
+FROM pg_stat_activity
+WHERE datname = :'db' AND usename = 'qaryati_perf_app'
+  AND application_name = :'app' AND client_addr = '127.0.0.1'
+  AND backend_type = 'client backend' AND query = 'SELECT 1'
+ORDER BY query_start DESC LIMIT 1;
+SQL
+)
+test -n "$observed"
+printf 'PostgreSQL session (database|role|client address|client port|backend PID)\n%s\n' "$observed"
+client_port=$(cut -d '|' -f 4 <<< "$observed")
+ss -Hntp "sport = :$client_port and dport = :$DB_PORT" | grep -F "pid=$app_pid,"
+
+env -i PATH="$PATH" HOME="$perf_dir" PERF_RUN_OPT_IN=yes PERF_SYNTHETIC_ONLY=yes \
+  PERF_MODE=smoke PERF_BASE_URL=http://127.0.0.1:3000 PERF_DB_NAME="$DB_NAME" \
+  PERF_RUN_ID="$run_id" PERF_VUS=1 PERF_SECONDS=10 \
+  k6 run --no-usage-report perf/k6/run.js
+```
+
+Save only the sanitized k6 summary and exit code. Exit the namespace shell to stop the application and the test cluster and remove the temporary cluster directory. The cleanup trap stops PostgreSQL before removing the directory and leaves it in place if stopping fails. Recreate the database by running the procedure in a new namespace, which allocates a fresh directory and database name. Scope cleanup to the temporary cluster created and verified for that run. For an authorized synthetic write run, use a freshly prepared disposable database and the same whole-cluster cleanup after the run to remove persisted Village and Audit rows.
+
+## Interpreting results
+
+The correctness thresholds require `checks: rate>0.999` and `perf_unexpected_error: rate<0.001`. Report request counts and rate from `http_reqs`, HTTP failures from `http_req_failed`, and latency from `http_req_duration`. `perf_successful_operations` counts responses accepted by the workload checks. The harness sets no latency or throughput target.
+
+The repository's Node and Jest guards exercise configuration and JavaScript syntax without a live target. The redirect guard is a static regression. The health run measures the readiness route only. A business workload baseline requires approved read routes and projections, representative synthetic fixtures, and at least three comparable runs. Use query plans, timings and resource observations to motivate an optimization, then rerun the same workload and correctness/security regressions. PERF-01 and Issue #29 remain open.
+
+[k6 metrics](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/) · [Thresholds](https://grafana.com/docs/k6/latest/using-k6/thresholds/) · [Constant VUs](https://grafana.com/docs/k6/latest/using-k6/scenarios/executors/constant-vus/)
