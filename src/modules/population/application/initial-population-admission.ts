@@ -1,7 +1,11 @@
 import type { TransactionContext } from '../../../common/application/security-context';
 import { SourceId } from '../../sources/domain/source-id';
 import { VillageId } from '../../village/domain';
-import { PopulationObservation, PopulationObservationId } from '../domain';
+import {
+  PopulationObservation,
+  PopulationObservationId,
+  PopulationRejectionReason,
+} from '../domain';
 import {
   AdmitPopulationObservationError,
   AdmitPopulationObservationResult,
@@ -13,6 +17,16 @@ import type {
   InitialPopulationTransactions,
   ReservedPopulationTarget,
 } from './initial-population-admission.ports';
+import type {
+  PopulationAssessmentCandidate,
+  PopulationContextualEvidenceAssessmentPort,
+  PreparedPopulationEvidence,
+} from './population-contextual-evidence-assessment.ports';
+
+interface InitialAssessment {
+  readonly candidate: PopulationAssessmentCandidate;
+  readonly assessor: PopulationContextualEvidenceAssessmentPort;
+}
 
 export interface AdmitReservedPopulationObservationResult extends AdmitPopulationObservationResult {
   readonly citation: InitialPopulationCitationReceipt;
@@ -38,6 +52,7 @@ export async function prepareInitialPopulationAdmission(
   binding: InitialPopulationBinding,
   transaction: TransactionContext,
   register: InitialPopulationTransactions['registerFinalRecheck'],
+  assessment?: InitialAssessment,
 ) {
   const locked = await reservation.lockAndAuthorize(binding, transaction);
   if (locked.status !== 'locked') throw failure(locked.status);
@@ -63,6 +78,15 @@ export async function prepareInitialPopulationAdmission(
   }
   register(transaction, prepared.recheck);
 
+  const assessmentRecheck = assessment
+    ? await prepareAssessment(
+        assessment,
+        prepared.evidence,
+        binding,
+        transaction,
+      )
+    : undefined;
+
   return {
     async append(
       observation: PopulationObservation,
@@ -83,7 +107,13 @@ export async function prepareInitialPopulationAdmission(
       ) {
         throw failure('unavailable');
       }
-      return Object.freeze({ kind, eventId, evidenceVersion });
+      const receipt = Object.freeze({ kind, eventId, evidenceVersion });
+      if (assessmentRecheck) {
+        register(transaction, () =>
+          assessmentRecheck(prepared.evidence, receipt),
+        );
+      }
+      return receipt;
     },
     async consume(): Promise<void> {
       const recheck = await reservation.stageConsumption(binding, transaction);
@@ -91,6 +121,46 @@ export async function prepareInitialPopulationAdmission(
       register(transaction, recheck);
     },
   };
+}
+
+async function prepareAssessment(
+  { candidate, assessor }: InitialAssessment,
+  evidence: PreparedPopulationEvidence | undefined,
+  binding: InitialPopulationBinding,
+  transaction: TransactionContext,
+) {
+  if (
+    !evidence ||
+    !Object.isFrozen(evidence) ||
+    evidence.binding !== binding ||
+    evidence.transaction !== transaction ||
+    !evidence.snapshot ||
+    typeof evidence.snapshot !== 'object'
+  ) {
+    throw failure('unavailable');
+  }
+
+  const request = Object.freeze({ binding, candidate, evidence, transaction });
+  const decision = await assessor.assess(request);
+  if (decision?.status === 'insufficient') {
+    throw new AdmitPopulationObservationError(
+      'rejected-observation',
+      PopulationRejectionReason.InsufficientContext,
+    );
+  }
+  if (decision?.status === 'denied') throw failure('denied');
+  if (decision?.status !== 'sufficient' || decision.request !== request) {
+    throw failure('unavailable');
+  }
+  const proof = decision.proof;
+  if (!proof || typeof proof !== 'object') throw failure('unavailable');
+
+  return async (
+    currentEvidence: typeof evidence | undefined,
+    receipt: InitialPopulationCitationReceipt,
+  ): Promise<boolean> =>
+    currentEvidence === evidence &&
+    (await assessor.recheck(request, proof, receipt)) === true;
 }
 
 function failure(

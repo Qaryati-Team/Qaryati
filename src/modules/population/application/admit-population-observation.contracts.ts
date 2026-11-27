@@ -40,7 +40,7 @@ export interface AdmitPopulationObservationCommand {
   readonly source: AdmitPopulationSource;
   /**
    * Untrusted caller assertion, not an authoritative evidence assessment. It
-   * can never admit an unknown reference period through this command.
+   * never supplies PA-08 sufficiency for a new unknown-period observation.
    */
   readonly contextualEvidence: PopulationContextEvidenceAssessment;
   readonly definition?: string;
