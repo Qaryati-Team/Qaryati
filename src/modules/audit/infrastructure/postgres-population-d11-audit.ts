@@ -1,8 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import type { TransactionContext, TrustedPrincipal } from '../../../common/application/security-context';
+import type {
+  TransactionContext,
+  TrustedPrincipal,
+} from '../../../common/application/security-context';
 import { AuthenticationService } from '../../identity/application/authentication';
 import { IdentityUnitOfWork } from '../../identity/infrastructure/unit-of-work';
-import { PopulationObservation, PopulationObservationId } from '../../population/domain';
+import {
+  PopulationObservation,
+  PopulationObservationId,
+} from '../../population/domain';
 import type {
   PopulationObservationAdmittedAuditInput,
   PopulationObservationAudit,
@@ -101,9 +107,15 @@ export class PostgresPopulationD11Audit
            JOIN population_observation o ON o.id=e.observation_id
           WHERE e.event_id=$1 AND e.observation_id=$2 AND o.village_id=$3
             AND e.actor_id=$4`,
-        [event.eventId, target.observationId.value, target.villageId.value, actor],
+        [
+          event.eventId,
+          target.observationId.value,
+          target.villageId.value,
+          actor,
+        ],
       );
-      if (rows.length !== 1) throw new Error('Unmatched Citation/Village/actor');
+      if (rows.length !== 1)
+        throw new Error('Unmatched Citation/Village/actor');
       await manager.query(
         `INSERT INTO population_d11_audit_event
           (id,action,citation_event_id,actor_id,reason)
@@ -123,19 +135,25 @@ export class PostgresPopulationD11Audit
     tx: TransactionContext,
   ): Promise<void> {
     this.poison(tx);
-    throw new Error('Knowledge Citation D11 requires its own reviewed provider.');
+    throw new Error(
+      'Knowledge Citation D11 requires its own reviewed provider.',
+    );
   }
 
   private activeManager(tx: TransactionContext) {
     const manager = this.work.manager(tx);
-    if (!manager.queryRunner?.isTransactionActive || manager.queryRunner.isReleased)
+    if (
+      !manager.queryRunner?.isTransactionActive ||
+      manager.queryRunner.isReleased
+    )
       throw new Error('Audit transaction inactive');
     return manager;
   }
 
   private human(principal: TrustedPrincipal): string {
     const actor = this.auth.actor(principal);
-    if (!actor || actor.kind !== 'human') throw new Error('Trusted human required');
+    if (!actor || actor.kind !== 'human')
+      throw new Error('Trusted human required');
     return actor.id;
   }
 
