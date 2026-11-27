@@ -10,6 +10,7 @@ import type {
 import type {
   CitationPersistenceAudit,
   CitationStorageEvent,
+  KnowledgeCitationTarget,
   PopulationCitationTarget,
 } from '../../sources/application/citation-persistence.ports';
 import { VillageId } from '../../village/domain';
@@ -116,7 +117,12 @@ export class PostgresPopulationD11Audit
   }
 
   /** Unsupported Knowledge actions must not silently reuse Population Audit. */
-  async appendKnowledge(): Promise<void> {
+  async appendKnowledge(
+    _target: KnowledgeCitationTarget,
+    _event: CitationStorageEvent,
+    tx: TransactionContext,
+  ): Promise<void> {
+    this.poison(tx);
     throw new Error('Knowledge Citation D11 requires its own reviewed provider.');
   }
 
