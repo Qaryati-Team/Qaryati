@@ -388,12 +388,8 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
   });
 
   it('rejects direct SQL creation/revision inversion and each independently valid mismatched Citation field', async () => {
-    const claimA = KnowledgeClaimId.from(
-      `synthetic:d11:sql-a:${randomUUID()}`,
-    );
-    const claimB = KnowledgeClaimId.from(
-      `synthetic:d11:sql-b:${randomUUID()}`,
-    );
+    const claimA = KnowledgeClaimId.from(`synthetic:d11:sql-a:${randomUUID()}`);
+    const claimB = KnowledgeClaimId.from(`synthetic:d11:sql-b:${randomUUID()}`);
     const eventId = `synthetic:d11:sql-citation:${randomUUID()}`;
     await work.run(async (tx) => {
       const manager = work.manager(tx);
@@ -486,7 +482,7 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
     ]);
     expect(
       await source.query(
-        "SELECT claim_id,meaning_revision,village_id,actor_id FROM knowledge_d11_audit_event WHERE citation_event_id=$1",
+        'SELECT claim_id,meaning_revision,village_id,actor_id FROM knowledge_d11_audit_event WHERE citation_event_id=$1',
         [eventId],
       ),
     ).toEqual([
