@@ -101,7 +101,11 @@ integration(
       source = await new DataSource({
         ...settings(),
         schema,
-        entities: [...IDENTITY_ENTITIES, KnowledgeRetirementEntity, KnowledgeCurrentMeaningEntity],
+        entities: [
+          ...IDENTITY_ENTITIES,
+          KnowledgeRetirementEntity,
+          KnowledgeCurrentMeaningEntity,
+        ],
         migrations: [
           ...DATABASE_MIGRATIONS,
           KnowledgeStorage1795160000000,
@@ -670,10 +674,12 @@ integration(
 
     it('composes the real current meaning provider with retirement inside one physical UnitOfWork and closed-registration reentry', async () => {
       const authority = {
-        authorize: jest.fn(async (_request: unknown, tx: TransactionContext) => {
-          work.manager(tx);
-          return true; // Synthetic accepted authority fixture, never a runtime grant.
-        }),
+        authorize: jest.fn(
+          async (_request: unknown, tx: TransactionContext) => {
+            work.manager(tx);
+            return true; // Synthetic accepted authority fixture, never a runtime grant.
+          },
+        ),
         recheck: jest.fn(async (_request: unknown, tx: TransactionContext) => {
           work.manager(tx);
           return true;
