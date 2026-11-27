@@ -10,7 +10,9 @@ export class PopulationD11Audit1795820000000 implements MigrationInterface {
 
   async up(runner: QueryRunner): Promise<void> {
     if (!runner.isTransactionActive)
-      throw new Error('Population D11 migration requires an explicit transaction.');
+      throw new Error(
+        'Population D11 migration requires an explicit transaction.',
+      );
     await runner.query(`
       CREATE TABLE population_d11_audit_event (
         id uuid CONSTRAINT pk_population_d11_audit PRIMARY KEY,
@@ -67,6 +69,8 @@ export class PopulationD11Audit1795820000000 implements MigrationInterface {
   }
 
   async down(): Promise<void> {
-    throw new Error('Protected Population D11 history requires separately reviewed retention migration.');
+    throw new Error(
+      'Protected Population D11 history requires separately reviewed retention migration.',
+    );
   }
 }
