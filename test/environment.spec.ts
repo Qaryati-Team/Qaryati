@@ -50,7 +50,7 @@ describe('Environment and database configuration', () => {
       logging: false,
     });
     expect(databaseOptions(config).entities).toHaveLength(12);
-    expect(databaseOptions(config).migrations).toHaveLength(5);
+    expect(databaseOptions(config).migrations).toHaveLength(7);
   });
 
   it('registers migrations with unique timestamps in execution order', () => {
@@ -66,6 +66,8 @@ describe('Environment and database configuration', () => {
       'VillageNameRoleIntegrity1794760000000',
       'AuditVillageCreated1794770000000',
       'PopulationObservationPersistence1794780000000',
+      'VillageRevision1795800000000',
+      'VillageUpdatedAudit1795810000000',
     ]);
   });
 });

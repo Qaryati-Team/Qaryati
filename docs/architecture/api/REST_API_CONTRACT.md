@@ -1,9 +1,9 @@
 # Phase 3 Step 3.4 — REST API Design and Contract Review
 
-- **Status:** The whole contract still requires owner/team review. [Village creation](#21-implemented-post-apiv1villages) is implemented for synthetic sessions and grants. [Village list and detail](#22-fail-closed-village-reads) are implemented with public disclosure blocked by U02. The other 15 OpenAPI operations remain proposals.
+- [Village creation](#21-implemented-post-apiv1villages) and [Village updates](#23-protected-village-updates) are implemented and verified with synthetic sessions and grants. [Village list and detail](#22-fail-closed-village-reads) remain fail-closed pending U02. The other 14 OpenAPI operations remain proposals and the overall contract remains under review.
 - **Date:** November 6, 2026
 - **E13 tool decision (November 8, 2026):** Project Owner explicitly selected **API-Dog** for documentation and approved the focused API-refinement direction M3-D10. The **exact 16-operation contract, schema fields and client credential flow remain PROPOSED**, and no API-Dog import or endpoint test has been performed. [E13 decision](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
-- **Design artifact:** [OpenAPI 3.1 JSON draft](openapi-proposal.json) (machine-readable, 14 path templates / 18 candidate operations / 33 schema definitions after optional W-scoped citation-state read refinement and the implemented `VillageCreationReceipt` and `ProblemResponse` schemas). It is a **design specification**; for the one implemented operation it records the actual behavior, and it is not itself application code.
+- The [OpenAPI 3.1 JSON draft](openapi-proposal.json) defines 14 path templates and 18 operations. It records the protected Village write contracts and retains candidate contracts for later review.
 - **Authority:** [E12 restricted Phase 3 design authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md), already human-merged as PR #10.
 - **Related designs:** [ADR-001](../adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [Component architecture](../COMPONENT_AND_MODULE_ARCHITECTURE.md), [ADR-002](../adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md), [proposed ERD](../DATABASE_ERD_AND_DATA_INTEGRITY.md); **all remain PROPOSED unless an actual adoption decision is separately recorded.**
 - **Domain authority:** [D01–D16](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [37 PA + 56 PM cases](../../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md), [15 UCs](../../analysis/USE_CASES.md). CON-004 mandates `/api/v1`; CON-008 requires **API-Dog or an agreed equivalent**—export/import tooling decision is still pending.
@@ -14,7 +14,7 @@ This proposes REST contracts for the existing seven logical modules: village/geo
 
 **Critical constraints:** U01 actual scope/grant appointments are missing; U02 has no field-level public approval; U04 has no real-source rights clearance or accepted fully evidenced deferral; U05/full Phase 2 Exit remain incomplete. The Village routes use synthetic fixtures for positive verification. Privileged G/T_C paths and real-content imports remain blocked.
 
-An `R` cell in the canonical permission matrix denotes a potentially eligible public resource. Public list/detail responses require a narrowly approved D15 field-level projection and fail closed without one. Eligible public reads are anonymous. Protected `W/V/S/T_C/G` actions require independently authenticated and properly scoped authority. E13 selected opaque bearer credentials with revocable server-side sessions. The global `AuthenticationGuard` implements bearer verification for `POST /api/v1/villages` as described by the OpenAPI `ProposedBearer` scheme. Token issuance, login, principal provisioning and real grants require further implementation and approval (U01). ADR-003 still decides the remaining auth flow details.
+An `R` cell in the canonical permission matrix denotes a potentially eligible public resource. Public list/detail responses require a narrowly approved D15 field-level projection and fail closed without one. Eligible public reads are anonymous. Protected `W/V/S/T_C/G` actions require independently authenticated and properly scoped authority. E13 selected opaque bearer credentials with revocable server-side sessions. The global `AuthenticationGuard` verifies these sessions for Village POST and PATCH. Token issuance, login, principal provisioning and real grants require further implementation and approval (U01). ADR-003 still decides the remaining auth flow details.
 
 ## 2. Endpoint and permission matrix
 
@@ -25,7 +25,7 @@ Every path begins `/api/v1`. The table enumerates **all 18 operations in the Ope
 | GET | `/villages` | [Fail-closed list](#22-fail-closed-village-reads). Proposed search/filter/sort/cursor semantics require review. | UC-001 |
 | POST | `/villages` | **IMPLEMENTED** ([§2.1](#21-implemented-post-apiv1villages)): `W` creation scope; D01/D02 identifiable context + name; D11 audit | UC-004 |
 | GET | `/villages/{villageId}` | [Fail-closed detail](#22-fail-closed-village-reads) by opaque Village ID | UC-002 |
-| PATCH | `/villages/{villageId}` | `W` and `expectedRevision`; D07 geography/context; D11 audit | UC-005 |
+| PATCH | `/villages/{villageId}` | [Protected update](#23-protected-village-updates) with exact Village W, expected revision and atomic D11 audit | UC-005 |
 | GET | `/villages/{villageId}/population-observations` | All eligible independent history, conflicts and incomplete context | UC-003 |
 | POST | `/villages/{villageId}/population-observations` | `W`; D08 admission and duplicate/evidence rule; atomic audit | UC-006/012 |
 | GET | `/villages/{villageId}/population-observations/{observationId}` | Public-eligible single observation and permitted citations | UC-003 |
@@ -49,7 +49,7 @@ No standalone `/conflict-resolutions` or `/enrichment` route: UC-012 conflict/in
 
 ## 2.1 Implemented: `POST /api/v1/villages`
 
-This is the only implemented operation. `VillageController` (`src/modules/village/interface/http/`) is a thin adapter over the existing `CreateVillageHandler`. Admission, authorization, persistence and audit are unchanged and stay in the application layer.
+`VillageController` (`src/modules/village/interface/http/`) is a thin adapter over `CreateVillageHandler`. The handler coordinates admission, authorization, persistence and Audit.
 
 ### Request
 
@@ -139,6 +139,39 @@ and the standard `DB_*` connection variables for a disposable loopback
 permission to create an isolated schema and no public schema creation
 privilege. The suite skips without opt-in. Run it with
 `npm run test:integration -- --runTestsByPath test/village-read.integration.ts`.
+
+### 2.3 Protected Village updates
+
+`PATCH /api/v1/villages/{villageId}` requires a valid bearer session,
+`expectedRevision` from 1 to 2,147,483,647, and a nonblank `changeReason`.
+Supply at least one semantic section. `names` replaces the ordered name
+collection, and `identityContext` replaces the resolved identity facts.
+`geography.administrativeAffiliation` and `geography.proximity` can be
+replaced independently. Omitted sections retain their current values.
+These structured sections replace the draft's free-form affiliation and
+relationship lists, which could not preserve the Domain Core's separate
+knowledge states. No independent geographic relationship collection is
+written by this endpoint.
+
+The exact `Edit Village / Geography / Economy` W grant for `Village Information`
+must match the path Village. Authorization runs inside the update transaction
+and is rechecked before commit. An authorized material change returns
+`200` with only `villageId` and the new `revision`. A semantic no-op has
+the same receipt with the current revision and adds no Audit event.
+Both responses use `Cache-Control: no-store`.
+
+Errors use `application/problem+json`. Status `400` covers invalid request
+shape or identifier, `401` covers authentication, and `403` covers policy
+denial. An authorized missing target is `404`. A stale revision is `409`,
+including when the supplied change would otherwise be a no-op. An invalid
+resulting snapshot, blank reason or absent semantic change is `422`.
+An unavailable persistence, Audit or final authorization dependency
+returns a generic `503`. Actor, grants, timestamps, verification,
+classification and publication decisions are excluded from the DTO.
+
+This slice provides implementation evidence for Issue #27 using synthetic
+sessions and grants. U01/F04 provisioning, U02 public field eligibility,
+Phase 2 Exit and final M3 acceptance remain open.
 
 ## 3. Request and response schemas
 
@@ -257,9 +290,9 @@ This is a proposed response, **not a live API response or measured test**. Avoid
 - Cursor must be bound to the approved query, scope, stable tie-breaker and the selected consistency strategy. An invalid cursor has a safe validation failure; a protected item's existence is not disclosed through 403/404 distinctions.
 - For a claim associated with several villages, any nested village route validates that the claim belongs to the selected village **and** that the caller is authorized for that exact context. No implication that rights granted for one village expose other village contexts.
 - A writer who submits `expectedEvidenceVersion` must obtain it from an **authorized** operation/receipt. Existing `PopulationWriteReceipt`/`KnowledgeWriteReceipt` schemas carry heads after an accepted write, while public `PopulationView`/`KnowledgeView` never expose them. This refinement **proposes two OPTIONAL** authenticated `GET .../citation-state` helpers for a contributor who lost the prior receipt; both require the canonical **Maintain Source Attribution W** operation plus exact type/village/object scope. They return only `revision` and `evidenceVersion` with proposed `Cache-Control: no-store`, and **do not** implement G inspection of protected audit/evidence. No new mandatory domain role, standalone source-catalog workflow or real grant is created.
-- **E13 selected opaque bearer + revocable server-side session as the technical direction.** Bearer verification against revocable server-side sessions is implemented by `AuthenticationGuard` for `POST /api/v1/villages` only. Actual principal provisioning, a session-issuance interface, credential policy and the security mapping of the other operations still undergo detailed review. No credentials or scopes are issued by documentation.
+- **E13 selected opaque bearer + revocable server-side session as the technical direction.** `AuthenticationGuard` verifies bearer sessions for Village POST and PATCH. Actual principal provisioning, a session-issuance interface, credential policy and the security mapping of future operations still undergo detailed review.
 
-**Access nuance:** These two candidate citation-state GETs are **not anonymous R**. Route method alone does not imply public access: their OpenAPI security requires the E13-selected bearer-session authentication (implemented today only for `POST /api/v1/villages`; these GETs are not implemented) and an actual exact D09 **W Maintain Source Attribution** grant. The protected metadata is not citation content and never bypasses U01/U02/U04 restrictions. 401/403/404 should be privacy-safe and 200 must not expose existence across village boundaries. Any human M3 rejection of these optional GET hosts should be recorded before final API approval.
+The two proposed citation-state GETs require the E13-selected bearer session and the exact D09 **W Maintain Source Attribution** grant. U01/U02/U04 restrictions apply to the protected metadata. Responses must preserve privacy across Village boundaries. Record the team's disposition of these optional hosts before final API approval.
 
 ## 6. Authentication, scopes and sensitive operations
 
@@ -304,7 +337,7 @@ All cases currently remain **NOT EXECUTED — SPECIFICATION ONLY**, except the `
 - **Data types:** accept exact decimal strings for count, a precise reference period union, version conflict behavior, validation/error semantics and safe cursor format.
 - **API documentation tooling:** use **E13-selected API-Dog** for eventual approved OpenAPI import and review; this OpenAPI draft can be imported by tools that support OpenAPI 3.1, but generating it does not itself satisfy a documented tool agreement.
 - **External provider:** choose a genuinely useful provider, host workflow, rate/retry/fallback design and actual U04 source-rights clearance before use.
-- **Governance:** formal Phase 2 Exit still **NOT READY/FAIL**; U01/U02/U04/U05 operational evidence unresolved. Under the E17-A2 activation, only `POST /api/v1/villages` has been implemented; every other operation remains a design proposal, and E17-A2 does not mark Phase 2 or M3 PASS or grant real privileges.
+- Formal Phase 2 Exit remains **NOT READY/FAIL**. U01/U02/U04/U05 operational evidence and final M3 acceptance are outstanding. The implemented Village operations are listed in section 2.
 
 **Decision gate:** A reviewer checks the proposed operations (all except the implemented `POST /api/v1/villages`) against the adopted UCs/policies, confirms no new mandatory workflow or accidental disclosure, and explicitly accepts or revises the contract. **Do not treat the proposed operations as accepted until the required separate decisions are recorded; implementing them follows the E17-A2 process and the security and U01/U02/U04 constraints above.**
 

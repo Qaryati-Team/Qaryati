@@ -1,20 +1,35 @@
 import { AuthenticationService } from '../application/authentication';
-import { ImportantChangeEvidence } from '../application/important-change-evidence';
+import {
+  ImportantChangeEvidence,
+  VillageChangeAction,
+} from '../application/important-change-evidence';
 import { IdentityUnitOfWork } from './unit-of-work';
 import type {
   VillageAudit,
   VillageCreatedAuditInput,
 } from '../../village/application/create-village.ports';
+import type { VillageUpdateAudit } from '../../village/application/update-village';
 
 /** No persistence, clock, independent commit or best-effort fallback lives here. */
-export class VillageAuditBridge implements VillageAudit {
+export class VillageAuditBridge implements VillageAudit, VillageUpdateAudit {
   constructor(
     private readonly authentication: AuthenticationService,
     private readonly work: IdentityUnitOfWork,
     private readonly evidence?: ImportantChangeEvidence,
   ) {}
 
-  async appendVillageCreated(input: VillageCreatedAuditInput): Promise<void> {
+  appendVillageCreated(input: VillageCreatedAuditInput): Promise<void> {
+    return this.append('VillageCreated', input);
+  }
+
+  appendVillageUpdated(input: VillageCreatedAuditInput): Promise<void> {
+    return this.append('VillageUpdated', input);
+  }
+
+  private async append(
+    action: VillageChangeAction,
+    input: VillageCreatedAuditInput,
+  ): Promise<void> {
     // Reject foreign/closed handles before calling any external collaborator.
     this.work.manager(input.transaction);
     try {
@@ -26,7 +41,7 @@ export class VillageAuditBridge implements VillageAudit {
         throw new Error('Required audit dependency unavailable.');
       await this.evidence.append(
         Object.freeze({
-          action: 'VillageCreated',
+          action,
           target: Object.freeze({ kind: 'Village', id: input.target.id.value }),
           actor: input.actor,
           reason: input.reason,

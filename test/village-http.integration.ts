@@ -25,11 +25,11 @@ import {
 class IsolatedDatabaseModule {}
 
 /**
- * POST /api/v1/villages end to end against real PostgreSQL: real guard,
- * session store, CreateVillagePolicy, TypeORM repository and AuditModule.
+ * Village POST and PATCH against real PostgreSQL with the actual guard,
+ * session store, scoped policy, TypeORM repository and AuditModule.
  * Synthetic principals, grants and sessions only, in a disposable schema.
  */
-describe('POST /api/v1/villages on real PostgreSQL (synthetic identities)', () => {
+describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () => {
   const schema = `village_http_test_${randomUUID().replaceAll('-', '')}`;
   let bootstrap: DataSource;
   let owned: OwnedTestSchema | undefined;
@@ -38,6 +38,7 @@ describe('POST /api/v1/villages on real PostgreSQL (synthetic identities)', () =
   let grantedId: string;
   let grantedToken: string;
   let ungrantedToken: string;
+  let legacyVillageId: string;
 
   const body = () => ({
     names: [
@@ -118,8 +119,11 @@ describe('POST /api/v1/villages on real PostgreSQL (synthetic identities)', () =
         statement_timeout: 5000,
       },
     }).initialize();
+    const patchMigrations = source.migrations.splice(
+      DATABASE_MIGRATIONS.length - 2,
+    );
     expect(await source.runMigrations()).toHaveLength(
-      DATABASE_MIGRATIONS.length,
+      DATABASE_MIGRATIONS.length - 2,
     );
 
     grantedId = await addPrincipal();
@@ -164,6 +168,16 @@ describe('POST /api/v1/villages on real PostgreSQL (synthetic identities)', () =
     });
     configureApp(app);
     await app.init();
+    const legacy = await post(body(), grantedToken).expect(201);
+    legacyVillageId = legacy.body.villageId as string;
+    source.migrations.push(...patchMigrations);
+    expect(
+      (await source.runMigrations()).map((migration) => migration.name),
+    ).toEqual([
+      'VillageRevision1795800000000',
+      'VillageUpdatedAudit1795810000000',
+    ]);
+    expect(await source.runMigrations()).toHaveLength(0);
   }, 30000);
 
   // Shared teardown: every step runs even if an earlier one fails; failures
@@ -172,6 +186,352 @@ describe('POST /api/v1/villages on real PostgreSQL (synthetic identities)', () =
   afterAll(() =>
     runCleanup(villageHttpCleanupSteps({ app, source, owned, bootstrap })),
   );
+
+  describe('protected Village PATCH', () => {
+    const change = (
+      text = 'Synthetic Revised Village',
+      expectedRevision = 1,
+    ) => ({
+      expectedRevision,
+      changeReason: 'Synthetic revision',
+      names: [{ text, roles: ['current-common'] }],
+    });
+
+    const patch = (id: string, payload: object, token?: string) => {
+      const call = request(app.getHttpServer()).patch(
+        `/api/v1/villages/${encodeURIComponent(id)}`,
+      );
+      if (token) call.set('Authorization', `Bearer ${token}`);
+      return call.send(payload);
+    };
+
+    async function editableVillage() {
+      const {
+        body: { villageId },
+      } = await post(body(), grantedToken).expect(201);
+      const id = villageId as string;
+      await grantEdit(id);
+      return id;
+    }
+
+    async function grantEdit(
+      id: string,
+      options: { expired?: boolean; revoked?: boolean } = {},
+    ) {
+      await source.query(
+        `
+        INSERT INTO iam_authority
+          (id, "principalId", responsibility, operation, permission, "informationType",
+            scope, "validFrom", "expiresAt", revoked)
+        VALUES ($1, $2, 'Contributor', 'Edit Village / Geography / Economy', 'W',
+          'Village Information', $3::jsonb, $4, $5, $6)
+      `,
+        [
+          randomUUID(),
+          grantedId,
+          JSON.stringify({ kind: 'village', villageId: id }),
+          new Date(Date.now() - 60000),
+          new Date(Date.now() + (options.expired ? -1000 : 300000)),
+          options.revoked ?? false,
+        ],
+      );
+    }
+
+    async function snapshot(id: string) {
+      const [row] = await source.query(
+        `
+        SELECT revision,
+          (SELECT jsonb_agg(name_text ORDER BY name_ordinal) FROM village_name WHERE village_id = $1) AS names,
+          (SELECT jsonb_agg(role_code ORDER BY name_ordinal, role_code) FROM village_name_role WHERE village_id = $1) AS roles,
+          (SELECT jsonb_agg(description ORDER BY fact_ordinal) FROM village_identity_fact WHERE village_id = $1) AS facts,
+          (SELECT knowledge_state FROM village_administrative_affiliation WHERE village_id = $1) AS affiliation,
+          (SELECT knowledge_state FROM village_geographic_proximity WHERE village_id = $1) AS proximity,
+          (SELECT jsonb_agg(designation ORDER BY place_ordinal) FROM village_geographic_proximity_place WHERE village_id = $1) AS places
+        FROM village WHERE id = $1
+      `,
+        [id],
+      );
+      return row;
+    }
+
+    const audits = (id: string) =>
+      source.query(
+        `
+      SELECT action, actor_id, reason FROM change_audit_event
+      WHERE village_id = $1 ORDER BY action
+    `,
+        [id],
+      );
+
+    it('backfills an existing Village without losing earlier Audit and keeps database constraints', async () => {
+      expect(await snapshot(legacyVillageId)).toMatchObject({
+        revision: 1,
+        names: ['Synthetic HTTP Village', 'Synthetic Older Name'],
+      });
+      expect(await audits(legacyVillageId)).toEqual([
+        {
+          action: 'VillageCreated',
+          actor_id: grantedId,
+          reason: 'Synthetic HTTP admission',
+        },
+      ]);
+      await expect(
+        source.query('UPDATE village SET revision = 0 WHERE id = $1', [
+          legacyVillageId,
+        ]),
+      ).rejects.toMatchObject({ driverError: { code: '23514' } });
+      await expect(
+        source.query(
+          "UPDATE change_audit_event SET reason = 'rewrite' WHERE village_id = $1",
+          [legacyVillageId],
+        ),
+      ).rejects.toMatchObject({ driverError: { code: '55000' } });
+    });
+
+    it('returns 401 for missing and invalid authentication and 403 for wrong or missing W', async () => {
+      const id = await editableVillage();
+      const {
+        body: { villageId: other },
+      } = await post(body(), grantedToken).expect(201);
+      await patch(id, change()).expect(401);
+      await patch(id, change(), 'invalid-synthetic-token').expect(401);
+      await patch(id, change(), ungrantedToken)
+        .set('x-actor-id', grantedId)
+        .expect(403);
+      await patch(other, change(), grantedToken).expect(403);
+      expect(await snapshot(id)).toMatchObject({ revision: 1 });
+      expect(await snapshot(other)).toMatchObject({ revision: 1 });
+    });
+
+    it.each(['expired', 'revoked'] as const)(
+      'denies a %s exact grant with no update',
+      async (state) => {
+        const {
+          body: { villageId: id },
+        } = await post(body(), grantedToken).expect(201);
+        await grantEdit(id, { [state]: true });
+        await patch(id, change(), grantedToken).expect(403);
+        expect(await snapshot(id)).toMatchObject({ revision: 1 });
+      },
+    );
+
+    it('rejects invalid shape, injected fields and invalid semantic changes', async () => {
+      const id = await editableVillage();
+      for (const key of [
+        'actorId',
+        'principalId',
+        'scope',
+        'grant',
+        'verified',
+        'classification',
+        'occurredAt',
+        'publish',
+        'revision',
+      ]) {
+        await patch(
+          id,
+          { ...change(), [key]: 'synthetic' },
+          grantedToken,
+        ).expect(400);
+      }
+      await patch(
+        id,
+        { ...change(), expectedRevision: '1' },
+        grantedToken,
+      ).expect(400);
+      await patch(
+        id,
+        { ...change(), expectedRevision: 0 },
+        grantedToken,
+      ).expect(400);
+      await patch(
+        id,
+        {
+          ...change(),
+          names: [{ ...change().names[0], principalId: 'synthetic' }],
+        },
+        grantedToken,
+      ).expect(400);
+      await patch(
+        id,
+        {
+          ...change(),
+          geography: { proximity: { state: 'unknown', places: [] } },
+        },
+        grantedToken,
+      ).expect(400);
+      await patch(id, { ...change(), changeReason: ' ' }, grantedToken).expect(
+        422,
+      );
+      await patch(id, { ...change(), names: [] }, grantedToken).expect(422);
+      await patch(
+        id,
+        { expectedRevision: 1, changeReason: 'Reason' },
+        grantedToken,
+      ).expect(422);
+      expect(await snapshot(id)).toMatchObject({ revision: 1 });
+      expect(await audits(id)).toHaveLength(1);
+    });
+
+    it('returns 404 for an authorized absent ID and 409 for a stale revision', async () => {
+      const id = await editableVillage();
+      const missing = 'absent-synthetic-village';
+      await patch(missing, change(), grantedToken).expect(403);
+      await grantEdit(missing);
+      await patch(missing, change(), grantedToken)
+        .expect('Content-Type', /problem\+json/)
+        .expect(404);
+      await patch(id, change('Stale', 2), grantedToken).expect(409);
+      expect(await snapshot(id)).toMatchObject({ revision: 1 });
+      expect(await audits(id)).toHaveLength(1);
+    });
+
+    it('returns only the update receipt and preserves prior facts, roles and explicit geography', async () => {
+      const id = await editableVillage();
+      await patch(
+        id,
+        {
+          expectedRevision: 1,
+          changeReason: 'Synthetic geography change',
+          geography: {
+            administrativeAffiliation: { state: 'not-applicable' },
+            proximity: {
+              state: 'not-verified',
+              places: [{ designation: 'Synthetic nearby place' }],
+            },
+          },
+        },
+        grantedToken,
+      )
+        .expect('Cache-Control', 'no-store')
+        .expect(200, { villageId: id, revision: 2 });
+      expect(await snapshot(id)).toEqual({
+        revision: 2,
+        names: ['Synthetic HTTP Village', 'Synthetic Older Name'],
+        roles: ['current-common', 'historical'],
+        facts: ['Synthetic place context'],
+        affiliation: 'not-applicable',
+        proximity: 'not-verified',
+        places: ['Synthetic nearby place'],
+      });
+      await patch(
+        id,
+        {
+          ...change('Synthetic New Name', 2),
+          identityContext: {
+            status: 'resolved',
+            facts: [
+              {
+                kind: 'geographic-context',
+                description: 'Synthetic updated context',
+              },
+            ],
+          },
+          geography: { proximity: { state: 'unknown' } },
+        },
+        grantedToken,
+      ).expect(200, { villageId: id, revision: 3 });
+      expect(await snapshot(id)).toEqual({
+        revision: 3,
+        names: ['Synthetic New Name'],
+        roles: ['current-common'],
+        facts: ['Synthetic updated context'],
+        affiliation: 'not-applicable',
+        proximity: 'unknown',
+        places: null,
+      });
+      expect(await audits(id)).toEqual(
+        expect.arrayContaining([
+          {
+            action: 'VillageCreated',
+            actor_id: grantedId,
+            reason: 'Synthetic HTTP admission',
+          },
+          {
+            action: 'VillageUpdated',
+            actor_id: grantedId,
+            reason: 'Synthetic geography change',
+          },
+          {
+            action: 'VillageUpdated',
+            actor_id: grantedId,
+            reason: 'Synthetic revision',
+          },
+        ]),
+      );
+    });
+
+    it('keeps the revision and Audit count for a semantic no-op', async () => {
+      const id = await editableVillage();
+      await patch(
+        id,
+        {
+          expectedRevision: 1,
+          changeReason: 'Same state',
+          geography: { proximity: { state: 'unknown' } },
+        },
+        grantedToken,
+      ).expect(200, { villageId: id, revision: 1 });
+      expect(await audits(id)).toHaveLength(1);
+    });
+
+    it('commits exactly one concurrent revision and one update Audit', async () => {
+      const id = await editableVillage();
+      const [a, b] = await Promise.all([
+        patch(id, change('Concurrent A'), grantedToken),
+        patch(id, change('Concurrent B'), grantedToken),
+      ]);
+      expect([a.status, b.status].sort()).toEqual([200, 409]);
+      expect(await snapshot(id)).toMatchObject({
+        revision: 2,
+        names: [a.status === 200 ? 'Concurrent A' : 'Concurrent B'],
+      });
+      const entries = await audits(id);
+      expect(entries).toHaveLength(2);
+      expect(entries[1]).toMatchObject({
+        action: 'VillageUpdated',
+        actor_id: grantedId,
+      });
+    });
+
+    it('rolls back both revision and child writes when the real Audit insert fails', async () => {
+      const id = await editableVillage();
+      const before = await snapshot(id);
+      await source.query(`
+        CREATE FUNCTION fixture_reject_update_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          RAISE EXCEPTION 'private synthetic Audit diagnostic';
+        END;
+        $$;
+        CREATE TRIGGER fixture_force_update_audit_failure BEFORE INSERT ON change_audit_event
+          FOR EACH ROW WHEN (NEW.action = 'VillageUpdated' AND NEW.reason = 'Synthetic forced audit failure')
+          EXECUTE FUNCTION fixture_reject_update_audit();
+      `);
+      const response = await patch(
+        id,
+        {
+          ...change(),
+          changeReason: 'Synthetic forced audit failure',
+          geography: {
+            proximity: {
+              state: 'known',
+              places: [{ designation: 'Synthetic attempted place' }],
+            },
+          },
+        },
+        grantedToken,
+      )
+        .expect('Content-Type', /problem\+json/)
+        .expect(503);
+      expect(JSON.stringify(response.body)).not.toContain('diagnostic');
+      expect(await snapshot(id)).toEqual(before);
+      expect(await audits(id)).toHaveLength(1);
+      await patch(id, change(), grantedToken).expect(200, {
+        villageId: id,
+        revision: 2,
+      });
+    });
+  });
 
   it('creates the Village and its VillageCreated audit atomically (201)', async () => {
     const before = await counts();

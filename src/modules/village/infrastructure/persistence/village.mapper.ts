@@ -21,9 +21,13 @@ import {
   VillageProximityPlaceRow,
   VillageRow,
 } from './village.entities';
+import {
+  MAX_VILLAGE_REVISION,
+  type VersionedVillage,
+} from '../../application/update-village';
 
 export interface VillagePersistenceSnapshot {
-  readonly village: VillageRow;
+  readonly village: Omit<VillageRow, 'revision'>;
   readonly names: readonly VillageNameRow[];
   readonly nameRoles: readonly VillageNameRoleRow[];
   readonly identityFacts: readonly VillageIdentityFactRow[];
@@ -40,6 +44,20 @@ export class VillagePersistenceMappingError extends Error {
 }
 
 export class VillagePersistenceMapper {
+  static toVersionedDomain(
+    snapshot: VillagePersistenceSnapshot & { readonly village: VillageRow },
+  ): VersionedVillage {
+    const { revision } = snapshot.village;
+    if (
+      !Number.isInteger(revision) ||
+      revision < 1 ||
+      revision > MAX_VILLAGE_REVISION
+    ) {
+      throw new VillagePersistenceMappingError();
+    }
+    return { village: this.toDomain(snapshot), revision };
+  }
+
   static toSnapshot(village: Village): VillagePersistenceSnapshot {
     try {
       const villageId = village.id.value;

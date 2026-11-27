@@ -41,7 +41,7 @@ export function toCreateVillageCommand(
   };
 }
 
-function toName(name: VillageNameRequest): CreateVillageName {
+export function toName(name: VillageNameRequest): CreateVillageName {
   const context = name.context;
   return {
     text: name.text,
@@ -56,7 +56,7 @@ function toName(name: VillageNameRequest): CreateVillageName {
   };
 }
 
-function toIdentityContext(
+export function toIdentityContext(
   context: IdentityContextRequest,
 ): CreateVillageIdentityContext {
   const facts = context.facts?.map(toFact);
@@ -74,7 +74,7 @@ function toFact(fact: IdentityContextFactRequest): IdentityContextFact {
   return { kind: fact.kind, description: fact.description };
 }
 
-function toAffiliation(
+export function toAffiliation(
   affiliation: AdministrativeAffiliationRequest,
 ): CreateAdministrativeAffiliation {
   switch (affiliation.state) {
@@ -89,7 +89,7 @@ function toAffiliation(
   }
 }
 
-function toProximity(
+export function toProximity(
   proximity: GeographicProximityRequest,
 ): CreateGeographicProximity {
   switch (proximity.state) {

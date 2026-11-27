@@ -264,10 +264,10 @@ describe('Village persistence mapping', () => {
     );
   });
 
-  it('exposes only insert behavior on the concrete repository', () => {
+  it('exposes only creation and the explicit revisioned persistence operations', () => {
     expect(
       Object.getOwnPropertyNames(TypeOrmVillageRepository.prototype),
-    ).toEqual(['constructor', 'insert']);
+    ).toEqual(['constructor', 'insert', 'findForUpdate', 'update']);
   });
 });
 
