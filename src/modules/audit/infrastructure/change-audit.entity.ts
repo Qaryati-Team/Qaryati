@@ -1,9 +1,10 @@
 import { EntitySchema } from 'typeorm';
+import type { VillageChangeAction } from '../../identity/application/important-change-evidence';
 
 export interface ChangeAuditEventRow {
   id: string;
   actorId: string;
-  action: 'VillageCreated';
+  action: VillageChangeAction;
   villageId: string;
   reason: string;
   occurredAt: Date;

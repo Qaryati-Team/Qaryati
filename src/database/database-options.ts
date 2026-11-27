@@ -3,6 +3,7 @@ import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { IDENTITY_ENTITIES } from '../modules/identity/infrastructure/entities';
 import { AUDIT_ENTITIES } from '../modules/audit/infrastructure/change-audit.entity';
 import { AuditVillageCreated1794770000000 } from '../modules/audit/infrastructure/change-audit.migration';
+import { VillageUpdatedAudit1795810000000 } from '../modules/audit/infrastructure/village-updated-audit.migration';
 import { IdentityAccess1794740000000 } from '../modules/identity/infrastructure/identity.migration';
 import {
   POPULATION_ENTITIES,
@@ -12,6 +13,7 @@ import {
   VILLAGE_ENTITIES,
   VillageNameRoleIntegrity1794760000000,
   VillagePersistence1794750000000,
+  VillageRevision1795800000000,
 } from '../modules/village/infrastructure/persistence';
 
 /** Authoritative ordered migration sequence shared by runtime, CLI and tests. */
@@ -21,6 +23,8 @@ export const DATABASE_MIGRATIONS = Object.freeze([
   VillageNameRoleIntegrity1794760000000,
   AuditVillageCreated1794770000000,
   PopulationObservationPersistence1794780000000,
+  VillageRevision1795800000000,
+  VillageUpdatedAudit1795810000000,
 ]);
 
 export function databaseOptions(config: ConfigService): TypeOrmModuleOptions {

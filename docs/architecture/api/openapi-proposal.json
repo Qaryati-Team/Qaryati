@@ -4,7 +4,7 @@
     "title": "Qaryati — REST API Contract (DESIGN PROPOSAL)",
     "version": "0.0.0-design",
     "summary": "Step 3.4 API contract: one implemented operation (POST /api/v1/villages); all other operations are proposals, not a live service or agreed final contract.",
-    "description": "Originally an E12 design document; under E17-A2 the backend now exists and implements exactly one operation (see below). Public read schemas are CONDITIONAL on U02 field approval; protected operations are CONDITIONAL on real U01 grants/scopes and later security decision ADR-003. U04 real source rights are unresolved. No real data has been imported, no public token issuance or real principal/grant provisioning exists, and no deployment has been selected. M3-F02/F03/F05 proposed refinement: append-only citation evidence with separate head concurrency, typed audit-target integrity and operation-specific status sets. These proposed refinements are still not approved for implementation. E13 accepted technical directions, but final detailed M3/OpenAPI review pending. Public GET schemas deliberately exclude authenticated writer evidenceVersion; create/revise responses use authenticated receipt schemas. Two optional protected citation-head GET helpers provide concurrency read after lost writer receipt; require explicit W Maintain Source Attribution scope and are not public, operational or accepted final API. Implementation status: exactly one operation, POST /api/v1/villages, is IMPLEMENTED (x-implementation-status) with the VillageCreate, VillageCreationReceipt and ProblemResponse schemas; every other operation remains a PROPOSED design."
+    "description": "Originally an E12 design document; under E17-A2 the backend now exists and implements protected Village creation and revision-safe updates. Public read schemas are CONDITIONAL on U02 field approval; protected operations are CONDITIONAL on real U01 grants/scopes and later security decision ADR-003. U04 real source rights are unresolved. No real data has been imported, no public token issuance or real principal/grant provisioning exists, and no deployment has been selected. M3-F02/F03/F05 proposed refinement: append-only citation evidence with separate head concurrency, typed audit-target integrity and operation-specific status sets. These proposed refinements are still not approved for implementation. E13 accepted technical directions, but final detailed M3/OpenAPI review pending. Public GET schemas deliberately exclude authenticated writer evidenceVersion; create/revise responses use authenticated receipt schemas. Two optional protected citation-head GET helpers provide concurrency read after lost writer receipt; require explicit W Maintain Source Attribution scope and are not public, operational or accepted final API. Village POST and PATCH are implemented. Village list and detail fail closed under the current eligibility composition. Other operations remain proposals."
   },
   "servers": [
     {
@@ -348,7 +348,7 @@
         ],
         "summary": "Revise village context within scoped authority",
         "operationId": "patchVillage",
-        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "description": "Implemented UC-005. Requires the exact Village-scoped Edit Village / Geography / Economy W grant in the owning transaction. Material edits commit the next revision and VillageUpdated audit together. Existing historical or temporally contextualized names, identity facts and supplied proximity assertions retain their original meaning and order. An authorized no-op returns the current revision.",
         "requestBody": {
           "required": true,
           "description": "Request data; identity/privileges never accepted from client fields.",
@@ -367,91 +367,99 @@
         ],
         "responses": {
           "200": {
-            "description": "Updated identified context",
+            "description": "Protected receipt after commit. A no-op returns the unchanged revision.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VillageView"
+                  "$ref": "#/components/schemas/VillageUpdateReceipt"
                 }
               }
             }
           },
           "400": {
-            "description": "Standardized problem response; safe details only",
+            "description": "Invalid request shape, unexpected field or invalid identifier or revision.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "Standardized problem response; safe details only",
+            "description": "Missing or invalid authenticated session.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           },
           "403": {
-            "description": "Standardized problem response; safe details only",
+            "description": "Exact Village-scoped write authorization denied.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           },
           "404": {
-            "description": "Standardized problem response; safe details only",
+            "description": "Village absent after authorization.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           },
           "409": {
-            "description": "Stale expectedRevision or semantic conflict",
+            "description": "The expected revision is stale.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           },
           "422": {
-            "description": "Standardized problem response; safe details only",
+            "description": "The resulting Village is invalid, the request would alter a protected assertion, the reason is blank, or no semantic field was supplied.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Throttled request; safe retry guidance only, no private metadata.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           },
           "500": {
-            "description": "Standardized problem response; safe details only",
+            "description": "Unexpected application error.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication, persistence, required Audit or final authorization unavailable.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
@@ -459,10 +467,11 @@
         },
         "x-policy-guard": "W; D01/D02/D07 validation; expectedRevision; D11 transactional audit",
         "x-unresolved-gates": [
-          "U01 scope evidence",
-          "U02 response projection"
+          "U01/F04 operational grants and provisioning",
+          "U02 public field eligibility"
         ],
-        "x-policy-gate": "Requires real D09 scoped authority; pending U01 where operational grants apply and U04 for any real sources."
+        "x-policy-gate": "Requires real D09 scoped authority; pending U01 where operational grants apply and U04 for any real sources.",
+        "x-implementation-status": "implemented"
       }
     },
     "/api/v1/villages/{villageId}/population-observations": {
@@ -2593,65 +2602,54 @@
         "properties": {
           "expectedRevision": {
             "type": "integer",
-            "minimum": 1
-          },
-          "names": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/NameUse"
-            }
-          },
-          "administrativeAffiliations": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "placeLabel": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "context": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "placeLabel"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "geographicRelationships": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "relationType": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "placeLabel": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "context": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "relationType",
-                "placeLabel"
-              ],
-              "additionalProperties": false
-            }
+            "minimum": 1,
+            "maximum": 2147483647
           },
           "changeReason": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "pattern": "\\S"
+          },
+          "names": {
+            "$ref": "#/components/schemas/VillageCreate/properties/names"
+          },
+          "identityContext": {
+            "$ref": "#/components/schemas/VillageCreate/properties/identityContext"
+          },
+          "geography": {
+            "type": "object",
+            "properties": {
+              "administrativeAffiliation": {
+                "$ref": "#/components/schemas/VillageCreate/properties/geography/properties/administrativeAffiliation"
+              },
+              "proximity": {
+                "$ref": "#/components/schemas/VillageCreate/properties/geography/properties/proximity"
+              }
+            },
+            "minProperties": 1,
+            "additionalProperties": false
           }
         },
         "required": [
           "expectedRevision",
           "changeReason"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "names"
+            ]
+          },
+          {
+            "required": [
+              "identityContext"
+            ]
+          },
+          {
+            "required": [
+              "geography"
+            ]
+          }
         ],
         "additionalProperties": false
       },
@@ -3524,6 +3522,25 @@
         },
         "required": [
           "villageId"
+        ],
+        "additionalProperties": false
+      },
+      "VillageUpdateReceipt": {
+        "type": "object",
+        "properties": {
+          "villageId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "villageId",
+          "revision"
         ],
         "additionalProperties": false
       },

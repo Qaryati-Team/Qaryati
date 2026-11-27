@@ -33,7 +33,7 @@ const VALUE_STATES: readonly string[] = [
 ];
 
 /** Validates a property only when it is present; explicit null is invalid. */
-const WhenPresent = () =>
+export const WhenPresent = () =>
   ValidateIf((_object: object, value: unknown) => value !== undefined);
 
 /** The property may be supplied only while `discriminator` has an allowed value. */
