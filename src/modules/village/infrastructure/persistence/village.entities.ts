@@ -3,6 +3,7 @@ import { EntitySchema } from 'typeorm';
 export interface VillageRow {
   id: string;
   identityStatus: string;
+  revision: number;
 }
 
 export interface VillageNameRow {
@@ -52,6 +53,8 @@ export const VillageEntity = new EntitySchema<VillageRow>({
   columns: {
     id: { type: String, primary: true },
     identityStatus: { name: 'identity_status', type: String },
+    // The forward migration owns the database default.
+    revision: { type: 'integer', insert: false },
   },
 });
 

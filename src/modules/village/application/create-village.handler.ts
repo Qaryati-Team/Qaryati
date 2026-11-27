@@ -1,23 +1,12 @@
 import {
-  AdministrativeAffiliation,
-  CreatePlaceReference,
-  GeographicKnowledgeState,
-  GeographicProximity,
-  PlaceReference,
   requireNonBlank,
   Village,
   VillageDomainError,
-  VillageGeography,
   VillageId,
-  VillageIdentityContext,
-  VillageName,
 } from '../domain';
 import {
-  CreateAdministrativeAffiliation,
-  CreateGeographicProximity,
   CreateVillageApplicationError,
   CreateVillageCommand,
-  CreateVillageIdentityContext,
   CreateVillageResult,
 } from './create-village.contracts';
 import {
@@ -33,6 +22,11 @@ import {
   VillageIdSupplier,
   VillageRepository,
 } from './create-village.ports';
+import {
+  createGeography,
+  createIdentityContext,
+  createNames,
+} from './village-content';
 
 export interface CreateVillageDependencies {
   readonly principalResolver: TrustedPrincipalResolver;
@@ -158,9 +152,7 @@ export class CreateVillageHandler {
         throw new CreateVillageApplicationError('unavailable');
       }
 
-      const names = Array.from(command.names, (name) =>
-        VillageName.create(name),
-      );
+      const names = createNames(command.names);
       const identityContext = createIdentityContext(command.identityContext);
       const geography = createGeography(command.geography);
       const changeReason = requireNonBlank(
@@ -192,89 +184,6 @@ export class CreateVillageHandler {
       throw new CreateVillageApplicationError('unavailable');
     }
   }
-}
-
-function createIdentityContext(
-  input: CreateVillageIdentityContext,
-): VillageIdentityContext {
-  if (input?.status === 'resolved') {
-    return VillageIdentityContext.resolved(input.facts);
-  }
-
-  if (input?.status === 'unresolved') {
-    return VillageIdentityContext.unresolved(input.reason, input.facts);
-  }
-
-  throw new VillageDomainError('Village identity status must be supported.');
-}
-
-function createGeography(
-  input: CreateVillageCommand['geography'],
-): VillageGeography {
-  if (!input || typeof input !== 'object') {
-    throw new VillageDomainError('Village geography input must be valid.');
-  }
-
-  return VillageGeography.create({
-    administrativeAffiliation: createAdministrativeAffiliation(
-      input.administrativeAffiliation,
-    ),
-    proximity: createProximity(input.proximity),
-  });
-}
-
-function createAdministrativeAffiliation(
-  input: CreateAdministrativeAffiliation,
-): AdministrativeAffiliation {
-  switch (input?.state) {
-    case GeographicKnowledgeState.Known:
-      return AdministrativeAffiliation.known(
-        PlaceReference.create(input.place),
-      );
-    case GeographicKnowledgeState.Unknown:
-      return AdministrativeAffiliation.unknown();
-    case GeographicKnowledgeState.NotApplicable:
-      return AdministrativeAffiliation.notApplicable();
-    case GeographicKnowledgeState.NotVerified:
-      return AdministrativeAffiliation.notVerified(
-        PlaceReference.create(input.place),
-      );
-    default:
-      throw new VillageDomainError(
-        'Administrative affiliation state must be supported.',
-      );
-  }
-}
-
-function createProximity(
-  input: CreateGeographicProximity,
-): GeographicProximity {
-  switch (input?.state) {
-    case GeographicKnowledgeState.Known:
-      return GeographicProximity.known(createPlaces(input.places));
-    case GeographicKnowledgeState.Unknown:
-      return GeographicProximity.unknown();
-    case GeographicKnowledgeState.NotApplicable:
-      return GeographicProximity.notApplicable();
-    case GeographicKnowledgeState.NotVerified:
-      return GeographicProximity.notVerified(createPlaces(input.places));
-    default:
-      throw new VillageDomainError(
-        'Geographic proximity state must be supported.',
-      );
-  }
-}
-
-function createPlaces(
-  places: readonly CreatePlaceReference[],
-): readonly PlaceReference[] {
-  if (!Array.isArray(places)) {
-    throw new VillageDomainError(
-      'Geographic proximity places must be an array.',
-    );
-  }
-
-  return Array.from(places, (place) => PlaceReference.create(place));
 }
 
 function mapApplicationError(error: unknown): CreateVillageApplicationError {

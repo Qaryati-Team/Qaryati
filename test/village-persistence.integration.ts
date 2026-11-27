@@ -24,6 +24,7 @@ import {
   VillageNameRoleEntity,
   VillageNameRoleIntegrity1794760000000,
   VillagePersistence1794750000000,
+  VillageRevision1795800000000,
   VillagePersistenceMapper,
   VillagePersistenceSnapshot,
   VillageProximityPlaceEntity,
@@ -207,10 +208,11 @@ postgresDescribe('Village PostgreSQL persistence', () => {
     const queryRunner = source.createQueryRunner();
     await queryRunner.connect();
     try {
-      // Mirrors TypeORM's default "all" mode: both migrations in one transaction.
+      // Mirrors TypeORM's default "all" mode for the Village migrations.
       await queryRunner.startTransaction();
       await new VillagePersistence1794750000000().up(queryRunner);
       await new VillageNameRoleIntegrity1794760000000().up(queryRunner);
+      await new VillageRevision1795800000000().up(queryRunner);
       await queryRunner.commitTransaction();
     } finally {
       if (queryRunner.isTransactionActive) {

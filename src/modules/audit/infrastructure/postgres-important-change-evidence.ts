@@ -4,7 +4,7 @@ import { AuthenticationService } from '../../identity/application/authentication
 import { IdentityUnitOfWork } from '../../identity/infrastructure/unit-of-work';
 
 /**
- * AUD-01's first real provider: VillageCreated only.
+ * AUD-01 append-only provider for Village creation and updates.
  * It deliberately has no independent DataSource, commit, or public read API.
  */
 export class PostgresImportantChangeEvidence implements ImportantChangeEvidence {
@@ -21,7 +21,8 @@ export class PostgresImportantChangeEvidence implements ImportantChangeEvidence 
       const actor = this.authentication.actor(input.actor);
       if (
         !actor ||
-        input.action !== 'VillageCreated' ||
+        (input.action !== 'VillageCreated' &&
+          input.action !== 'VillageUpdated') ||
         input.target?.kind !== 'Village' ||
         typeof input.target.id !== 'string' ||
         input.target.id.trim().length === 0 ||

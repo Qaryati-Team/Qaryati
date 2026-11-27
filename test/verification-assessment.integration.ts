@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { DataSource } from 'typeorm';
+import { DataSource, type MigrationInterface } from 'typeorm';
 import type {
   TransactionContext,
   TrustedPrincipal,
@@ -496,10 +496,19 @@ integration(
 
     it('refuses deletion by migration rollback and supports empty replay', async () => {
       expect(await source.runMigrations()).toHaveLength(0);
-      await expect(source.undoLastMigration()).rejects.toThrow(
-        'Protected verification assessments',
+      const before = await rows();
+      expect(before).toHaveLength(1);
+      const migration: MigrationInterface =
+        new VerificationAssessment1795520000000();
+      await expect(
+        source.transaction(async ({ queryRunner }) => {
+          if (!queryRunner) throw new Error('Expected a transaction runner.');
+          await migration.down(queryRunner);
+        }),
+      ).rejects.toThrow(
+        'Protected verification assessments cannot be removed by automatic rollback.',
       );
-      expect(await rows()).toHaveLength(1);
+      expect(await rows()).toEqual(before);
     });
 
     it('joins the exact D11 target in one transaction', async () => {

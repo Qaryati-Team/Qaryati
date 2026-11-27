@@ -6,12 +6,16 @@ import {
   IMPORTANT_CHANGE_EVIDENCE,
   ImportantChangeEvidence,
 } from '../identity/application/important-change-evidence';
-import { CreateVillagePolicy } from '../identity/application/policy';
+import {
+  CreateVillagePolicy,
+  PolicyDecision,
+} from '../identity/application/policy';
 import { PublicEligibility } from '../identity/application/public-eligibility';
 import { IdentityModule } from '../identity/identity.module';
 import { IdentityUnitOfWork } from '../identity/infrastructure/unit-of-work';
 import { VillageAuditBridge } from '../identity/infrastructure/village-audit.bridge';
 import { CreateVillageHandler } from './application';
+import { UpdateVillageHandler } from './application/update-village';
 import {
   GetVillageDetailsHandler,
   ListVillagesHandler,
@@ -25,6 +29,7 @@ import {
 } from './infrastructure/persistence/typeorm-village-read.repository';
 import { VillageReadController } from './interface/http/village-read.controller';
 import { VillageController } from './interface/http/village.controller';
+import { VillageUpdateController } from './interface/http/village-update.controller';
 
 @Module({})
 export class VillageIntegrationModule {
@@ -35,8 +40,39 @@ export class VillageIntegrationModule {
     return {
       module: VillageIntegrationModule,
       imports: [IdentityModule, ...integrationImports],
-      controllers: [VillageController, VillageReadController],
+      controllers: [
+        VillageController,
+        VillageReadController,
+        VillageUpdateController,
+      ],
       providers: [
+        {
+          provide: UpdateVillageHandler,
+          inject: [
+            AuthenticationService,
+            PolicyDecision,
+            IdentityUnitOfWork,
+            TypeOrmVillageRepository,
+            VillageAuditBridge,
+          ],
+          useFactory: (
+            principalResolver: AuthenticationService,
+            policy: PolicyDecision,
+            unitOfWork: IdentityUnitOfWork,
+            repository: TypeOrmVillageRepository,
+            audit: VillageAuditBridge,
+          ) =>
+            new UpdateVillageHandler({
+              principalResolver,
+              authorization: {
+                authorizeForCommit: (request, principal, transaction) =>
+                  policy.evaluate(request, { principal, transaction }),
+              },
+              unitOfWork,
+              repository,
+              audit,
+            }),
+        },
         {
           provide: TypeOrmVillageReadRepository,
           inject: [

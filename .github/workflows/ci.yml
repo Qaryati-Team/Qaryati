@@ -72,7 +72,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Run SEC-02 and Population Citation PostgreSQL suites without skips
+      - name: Run restricted PostgreSQL suites without skips
         shell: bash
         env:
           REVIEW_HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
@@ -126,12 +126,15 @@ jobs:
           CREATE ROLE qaryati_test_user LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD :'role_password';
           CREATE DATABASE qaryati_src02_test OWNER postgres TEMPLATE template0;
           CREATE DATABASE qaryati_sec02_test OWNER postgres TEMPLATE template0;
+          CREATE DATABASE qaryati_pop_initial_test OWNER postgres TEMPLATE template0;
           REVOKE ALL ON DATABASE postgres, template0, template1 FROM PUBLIC;
-          REVOKE ALL ON DATABASE qaryati_src02_test, qaryati_sec02_test FROM PUBLIC;
-          GRANT CONNECT, CREATE ON DATABASE qaryati_src02_test, qaryati_sec02_test TO qaryati_test_user;
+          REVOKE ALL ON DATABASE qaryati_src02_test, qaryati_sec02_test, qaryati_pop_initial_test FROM PUBLIC;
+          GRANT CONNECT, CREATE ON DATABASE qaryati_src02_test, qaryati_sec02_test, qaryati_pop_initial_test TO qaryati_test_user;
           \connect qaryati_src02_test
           REVOKE ALL ON SCHEMA public FROM PUBLIC;
           \connect qaryati_sec02_test
+          REVOKE ALL ON SCHEMA public FROM PUBLIC;
+          \connect qaryati_pop_initial_test
           REVOKE ALL ON SCHEMA public FROM PUBLIC;
           SQL
           export CITATION_TEST_ALLOW_SCHEMA=true
@@ -164,7 +167,7 @@ jobs:
               console.log(`Verified isolated database ${database} and nonprivileged schema-owning test role.`);
             } finally { await client.end(); }
           }
-          Promise.all(['qaryati_src02_test', 'qaryati_sec02_test'].map(verify))
+          Promise.all(['qaryati_src02_test', 'qaryati_sec02_test', 'qaryati_pop_initial_test'].map(verify))
             .catch(() => { console.error('Isolated database/role verification failed.'); process.exitCode = 1; });
           NODE
           SEC02_JEST_REPORT="$(mktemp "$RUNNER_TEMP/sec02-jest.XXXXXX.json")"
@@ -178,23 +181,34 @@ jobs:
             test/current-meaning-provider.integration.ts \
             --verbose --json --outputFile="$SEC02_JEST_REPORT" || jest_status=$?
           export SEC02_JEST_STATUS="$jest_status"
+          POP_INITIAL_JEST_REPORT="$(mktemp "$RUNNER_TEMP/pop-initial-jest.XXXXXX.json")"
+          export POP_INITIAL_JEST_REPORT
+          population_status=0
+          DB_NAME=qaryati_pop_initial_test POPULATION_INITIAL_TEST_ALLOW_SCHEMA=true \
+            npm run test:integration -- --runTestsByPath test/population-initial-admission.integration.ts \
+            --verbose --json --outputFile="$POP_INITIAL_JEST_REPORT" || population_status=$?
+          export POP_INITIAL_JEST_STATUS="$population_status"
           # Independently reject disabled opt-in, missing tests, partial runs,
           # skips/todos and a wrong file, even if Jest's exit code is zero.
           node <<'NODE'
           const assert = require('node:assert/strict');
           const fs = require('node:fs');
           const path = require('node:path');
-          const report = JSON.parse(fs.readFileSync(process.env.SEC02_JEST_REPORT, 'utf8'));
-          assert.equal(process.env.SEC02_JEST_STATUS, '0', 'Jest command failed');
           assert.equal(process.env.EXECUTED_SHA, process.env.REVIEW_HEAD_SHA);
-          assert.equal(report.success, true);
-          assert.equal(report.wasInterrupted, false);
-          for (const [key, expected] of Object.entries({ numTotalTestSuites: 5, numPassedTestSuites: 5,
-            numFailedTestSuites: 0, numPendingTestSuites: 0, numRuntimeErrorTestSuites: 0,
-            numTotalTests: 112, numPassedTests: 112, numFailedTests: 0, numPendingTests: 0, numTodoTests: 0 })) {
-            assert.equal(report[key], expected, `Unexpected Jest ${key}`);
+          function verifyReport(label, file, status, suites, tests) {
+            assert.equal(status, '0', `${label}: Jest command failed`);
+            const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+            assert.equal(report.success, true);
+            assert.equal(report.wasInterrupted, false);
+            for (const [key, expected] of Object.entries({ numTotalTestSuites: suites, numPassedTestSuites: suites,
+              numFailedTestSuites: 0, numPendingTestSuites: 0, numRuntimeErrorTestSuites: 0,
+              numTotalTests: tests, numPassedTests: tests, numFailedTests: 0, numPendingTests: 0, numTodoTests: 0 })) {
+              assert.equal(report[key], expected, `${label}: unexpected Jest ${key}`);
+            }
+            assert.equal(report.testResults.length, suites);
+            return report;
           }
-          function verifySuite(file, count, requiredTitles) {
+          function verifySuite(report, file, count, requiredTitles) {
             const matches = report.testResults.filter(result => path.resolve(result.name) === path.resolve(file));
             assert.equal(matches.length, 1, `Expected exactly one suite: ${file}`);
             const suite = matches[0];
@@ -208,30 +222,30 @@ jobs:
               assert.equal(matches[0].status, 'passed', title);
             }
           }
-          assert.equal(report.testResults.length, 5);
-          verifySuite('test/knowledge-creation-integration.integration.ts', 17, [
+          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 5, 112);
+          verifySuite(sec02, 'test/knowledge-creation-integration.integration.ts', 17, [
             'SEC-02 rolls back all integrated writes when Knowledge W expires before final authorization',
             'SEC-02 rolls back all integrated writes when Source Attribution W expires before final authorization',
             'rolls back all writes when Source-use expires in a later business recheck',
           ]);
-          verifySuite('test/population-authorization.integration.ts', 34, [
+          verifySuite(sec02, 'test/population-authorization.integration.ts', 34, [
             'rolls back observation and synthetic audit when a malformed policy denial is caught',
           ]);
-          verifySuite('test/population-citation-integration.integration.ts', 22, [
+          verifySuite(sec02, 'test/population-citation-integration.integration.ts', 22, [
             'SEC-02 final authorization expiry rejects after event/head/Audit were staged',
             'SEC-02 final authorization revocation rejects after event/head/Audit were staged',
             'two connections serialize native observation writes and stale loser rolls back; locks release',
             'retains independent competing sources and rejects stale CAS without overwriting original source-state metadata',
             'duplicate event identity conflicts and rolls back the attempted head advance',
           ]);
-          verifySuite('test/knowledge-citation-cross-component.integration.ts', 5, [
+          verifySuite(sec02, 'test/knowledge-citation-cross-component.integration.ts', 5, [
             'commits supplied revision and exact citation in one physical unit while an outside reader sees only old history',
             'rolls back a successfully staged revision after caught stale Citation CAS failure, preserving all committed history',
             'rolls back a successfully staged revision after caught mandatory synthetic Citation Audit failure, preserving all committed history',
             'rolls back a staged Citation/head/Audit when subsequent supplied revision uniqueness fails and is caught',
             'rolls back the waiting writer supplied revision after a serialized evidence-head conflict',
           ]);
-          verifySuite('test/current-meaning-provider.integration.ts', 34, [
+          verifySuite(sec02, 'test/current-meaning-provider.integration.ts', 34, [
             'composes merged Verification target with the real provider and evidence head: explicit-pointer',
             'composes merged Verification target with the real provider and evidence head: missing-pointer',
             'missing pointer fails closed despite retained revisions; resolver never creates a backfill',
@@ -248,8 +262,26 @@ jobs:
             'failed closed-registration reentry rolls back staged revision and preserves the committed snapshot: swallowed-sql',
             'does not reuse an earlier transaction read decision after commit',
           ]);
+          const initial = verifyReport('Population initial admission', process.env.POP_INITIAL_JEST_REPORT,
+            process.env.POP_INITIAL_JEST_STATUS, 1, 12);
+          verifySuite(initial, 'test/population-initial-admission.integration.ts', 12, [
+            'commits the actual citation identity and admits exactly once on replay',
+            'denies a expired reservation without effects',
+            'denies a revoked reservation without effects',
+            'rolls back every effect on admission-audit failure',
+            'rolls back every effect on citation-audit failure',
+            'rolls back every effect on consumption failure',
+            'rolls back every effect on final-consumption failure',
+            'rolls back every effect on final-source-use failure',
+            'rolls back every effect on caught-statement failure',
+            'rolls back every effect on caught-final-statement failure',
+            'rolls back every effect on caught-participant failure',
+            'serializes two attempts on one reservation and returns success only after commit',
+          ]);
           const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34 passed; total 112/112; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n`);
+          const initialEvidence = 'Population initial admission PostgreSQL: 12/12 passed in exactly one suite; 0 failed/skipped/pending/todo.';
+          console.log(initialEvidence);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n`);
           NODE
-          exit "$jest_status"
+          exit "$population_status"

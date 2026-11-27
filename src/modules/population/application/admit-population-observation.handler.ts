@@ -32,15 +32,27 @@ import {
   TrustedPrincipalResolver,
   UnitOfWork,
 } from './admit-population-observation.ports';
+import {
+  AdmitReservedPopulationObservationResult,
+  prepareInitialPopulationAdmission,
+  captureReservedTarget,
+} from './initial-population-admission';
+import type {
+  InitialPopulationCitationReceipt,
+  InitialPopulationParticipation,
+  InitialPopulationTransactions,
+  ReservedPopulationTarget,
+} from './initial-population-admission.ports';
 
 export interface AdmitPopulationObservationDependencies {
   readonly principalResolver: TrustedPrincipalResolver;
   readonly authorization: PopulationAuthorization;
-  readonly unitOfWork: UnitOfWork;
+  readonly unitOfWork: UnitOfWork & Partial<InitialPopulationTransactions>;
   readonly idSupplier: PopulationObservationIdSupplier;
   readonly repository: PopulationObservationRepository;
   /** New writes fail closed when the required typed Audit provider is absent. */
   readonly audit?: PopulationObservationAudit;
+  readonly initialAdmission?: InitialPopulationParticipation;
 }
 
 type SupportedIntent =
@@ -52,6 +64,12 @@ interface CapturedCommand extends Omit<
   'intent'
 > {
   readonly intent: SupportedIntent;
+}
+
+interface ReservedAdmission {
+  readonly target: ReservedPopulationTarget;
+  readonly participants: InitialPopulationParticipation;
+  readonly registerFinalRecheck: InitialPopulationTransactions['registerFinalRecheck'];
 }
 
 /**
@@ -79,7 +97,60 @@ export class AdmitPopulationObservationHandler {
     trustedContext: TrustedExecutionContext,
   ): Promise<AdmitPopulationObservationResult> {
     const input = captureCommand(command);
-    const principal = await this.resolvePrincipal(trustedContext);
+    if (
+      input.intent === PopulationSubmissionIntent.NewObservation &&
+      this.dependencies.initialAdmission
+    ) {
+      throw new AdmitPopulationObservationError('unavailable');
+    }
+    return this.run(input, trustedContext);
+  }
+
+  /** Trusted Population host allocates before the separate reservation issuance. */
+  allocateInitialObservationId(): PopulationObservationId {
+    return this.supplyId();
+  }
+
+  async executeReserved(
+    command: AdmitPopulationObservationCommand,
+    trustedContext: TrustedExecutionContext,
+    target: ReservedPopulationTarget,
+  ): Promise<AdmitReservedPopulationObservationResult> {
+    const input = captureCommand(command);
+    if (input.intent !== PopulationSubmissionIntent.NewObservation) {
+      throw new AdmitPopulationObservationError('unsupported-intent');
+    }
+    const reserved = captureReservedTarget(target);
+    const { unitOfWork, initialAdmission } = this.dependencies;
+    if (
+      !initialAdmission?.reservation ||
+      !initialAdmission.citation ||
+      !unitOfWork.registerFinalRecheck
+    ) {
+      throw new AdmitPopulationObservationError('unavailable');
+    }
+    return this.run(input, trustedContext, {
+      target: reserved,
+      participants: initialAdmission,
+      registerFinalRecheck: unitOfWork.registerFinalRecheck.bind(unitOfWork),
+    });
+  }
+
+  private run(
+    input: CapturedCommand,
+    context: TrustedExecutionContext,
+    reserved: ReservedAdmission,
+  ): Promise<AdmitReservedPopulationObservationResult>;
+  private run(
+    input: CapturedCommand,
+    context: TrustedExecutionContext,
+  ): Promise<AdmitPopulationObservationResult>;
+  private async run(
+    input: CapturedCommand,
+    context: TrustedExecutionContext,
+    reserved?: ReservedAdmission,
+  ): Promise<AdmitPopulationObservationResult> {
+    const principal = await this.resolvePrincipal(context);
     const audit = this.dependencies.audit;
     if (input.intent === PopulationSubmissionIntent.NewObservation && !audit) {
       // Fail closed before any transaction or persistence work.
@@ -88,7 +159,13 @@ export class AdmitPopulationObservationHandler {
 
     try {
       return await this.dependencies.unitOfWork.run((transaction) =>
-        this.admitInsideTransaction(input, principal, transaction, audit),
+        this.admitInsideTransaction(
+          input,
+          principal,
+          transaction,
+          audit,
+          reserved,
+        ),
       );
     } catch (error) {
       throw error instanceof AdmitPopulationObservationError
@@ -125,7 +202,12 @@ export class AdmitPopulationObservationHandler {
     principal: TrustedPrincipal,
     transaction: TransactionContext,
     audit: PopulationObservationAudit | undefined,
-  ): Promise<AdmitPopulationObservationResult> {
+    reserved?: ReservedAdmission,
+  ): Promise<
+    AdmitPopulationObservationResult & {
+      readonly citation?: InitialPopulationCitationReceipt;
+    }
+  > {
     const villageId = invalidOnDomainError(() =>
       VillageId.from(input.villageId),
     );
@@ -148,7 +230,7 @@ export class AdmitPopulationObservationHandler {
       return this.classifyResubmission(input, villageId, transaction);
     }
 
-    const id = this.supplyId();
+    const id = reserved?.target.observationId ?? this.supplyId();
     const observation = requireAdmitted(
       invalidOnDomainError(() => admitCandidate(input, id, villageId)),
     );
@@ -162,6 +244,23 @@ export class AdmitPopulationObservationHandler {
     const reason = invalidOnDomainError(() =>
       requirePopulationNonBlank(input.changeReason, 'Change reason'),
     );
+    if (reserved && !observation.observation.source.isTraceable) {
+      // The accepted two-stage contract requires a typed Source binding.
+      throw new AdmitPopulationObservationError('unavailable');
+    }
+    const initial = reserved
+      ? await prepareInitialPopulationAdmission(
+          reserved.participants,
+          Object.freeze({
+            ...reserved.target,
+            villageId,
+            principal,
+            purpose: 'initial-population-admission',
+          }),
+          transaction,
+          reserved.registerFinalRecheck,
+        )
+      : undefined;
 
     try {
       await this.dependencies.repository.insert(
@@ -178,6 +277,23 @@ export class AdmitPopulationObservationHandler {
       throw new AdmitPopulationObservationError('unavailable');
     }
 
+    let citation: InitialPopulationCitationReceipt | undefined;
+    if (initial) {
+      const persisted = await this.dependencies.repository.findInVillage(
+        id,
+        villageId,
+        transaction,
+      );
+      if (
+        !PopulationObservation.isFactoryCreated(persisted) ||
+        !id.equals(persisted.id) ||
+        !villageId.equals(persisted.villageId)
+      ) {
+        throw new AdmitPopulationObservationError('unavailable');
+      }
+      citation = await initial.append(persisted, reason);
+    }
+
     try {
       if (!audit) throw new Error('Required audit dependency unavailable.');
       await audit.appendObservationAdmitted({
@@ -190,12 +306,14 @@ export class AdmitPopulationObservationHandler {
       throw new AdmitPopulationObservationError('unavailable');
     }
 
+    await initial?.consume();
     return Object.freeze({
       observationId: observation.observation.id,
       outcome: observation.outcome,
       incompletenessReasons: Object.freeze([
         ...observation.incompletenessReasons,
       ]),
+      ...(citation ? { citation } : {}),
     });
   }
 
