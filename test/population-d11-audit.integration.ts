@@ -24,6 +24,7 @@ import { KnowledgeStorage1795160000000 } from '../src/modules/knowledge/infrastr
 import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
 import { CitationEvidence1795340000000 } from '../src/modules/sources/infrastructure/persistence/citation-evidence.migration';
 import { VillageId } from '../src/modules/village/domain';
+import { SourceId } from '../src/modules/sources/domain';
 
 const integration =
   process.env.IDENTITY_TEST_ALLOW_SCHEMA === 'true' ? describe : describe.skip;
@@ -223,7 +224,7 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
           actorId,
           evidenceVersion: 1,
           reason: 'Synthetic citation',
-          sourceId: { value: 'synthetic:population-d11:source' } as never,
+          sourceId: SourceId.from('synthetic:population-d11:source'),
         },
         tx,
       );
@@ -296,13 +297,45 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
           actorId: randomUUID(),
           evidenceVersion: 1,
           reason: 'Mismatched actor',
-          sourceId: { value: 'synthetic:population-d11:source' } as never,
+          sourceId: SourceId.from('synthetic:population-d11:source'),
         },
         tx,
       );
     })).rejects.toThrow('Required Population Citation Audit failed');
     expect(await source.query('SELECT id FROM population_observation WHERE id=$1', [id]))
       .toEqual([]);
+    expect(await rows(id)).toEqual([]);
+  });
+
+  it('rejects missing typed citation and poisons even a swallowed failure', async () => {
+    const id = `synthetic:d11:absent-citation:${randomUUID()}`;
+    await expect(work.run(async (tx) => {
+      const manager = work.manager(tx);
+      await insertObservation(id, manager);
+      audit.bindCitationActor(tx, principal);
+      try {
+        await audit.appendPopulation(
+          {
+            kind: 'population',
+            observationId: PopulationObservationId.from(id),
+            villageId: village,
+          },
+          {
+            eventId: `${id}:citation`,
+            actorId,
+            evidenceVersion: 1,
+            reason: 'Citation not persisted',
+            sourceId: SourceId.from('synthetic:population-d11:source'),
+          },
+          tx,
+        );
+      } catch {
+        // Mandatory Audit failure was caught by an untrusted caller.
+      }
+    })).rejects.toThrow();
+    expect(
+      await source.query('SELECT id FROM population_observation WHERE id=$1', [id]),
+    ).toEqual([]);
     expect(await rows(id)).toEqual([]);
   });
 
