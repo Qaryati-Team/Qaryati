@@ -58,7 +58,7 @@ export class PostgresKnowledgeD11Audit
         actor.actorId !== trustedActor ||
         !KnowledgeClaimId.isFactoryCreated(target?.claimId) ||
         !VillageId.isFactoryCreated(target?.villageId) ||
-        !KnowledgeRevision.isFactoryCreated(revision) ||
+        !(revision instanceof KnowledgeRevision) ||
         revision.claimId.value !== target.claimId.value ||
         !Number.isSafeInteger(revision.meaningRevision) ||
         !(
