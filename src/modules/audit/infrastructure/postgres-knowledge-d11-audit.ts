@@ -63,7 +63,8 @@ export class PostgresKnowledgeD11Audit
         !Number.isSafeInteger(revision.meaningRevision) ||
         !(
           (target.action === 'create' && revision.meaningRevision === 1) ||
-          (target.action === 'material-revision' && revision.meaningRevision > 1)
+          (target.action === 'material-revision' &&
+            revision.meaningRevision > 1)
         )
       )
         throw new Error('Invalid Knowledge D11 revision target');
@@ -185,7 +186,10 @@ export class PostgresKnowledgeD11Audit
 
   private manager(tx: TransactionContext) {
     const manager = this.work.manager(tx);
-    if (!manager.queryRunner?.isTransactionActive || manager.queryRunner.isReleased)
+    if (
+      !manager.queryRunner?.isTransactionActive ||
+      manager.queryRunner.isReleased
+    )
       throw new Error('Inactive Knowledge D11 transaction');
     return manager;
   }
