@@ -21,6 +21,12 @@ import {
 import { SourceId } from '../src/modules/sources/domain/source-id';
 import { VillageId } from '../src/modules/village/domain';
 
+import type {
+  PopulationAssessmentDecision,
+  PopulationAssessmentRequest,
+  PopulationContextualEvidenceAssessmentPort,
+} from '../src/modules/population/application/population-contextual-evidence-assessment.ports';
+
 const principal = Object.freeze({}) as TrustedPrincipal;
 const context = Object.freeze({}) as TrustedExecutionContext;
 const transaction = Object.freeze({}) as TransactionContext;
@@ -42,7 +48,12 @@ const command: AdmitPopulationObservationCommand = {
   changeReason: 'Synthetic admission',
 };
 
-function setup() {
+const unknownPeriod = {
+  ...command,
+  referencePeriod: { state: 'unknown' },
+} as const;
+
+function setup(withAssessment = false) {
   const calls: string[] = [];
   const checks: (() => Promise<boolean>)[] = [];
   let stored: PopulationObservation | undefined;
@@ -93,6 +104,13 @@ function setup() {
       return {
         status: 'prepared',
         binding,
+        evidence: withAssessment
+          ? Object.freeze({
+              binding,
+              transaction: tx,
+              snapshot: Object.freeze({}),
+            })
+          : undefined,
         recheck: async () => {
           calls.push('final Source-use');
           return true;
@@ -139,6 +157,23 @@ function setup() {
       calls.push('admission audit');
     }),
   };
+  const proof = Object.freeze({});
+  const assessor = {
+    assess: jest.fn<
+      Promise<PopulationAssessmentDecision>,
+      [PopulationAssessmentRequest]
+    >(async (request) => {
+      calls.push('assess evidence');
+      return { status: 'sufficient', request, proof };
+    }),
+    recheck: jest.fn<
+      ReturnType<PopulationContextualEvidenceAssessmentPort['recheck']>,
+      Parameters<PopulationContextualEvidenceAssessmentPort['recheck']>
+    >(async () => {
+      calls.push('final assessment');
+      return true;
+    }),
+  };
   const dependencies = {
     principalResolver: {
       resolve: async () => {
@@ -156,6 +191,7 @@ function setup() {
     },
     repository,
     initialAdmission: { reservation, citation },
+    contextualEvidenceAssessor: withAssessment ? assessor : undefined,
     audit,
   };
   const handler = new AdmitPopulationObservationHandler(dependencies);
@@ -174,6 +210,8 @@ function setup() {
     repository,
     audit,
     authorizeForCommit,
+    assessor,
+    proof,
   };
 }
 
@@ -340,6 +378,180 @@ describe('Reserved Population initial admission', () => {
     ).rejects.toMatchObject({ outcome: 'unavailable' });
     expect(f.audit.appendObservationAdmitted).not.toHaveBeenCalled();
     expect(f.reservation.stageConsumption).not.toHaveBeenCalled();
+  });
+
+  it('assesses the immutable candidate before insertion and rechecks its proof and Citation after deferred constraints', async () => {
+    const f = setup(true);
+    const receipt = await f.handler.executeReserved(
+      {
+        ...unknownPeriod,
+        contextualEvidence: PopulationContextEvidenceAssessment.Insufficient,
+        definition: 'resident population',
+        coverage: 'whole village',
+      },
+      context,
+      f.target,
+    );
+    const [request] = f.assessor.assess.mock.calls[0];
+    expect(Object.isFrozen(request)).toBe(true);
+    expect(Object.isFrozen(request.candidate)).toBe(true);
+    expect(request.transaction).toBe(transaction);
+    expect(request.binding).toBe(
+      f.reservation.lockAndAuthorize.mock.calls[0][0],
+    );
+    expect(request.evidence).toBe(
+      (await f.citation.prepare.mock.results[0].value).evidence,
+    );
+    expect(request.candidate).toMatchObject({
+      id: f.target.observationId,
+      villageId: request.binding.villageId,
+      count: { value: 123n },
+      definition: { value: 'resident population' },
+      coverage: { value: 'whole village' },
+      referencePeriod: { state: 'unknown' },
+    });
+    expect(request.candidate).not.toHaveProperty('contextualEvidence');
+    expect(receipt).toMatchObject({
+      outcome: 'accepted-incomplete',
+      incompletenessReasons: ['unknown-reference-period'],
+    });
+    expect(f.repository.insert.mock.calls[0][0].contextualEvidence).toBe(
+      PopulationContextEvidenceAssessment.Sufficient,
+    );
+    expect(f.assessor.recheck).toHaveBeenCalledWith(
+      request,
+      f.proof,
+      receipt.citation,
+    );
+    expect(
+      f.calls.slice(f.calls.indexOf('protected Source lookup') + 1),
+    ).toEqual([
+      'assess evidence',
+      'insert',
+      'verify persisted target',
+      'citation and its audit',
+      'admission audit',
+      'consume',
+      'deferred constraints',
+      'final Source-use',
+      'final assessment',
+      'final consumption',
+      'commit',
+    ]);
+  });
+
+  it('rejects both unknown before reaching reservation, Source, or assessment', async () => {
+    const f = setup(true);
+    await expect(
+      f.handler.executeReserved(
+        { ...unknownPeriod, source: { state: 'unknown' } },
+        context,
+        f.target,
+      ),
+    ).rejects.toMatchObject({
+      outcome: 'rejected-observation',
+      rejectionReason: 'unknown-period-and-source',
+    });
+    expect(f.reservation.lockAndAuthorize).not.toHaveBeenCalled();
+    expect(f.assessor.assess).not.toHaveBeenCalled();
+    expect(f.repository.insert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['insufficient', 'rejected-observation'],
+    ['denied', 'not-authorized'],
+    ['unavailable', 'unavailable'],
+    ['stale-or-mismatched', 'unavailable'],
+  ] as const)(
+    'rejects caller-declared sufficiency when the provider returns %s',
+    async (status, outcome) => {
+      const f = setup(true);
+      f.assessor.assess.mockResolvedValueOnce({ status });
+      await expect(
+        f.handler.executeReserved(unknownPeriod, context, f.target),
+      ).rejects.toMatchObject(
+        status === 'insufficient'
+          ? { outcome, rejectionReason: 'insufficient-context' }
+          : { outcome },
+      );
+      expect(f.repository.insert).not.toHaveBeenCalled();
+      expect(f.audit.appendObservationAdmitted).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['village', { villageId: VillageId.from('another-village') }],
+    ['Source', { sourceId: SourceId.from('another-source') }],
+    [
+      'observation',
+      { observationId: PopulationObservationId.from('another-observation') },
+    ],
+    ['reservation', { reservationId: 'another-reservation' }],
+    ['principal', { principal: Object.freeze({}) as TrustedPrincipal }],
+    ['purpose', { purpose: 'another-purpose' }],
+  ])('rejects proof bound to a different %s', async (_label, changed) => {
+    const f = setup(true);
+    f.assessor.assess.mockImplementationOnce(async (request) => ({
+      status: 'sufficient',
+      request: {
+        ...request,
+        binding: { ...request.binding, ...changed } as InitialPopulationBinding,
+      },
+      proof: f.proof,
+    }));
+    await expect(
+      f.handler.executeReserved(unknownPeriod, context, f.target),
+    ).rejects.toMatchObject({ outcome: 'unavailable' });
+    expect(f.repository.insert).not.toHaveBeenCalled();
+  });
+
+  it.each(['candidate', 'evidence', 'transaction'] as const)(
+    'rejects proof with a substituted %s',
+    async (field) => {
+      const f = setup(true);
+      f.assessor.assess.mockImplementationOnce(async (request) => ({
+        status: 'sufficient',
+        request: { ...request, [field]: Object.freeze({ ...request[field] }) },
+        proof: f.proof,
+      }));
+      await expect(
+        f.handler.executeReserved(unknownPeriod, context, f.target),
+      ).rejects.toMatchObject({ outcome: 'unavailable' });
+      expect(f.repository.insert).not.toHaveBeenCalled();
+    },
+  );
+
+  it('fails closed if Citation supplies no assessment snapshot', async () => {
+    const f = setup(true);
+    f.citation.prepare.mockImplementationOnce(async (binding) => ({
+      status: 'prepared',
+      binding,
+      recheck: async () => true,
+    }));
+    await expect(
+      f.handler.executeReserved(unknownPeriod, context, f.target),
+    ).rejects.toMatchObject({ outcome: 'unavailable' });
+    expect(f.assessor.assess).not.toHaveBeenCalled();
+    expect(f.repository.insert).not.toHaveBeenCalled();
+  });
+
+  it('fails closed if the final assessment recheck rejects', async () => {
+    const f = setup(true);
+    f.assessor.recheck.mockResolvedValueOnce(false);
+    await expect(
+      f.handler.executeReserved(unknownPeriod, context, f.target),
+    ).rejects.toMatchObject({ outcome: 'unavailable' });
+    expect(f.calls).toContain('deferred constraints');
+    expect(f.calls).not.toContain('commit');
+  });
+
+  it('skips assessment for known-period reserved admission', async () => {
+    const f = setup(true);
+    await expect(
+      f.handler.executeReserved(command, context, f.target),
+    ).resolves.toMatchObject({ outcome: 'accepted' });
+    expect(f.assessor.assess).not.toHaveBeenCalled();
+    expect(f.assessor.recheck).not.toHaveBeenCalled();
   });
 
   it.each([

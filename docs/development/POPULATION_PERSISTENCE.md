@@ -23,16 +23,11 @@ semantics are not reimplemented.
     Nothing is overwritten or silently re-created.
 - **`additional-evidence` and `correction`** are rejected as unsupported
   before any identity or transaction work.
-- **Unknown reference periods** cannot be admitted through this command.
-  - The command's `contextualEvidence` is an untrusted caller assertion, not an
-    authoritative assessment.
-  - D08 admits an unknown period only with sufficient contextual evidence, so
-    an unknown-period observation that D08 would accept fails as `unavailable`
-    before any persistence or audit.
-  - D08 rejections are still reported as rejections.
-  - Known periods do not depend on that assessment and are unchanged.
-  - This stays in place until an accepted authoritative assessment contract
-    exists.
+- **Unknown reference periods** require the reserved PA-08 path and trusted
+  evidence assessment for a new observation. The caller's
+  `contextualEvidence` cannot supply sufficiency. The standalone path still
+  fails closed for an otherwise admissible unknown period. Known periods
+  and unchanged resubmissions keep their existing behavior.
 
 Actor, authority and time never come from the command. The trusted principal
 comes from `TrustedPrincipalResolver`. Authorization goes through
@@ -42,10 +37,9 @@ in the shared `UnitOfWork`, and success is returned only after commit.
 
 ## Fail-closed audit boundary
 
-`PopulationObservationAudit` is a proposed Member 2 consumer port. No accepted
-Member 4 Population audit contract or production adapter exists, and the
-existing `ImportantChangeEvidence` seam supports only `VillageCreated`. With
-no audit dependency, every `new-observation` write fails as `unavailable`
+`PopulationObservationAudit` is a Member 2 consumer port for the bounded D11
+event semantics in Issue #71. A production Population Audit adapter is still
+required. With no audit dependency, every `new-observation` write fails as `unavailable`
 before any persistence. Tests use synthetic same-transaction doubles, which
 are not production audit evidence.
 
@@ -95,10 +89,48 @@ caught required failures. Synthetic providers prove orchestration and
 rollback in tests. Runtime activation requires Member 1's trusted reservation
 and original-grant provider, Member 3's pre-insert Source-use and initial
 Citation participants, and Member 4's real typed Audit providers. U01/F04,
-U04 and U02 remain separate gates. Unknown-period admission stays fail-closed
-pending authoritative D08 evidence. An unknown-source assertion also cannot
-use this reserved path because the accepted Citation contract requires an
-exact Source binding.
+U04 and U02 remain separate gates. An unknown-source assertion cannot use
+this reserved path because the accepted Citation contract requires an exact
+Source binding.
+
+### PA-08 contextual evidence
+
+The Member 2 `PopulationContextualEvidenceAssessmentPort` evaluates an
+immutable normalized candidate against the protected snapshot from Citation
+preparation. The trusted provider applies D08/D10 traceability and checks
+that the evidence supports the exact Village, count and any supplied
+definition or coverage. The assessment request binds the principal, Village,
+native observation, Source, reservation, purpose and owning transaction to
+the snapshot. The snapshot identifies evidence independently of the new
+observation's Citation head.
+
+A matching `sufficient` decision with a provider-issued proof permits domain
+admission as `accepted-incomplete` with `unknown-reference-period`. The period
+remains unknown. `insufficient` maps to the D08 `insufficient-context`
+rejection. `denied` maps to the existing authorization failure. Missing
+providers or snapshots, malformed or substituted proofs, `unavailable` and
+`stale-or-mismatched` fail closed. Both unknown remains a domain rejection.
+
+The owning transaction checks Population W, then the reservation and its
+original Source Attribution W before independent Source-use and evidence
+preparation. Assessment precedes observation insertion. Citation appends
+against the assessed snapshot and initial head 0, returns its actual event
+at head 1 and stages its typed D11 Audit. Admission Audit and reservation
+consumption remain in the same unit. After deferred constraints, the
+registered, read-only assessment recheck validates the original proof,
+snapshot and staged Citation receipt. Final callbacks acquire no new
+locks or transactions and register no further checks. The evidence provider
+must make the snapshot immutable or serialize mutations during the
+business phase. Recheck failure aborts observation, Citation, Audit and
+consumption together.
+
+This is an unregistered consumer boundary. PostgreSQL tests use synthetic
+assessment, Source/Citation, reservation and Audit participants. Member 3
+still needs the real scoped snapshot and Source-use integration, and the
+team needs the authoritative assessment criteria and provider. Member 1
+owns the reservation issuer and original-grant IAM integration. Member 4
+owns the typed D11 providers and reservation/assignment lifecycle Audit.
+U01/F04 provisioning, U04 rights and U02 disclosure remain separate.
 
 The dedicated PostgreSQL suite requires `POPULATION_INITIAL_TEST_ALLOW_SCHEMA=true`,
 the existing `DB_*` variables, a disposable loopback `qaryati_pop_initial_test`
