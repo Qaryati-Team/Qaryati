@@ -65,6 +65,11 @@ export class PostgresPopulationD11Audit
         throw new Error('Invalid observation target');
       const actor = this.human(input.actor);
       const reason = this.reason(input.reason);
+      // Admission and Citation must retain one authenticated principal even
+      // when the host calls their binding/append ports in either order.
+      const prior = this.actors.get(tx);
+      if (prior && prior !== actor) throw new Error('Actor binding mismatch');
+      this.actors.set(tx, actor);
       const rows: { id: string }[] = await manager.query(
         'SELECT id FROM population_observation WHERE id=$1 AND village_id=$2',
         [input.target.id.value, input.target.villageId.value],
