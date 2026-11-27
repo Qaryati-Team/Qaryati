@@ -54,9 +54,29 @@ export class PolicyDecision {
     private readonly privilegedDevelopmentFixtures = false,
   ) {}
 
-  async evaluate(
+  evaluate(
+    input: PolicyRequest,
+    context: AuthorizationContext,
+  ): Promise<PolicyResult> {
+    return this.evaluateBound(input, context);
+  }
+
+  /** Internal reservation seam. The expected ID comes from locked persistence. */
+  async evaluateOriginalGrant(
+    input: PolicyRequest,
+    context: AuthorizationContext,
+    expectedGrantId: string,
+  ): Promise<PolicyResult> {
+    if (typeof expectedGrantId !== 'string' || !expectedGrantId.trim()) {
+      return this.deny(context.transaction);
+    }
+    return this.evaluateBound(input, context, expectedGrantId);
+  }
+
+  private async evaluateBound(
     input: PolicyRequest,
     { principal, transaction }: AuthorizationContext,
+    expectedGrantId?: string,
   ): Promise<PolicyResult> {
     try {
       const request: PolicyRequest = structuredClone(input);
@@ -93,6 +113,8 @@ export class PolicyDecision {
         );
         if (
           matches.length !== 1 ||
+          (expectedGrantId !== undefined &&
+            matches[0].id !== expectedGrantId) ||
           (isCreation &&
             !matchingAuthority(request, matches[0], identity.principalId, now))
         )
