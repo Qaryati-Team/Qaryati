@@ -180,6 +180,7 @@ jobs:
             test/knowledge-citation-cross-component.integration.ts \
             test/current-meaning-provider.integration.ts \
             test/knowledge-material-revision-preparation.integration.ts \
+            test/initial-population-citation-participation.integration.ts \
             --verbose --json --outputFile="$SEC02_JEST_REPORT" || jest_status=$?
           export SEC02_JEST_STATUS="$jest_status"
           POP_INITIAL_JEST_REPORT="$(mktemp "$RUNNER_TEMP/pop-initial-jest.XXXXXX.json")"
@@ -223,7 +224,7 @@ jobs:
               assert.equal(matches[0].status, 'passed', title);
             }
           }
-          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 6, 122);
+          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 7, 145);
           verifySuite(sec02, 'test/knowledge-creation-integration.integration.ts', 17, [
             'SEC-02 rolls back all integrated writes when Knowledge W expires before final authorization',
             'SEC-02 rolls back all integrated writes when Source Attribution W expires before final authorization',
@@ -275,6 +276,31 @@ jobs:
             'SEC-02 current-revocation rejects after preparation and rolls back staged test effects',
             'serializes two preparation owners through the actual claim row with observed PostgreSQL blockers',
           ]);
+          verifySuite(sec02, 'test/initial-population-citation-participation.integration.ts', 23, [
+            'commits native initial Citation and separate real typed Audits with staged rows invisible outside the physical owner',
+            'commits with an equivalent distinct reservation binding and canonical initial Source-use ownership',
+            'rolls back observation Citation head and typed Audit on source-denied',
+            'rolls back observation Citation head and typed Audit on source-revoked',
+            'rolls back observation Citation head and typed Audit on source-expired',
+            'rolls back observation Citation head and typed Audit on final-source-sql',
+            'rolls back observation Citation head and typed Audit on citation-audit',
+            'rolls back observation Citation head and typed Audit on admission-audit',
+            'rolls back observation Citation head and typed Audit on caught-sql',
+            'rolls back observation Citation head and typed Audit on missing-assessment',
+            'denies village-only Source Attribution authority before protected Source-use',
+            'denies population-only Source Attribution authority before protected Source-use',
+            'SEC-02 revocation after staged real Audits rejects and rolls back the IAM mutation',
+            'replay conflicts without changing the committed immutable observation Citation or Audits',
+            'rejects initial zero-version CAS against a real staged event and head and rolls back both streams',
+            'PA-08 retains the exact trusted evidence snapshot through assessment and actual stored receipt',
+            'rejects append before the exact prepared observation exists without creating evidence or Audit',
+            'independent connections block on the native observation and reject the losing initial writer without leaking partial effects',
+            'PA-08 substituted evidence recognition rejects after staged writes and rolls back',
+            'PA-08 rejects a substituted receipt after real initial Citation and typed Audits are staged',
+            'rejects copied-preparation and rolls back participant failure',
+            'rejects wrong-village and rolls back participant failure',
+            'rejects duplicate-append and rolls back participant failure',
+          ]);
           const initial = verifyReport('Population initial admission', process.env.POP_INITIAL_JEST_REPORT,
             process.env.POP_INITIAL_JEST_STATUS, 1, 16);
           verifySuite(initial, 'test/population-initial-admission.integration.ts', 16, [
@@ -295,7 +321,7 @@ jobs:
             'rolls back PA-08 when the final assessment participant catches a SQL failure',
             'serializes two attempts on one reservation and returns success only after commit',
           ]);
-          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10 passed; total 122/122; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10, Initial Population Citation participation 23/23 passed; total 145/145; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
           const initialEvidence = 'Population initial admission PostgreSQL: 16/16 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(initialEvidence);
