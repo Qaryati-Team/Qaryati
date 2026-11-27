@@ -276,9 +276,7 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
     await work.run(async (tx) => {
       await insertAssessment(work.manager(tx), id);
     });
-    const invalidReasons = [' ', '\\t', '\\n', ' \\t\\n '].map((value) =>
-      value.replaceAll('\\t', '\t').replaceAll('\\n', '\n'),
-    );
+    const invalidReasons = [' ', '\t', '\n', ' \t\n '];
     for (const reason of invalidReasons) {
       await expect(
         source.query(
@@ -301,7 +299,13 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
     await expect(
       work.run(async (tx) => {
         try {
-          await audit.append({ assessmentId: id }, candidate(), '\t\n ', principal, tx);
+          await audit.append(
+            { assessmentId: id },
+            candidate(),
+            '\t\n ',
+            principal,
+            tx,
+          );
         } catch {
           // Even if the caller swallows invalid Audit provenance, the unit cannot commit.
         }
