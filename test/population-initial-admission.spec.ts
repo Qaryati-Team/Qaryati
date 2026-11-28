@@ -535,13 +535,72 @@ describe('Reserved Population initial admission', () => {
     expect(f.repository.insert).not.toHaveBeenCalled();
   });
 
-  it('fails closed if the final assessment recheck rejects', async () => {
+  it('fails closed when Citation Source-use succeeds but assessor protected-read authority is missing', async () => {
     const f = setup(true);
-    f.assessor.recheck.mockResolvedValueOnce(false);
+    f.assessor.assess.mockResolvedValueOnce({ status: 'denied' });
+    await expect(
+      f.handler.executeReserved(unknownPeriod, context, f.target),
+    ).rejects.toMatchObject({ outcome: 'not-authorized' });
+
+    const prepared = await f.citation.prepare.mock.results[0].value;
+    expect(prepared.status).toBe('prepared');
+    expect(f.assessor.assess).toHaveBeenCalledWith(
+      expect.objectContaining({ evidence: prepared.evidence }),
+    );
+    expect(f.calls).toContain('independent Source-use');
+    expect(f.repository.insert).not.toHaveBeenCalled();
+    expect(f.citation.appendInitial).not.toHaveBeenCalled();
+    expect(f.audit.appendObservationAdmitted).not.toHaveBeenCalled();
+    expect(f.reservation.stageConsumption).not.toHaveBeenCalled();
+    expect(f.assessor.recheck).not.toHaveBeenCalled();
+    expect(f.calls).not.toContain('commit');
+  });
+
+  it('rechecks the original scoped assessor grant and rejects its replacement at finalization', async () => {
+    const f = setup(true);
+    const grant = Object.freeze({
+      id: 'original-verifier-grant',
+      reservationId: f.target.reservationId,
+      villageId: command.villageId,
+    });
+    const replacement = { ...grant, id: 'replacement-verifier-grant' };
+    const proof = Object.freeze({ grant });
+    f.assessor.assess.mockImplementationOnce(async (request) => ({
+      status: 'sufficient',
+      request,
+      proof,
+    }));
+    f.assessor.recheck.mockImplementationOnce(async (request, issuedProof) => {
+      f.calls.push('final assessor grant');
+      return (
+        issuedProof === proof &&
+        request.binding.reservationId === replacement.reservationId &&
+        request.binding.villageId.value === replacement.villageId &&
+        proof.grant.id === replacement.id
+      );
+    });
+
     await expect(
       f.handler.executeReserved(unknownPeriod, context, f.target),
     ).rejects.toMatchObject({ outcome: 'unavailable' });
-    expect(f.calls).toContain('deferred constraints');
+    const [request] = f.assessor.assess.mock.calls[0];
+    expect(request.binding.reservationId).toBe(grant.reservationId);
+    expect(request.binding.villageId.value).toBe(grant.villageId);
+    expect(f.assessor.recheck).toHaveBeenCalledTimes(1);
+    const [recheckedRequest, recheckedProof, receipt] =
+      f.assessor.recheck.mock.calls[0];
+    expect(recheckedRequest).toBe(request);
+    expect(recheckedProof).toBe(proof);
+    expect(receipt).toEqual({
+      kind: 'population-citation-event',
+      eventId: 'actual-event',
+      evidenceVersion: 1,
+    });
+    expect(f.calls.slice(f.calls.indexOf('deferred constraints'))).toEqual([
+      'deferred constraints',
+      'final Source-use',
+      'final assessor grant',
+    ]);
     expect(f.calls).not.toContain('commit');
   });
 
