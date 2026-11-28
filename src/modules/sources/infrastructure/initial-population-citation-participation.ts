@@ -3,7 +3,7 @@ import type { TransactionContext } from '../../../common/application/security-co
 import { AuthenticationService } from '../../identity/application/authentication';
 import { PolicyDecision } from '../../identity/application/policy';
 import { IdentityUnitOfWork } from '../../identity/infrastructure/unit-of-work';
-import { PostgresPopulationD11Audit } from '../../audit/infrastructure/postgres-population-d11-audit';
+import type { AuthenticatedCitationPersistenceAudit } from '../application/citation-persistence.ports';
 import type {
   InitialPopulationBinding,
   InitialPopulationParticipation,
@@ -69,7 +69,8 @@ export interface InitialPopulationCitationOptions {
   readonly policy: PolicyDecision;
   readonly reservation?: InitialPopulationReservation;
   readonly sourceUse?: InitialPopulationSourceUseAuthority;
-  readonly audit?: PostgresPopulationD11Audit;
+  /** Mandatory trusted server-injected provider; never supplied by a request. */
+  readonly audit?: AuthenticatedCitationPersistenceAudit;
   readonly eventIds: { next(): string };
   readonly evidence?: InitialCitationEvidencePreparation;
 }
@@ -374,7 +375,10 @@ export function createInitialPopulationCitationParticipation(
           if (
             !reservation ||
             !sourceUse ||
-            !(audit instanceof PostgresPopulationD11Audit) ||
+            !audit ||
+            typeof audit.bindCitationActor !== 'function' ||
+            typeof audit.appendPopulation !== 'function' ||
+            typeof audit.appendKnowledge !== 'function' ||
             states.has(tx)
           )
             return fail(tx);

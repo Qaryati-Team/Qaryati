@@ -2,6 +2,7 @@ import { AuthorizationDeniedError } from '../src/modules/identity/domain/authori
 /** Synthetic authority/reservation and SQL doubles; not operational U04 proof. */
 import type { TransactionContext } from '../src/common/application/security-context';
 import { PostgresPopulationD11Audit } from '../src/modules/audit/infrastructure/postgres-population-d11-audit';
+import type { AuthenticatedCitationPersistenceAudit } from '../src/modules/sources/application/citation-persistence.ports';
 import type {
   InitialPopulationBinding,
   PreparedInitialPopulationCitation,
@@ -57,6 +58,14 @@ async function fixture() {
     async (original, initial) =>
       original === decision && initial === binding && state.valid,
   );
+  const realAudit = new PostgresPopulationD11Audit(f.auth, f.work);
+  // A plain application-port forwarding object, not a concrete Audit instance.
+  // These delegates retain the real provider's trusted actor validation.
+  const audit: AuthenticatedCitationPersistenceAudit = {
+    bindCitationActor: (...args) => realAudit.bindCitationActor(...args),
+    appendPopulation: (...args) => realAudit.appendPopulation(...args),
+    appendKnowledge: (...args) => realAudit.appendKnowledge(...args),
+  };
   const options: InitialPopulationCitationOptions = {
     work: f.work,
     authentication: f.auth,
@@ -66,7 +75,7 @@ async function fixture() {
       stageConsumption: async () => async () => true,
     },
     sourceUse: { evaluate, recheck },
-    audit: new PostgresPopulationD11Audit(f.auth, f.work),
+    audit,
     eventIds: { next: () => 'synthetic:event' },
   };
   const query = jest.fn(async (sql: string) => {
@@ -115,12 +124,145 @@ async function fixture() {
     recheck,
     install,
     prepare,
+    realAudit,
   };
 }
 
 describe('Initial Population Citation private participation', () => {
+  it.each([
+    'missing-binding',
+    'invalid-binding',
+    'missing-population-append',
+    'missing-knowledge-append',
+  ] as const)(
+    'rejects %s Audit capability before reservation or protected reads',
+    async (mode) => {
+      const f = await fixture();
+      const malformed = { ...f.options.audit };
+      if (mode === 'missing-binding') delete malformed.bindCitationActor;
+      if (mode === 'invalid-binding')
+        Object.assign(malformed, { bindCitationActor: true });
+      if (mode === 'missing-population-append')
+        delete malformed.appendPopulation;
+      if (mode === 'missing-knowledge-append') delete malformed.appendKnowledge;
+      const reservation = jest.spyOn(
+        f.options.reservation!,
+        'lockAndAuthorize',
+      );
+      const p = createInitialPopulationCitationParticipation({
+        ...f.options,
+        audit: malformed as AuthenticatedCitationPersistenceAudit,
+      });
+      await expect(
+        f.work.run(async (tx) => {
+          f.install(tx);
+          expect(await p.reservation.lockAndAuthorize(f.binding, tx)).toEqual({
+            status: 'unavailable',
+          });
+        }),
+      ).rejects.toThrow(AuthorizationDeniedError);
+      expect(reservation).not.toHaveBeenCalled();
+      expect(f.evaluate).not.toHaveBeenCalled();
+      expect(f.query).not.toHaveBeenCalled();
+      expect(f.commits).not.toHaveBeenCalled();
+    },
+  );
+  it.each(['forged', 'substituted'] as const)(
+    'real Audit actor binding rejects %s principal through the application port before Citation writes',
+    async (mode) => {
+      const f = await fixture();
+      jest.spyOn(f.store, 'findActive').mockResolvedValue({
+        sessionId: 'other-session',
+        principalId: 'other-human',
+        kind: 'human',
+      });
+      const other = await f.auth.authenticate(`Bearer ${f.issued.token}`);
+      if (other.status !== 'authenticated')
+        throw new Error('Fixture authentication');
+      const binding = jest.spyOn(f.options.audit!, 'bindCitationActor');
+      const append = jest.spyOn(f.realAudit, 'appendPopulation');
+      let bindingError: unknown;
+      if (mode === 'forged')
+        binding.mockImplementation((tx) => {
+          try {
+            f.realAudit.bindCitationActor(tx, {} as never);
+          } catch (error) {
+            bindingError = error;
+            throw error;
+          }
+        });
+      else
+        binding.mockImplementation((tx, principal) => {
+          try {
+            f.realAudit.bindCitationActor(tx, principal);
+          } catch (error) {
+            bindingError = error;
+            throw error;
+          }
+        });
+      const originalQuery = f.query.getMockImplementation()!;
+      f.query.mockImplementation(async (sql) =>
+        sql.includes('FROM population_observation')
+          ? [{ id: f.binding.observationId.value }]
+          : originalQuery(sql),
+      );
+      // Existing Source W uses the original authenticated context; the synthetic
+      // session store remains active for both trusted principals.
+      const p = createInitialPopulationCitationParticipation(f.options);
+      await expect(
+        f.work.run(async (tx) => {
+          const prepared = await f.prepare(tx, p);
+          expect(prepared.status).toBe('prepared');
+          if (prepared.status !== 'prepared')
+            throw new Error('Expected preparation');
+          if (mode === 'substituted')
+            f.realAudit.bindCitationActor(tx, other.principal);
+          const admitted = PopulationObservation.admit({
+            id: f.binding.observationId,
+            villageId: f.binding.villageId,
+            count: PopulationCount.from('123'),
+            referencePeriod: PopulationReferencePeriod.known({
+              value: '2000',
+              precision: PopulationReferencePeriodPrecision.Year,
+            }),
+            source: PopulationSourceContext.traceable({
+              sourceReference: 'Synthetic',
+              citationContext: 'Synthetic',
+            }),
+            contextualEvidence:
+              PopulationContextEvidenceAssessment.Insufficient,
+          });
+          if (!('observation' in admitted))
+            throw new Error('Expected native observation');
+          await expect(
+            p.citation.appendInitial(
+              prepared,
+              admitted.observation,
+              0,
+              'Synthetic reason',
+              tx,
+            ),
+          ).rejects.toThrow('Initial Population Citation unavailable.');
+        }),
+      ).rejects.toThrow(AuthorizationDeniedError);
+      expect(binding).toHaveBeenCalledTimes(1);
+      expect(bindingError).toEqual(
+        new Error('Required Population D11 actor binding failed.'),
+      );
+      expect(append).not.toHaveBeenCalled();
+      expect(
+        f.query.mock.calls.some(([sql]) =>
+          /INSERT INTO population_citation|UPDATE population_citation/.test(
+            sql,
+          ),
+        ),
+      ).toBe(false);
+      expect(f.commits).not.toHaveBeenCalled();
+    },
+  );
   it('retains exact initial binding and checks rights before identity-only Source lookup', async () => {
     const f = await fixture();
+    expect(f.options.audit).not.toBeInstanceOf(PostgresPopulationD11Audit);
     await expect(
       f.work.run(async (tx) => {
         const prepared = await f.prepare(tx);

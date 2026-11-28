@@ -18,6 +18,7 @@ import {
 import { IdentityStore } from '../src/modules/identity/infrastructure/identity-store';
 import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
 import { PostgresPopulationD11Audit } from '../src/modules/audit/infrastructure/postgres-population-d11-audit';
+import type { AuthenticatedCitationPersistenceAudit } from '../src/modules/sources/application/citation-persistence.ports';
 import { PopulationD11Audit1795820000000 } from '../src/modules/audit/infrastructure/population-d11-audit.migration';
 import {
   AdmitPopulationObservationHandler,
@@ -171,6 +172,13 @@ postgres(
       }
       const audit = new PostgresPopulationD11Audit(auth, work),
         repo = new TypeOrmPopulationObservationRepository(work);
+      // Trusted test composition through the application port. Every method
+      // still delegates to actual PostgreSQL D11 persistence, never a no-op.
+      const citationAudit: AuthenticatedCitationPersistenceAudit = {
+        bindCitationActor: (...args) => audit.bindCitationActor(...args),
+        appendPopulation: (...args) => audit.appendPopulation(...args),
+        appendKnowledge: (...args) => audit.appendKnowledge(...args),
+      };
       const order: string[] = [],
         identities: unknown[] = [],
         decision = Object.freeze({});
@@ -192,7 +200,7 @@ postgres(
         work,
         authentication: auth,
         policy,
-        audit,
+        audit: citationAudit,
         eventIds: { next: () => eventId },
         evidence,
         // Synthetic reservation binding only, no original-grant or lifecycle claim.
@@ -463,6 +471,7 @@ postgres(
         auth,
         audit,
         resolved,
+        citationAudit,
         setBeforeFinal: (fn: typeof beforeFinal) => {
           beforeFinal = fn;
         },
@@ -473,6 +482,7 @@ postgres(
     }
     it('commits native initial Citation and separate real typed Audits with staged rows invisible outside the physical owner', async () => {
       const f = await fixture();
+      expect(f.citationAudit).not.toBeInstanceOf(PostgresPopulationD11Audit);
       const result = await f.execute();
       expect(result.citation).toEqual({
         kind: 'population-citation-event',
@@ -487,6 +497,86 @@ postgres(
       expect(persisted.heads).toEqual([{ evidence_version: '1' }]);
       expect(persisted.audit).toHaveLength(2);
     });
+    it('missing actor-binding capability denies before reservation and protected Source reads with durable state unchanged', async () => {
+      const f = await fixture();
+      Object.assign(f.citationAudit, { bindCitationActor: undefined });
+      const bind = jest.spyOn(f.audit, 'bindCitationActor');
+      const append = jest.spyOn(f.audit, 'appendPopulation');
+      await expect(f.execute()).rejects.toThrow();
+      expect(f.order).toEqual([]);
+      expect(f.prepared()).toBe(false);
+      expect(bind).not.toHaveBeenCalled();
+      expect(append).not.toHaveBeenCalled();
+      expect(await f.durable()).toEqual({
+        observations: [],
+        events: [],
+        heads: [],
+        audit: [],
+      });
+    });
+    it.each(['forged', 'substituted'] as const)(
+      'real Audit rejects %s actor binding through the application port after observation staging and rolls back',
+      async (mode) => {
+        const f = await fixture();
+        const otherId = randomUUID();
+        await db.source.query(
+          "INSERT INTO iam_principal(id,kind) VALUES($1,'human')",
+          [otherId],
+        );
+        const session = await new SessionIssuer(
+          new IdentityStore(db.source, f.work),
+          () => true,
+        ).issue(otherId, 60000);
+        const other = await f.auth.authenticate(`Bearer ${session.token}`);
+        if (other.status !== 'authenticated')
+          throw new Error('Fixture authentication');
+        let stagedObservation = false;
+        let bindingError: unknown;
+        const append = jest.spyOn(f.audit, 'appendPopulation');
+        const bind = jest
+          .spyOn(f.citationAudit, 'bindCitationActor')
+          .mockImplementation((tx, principal) => {
+            try {
+              f.audit.bindCitationActor(
+                tx,
+                mode === 'forged' ? ({} as never) : principal,
+              );
+            } catch (error) {
+              bindingError = error;
+              throw error;
+            }
+          });
+        const originalAppend = f.consumer.citation.appendInitial;
+        f.consumer.citation.appendInitial = async (...args) => {
+          const tx = args[4],
+            manager = f.work.manager(tx);
+          const rows = await manager.query(
+            'SELECT id FROM population_observation WHERE id=$1 AND village_id=$2',
+            [f.observationId.value, 'synthetic:v1'],
+          );
+          if (rows.length !== 1 || rows[0].id !== f.observationId.value)
+            throw new Error('Expected staged observation');
+          stagedObservation = true;
+          if (mode === 'substituted')
+            f.audit.bindCitationActor(tx, other.principal);
+          return originalAppend(...args);
+        };
+        await expect(f.execute()).rejects.toThrow();
+        expect(stagedObservation).toBe(true);
+        expect(f.prepared()).toBe(true);
+        expect(bind).toHaveBeenCalledTimes(1);
+        expect(bindingError).toEqual(
+          new Error('Required Population D11 actor binding failed.'),
+        );
+        expect(append).not.toHaveBeenCalled();
+        expect(await f.durable()).toEqual({
+          observations: [],
+          events: [],
+          heads: [],
+          audit: [],
+        });
+      },
+    );
     it('commits with an equivalent distinct reservation binding and canonical initial Source-use ownership', async () => {
       let original!: InitialPopulationBinding,
         returned!: InitialPopulationBinding;

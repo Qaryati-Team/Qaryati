@@ -8,14 +8,24 @@ Status: **UNREGISTERED / NOT OPERATIONALLY EFFECTIVE**. Local implementation for
 
 Implementation baseline: `89ebcfcb7fc1170ea7be65bd4054dcba7a4bb4db`.
 Branch: `feature/member3-initial-population-citation-integration`.
-Remote main matched this baseline at preflight. No branch switching, staging,
-committing, publication, runtime registration or production database work.
+Remote main matched this baseline at the original implementation preflight.
+The original published PR head is `bdbe396b96763f7698f395c5718a3f829d158ede`.
+For the Dependency Inversion correction, the human-synchronized local HEAD is
+`bd73ec20ee8fbaa3b11aba3ee27e82c85d948a3c`, whose parents are that PR head and
+main `5cb35ac3ce043e2a0b40cb77a87ebc36e6474aff`. The working tree was clean.
+Live main was verified at the same `5cb35ac3` before correction. No agent merge,
+branch switch, staging, commit, publication, runtime or database provisioning
+was performed in this correction task.
 
 The original five-file preflight stash
-`b24c9d20fbea2bc518fb9751988fbb781ea32c5c`, including untracked tree
-`d5343945b1df4c664780c9c30119e30e30be3c33`, was inspected through Git objects.
+`b24c9d20fbea2bc518fb9751988fbb781ea32c5c`, including untracked third-parent commit
+`d5343945b1df4c664780c9c30119e30e30be3c33` and tree
+`d8f1b9f0744e72ec56b2d350973183cad8aeef5d`, was inspected through Git objects.
 It was not applied or modified. Its previous 22 unit / 15 PostgreSQL results
 are historical evidence only. Its duplicate application contract is not revived.
+The separate Material Revision Writer stash
+`fc85cf403b69e053f21e2325b3d2b4c97d70e4f5` and its untracked tree
+`c752aa42d2fed7e1092fe1cef792e88366dc7b70` are also preserved unchanged.
 
 Applicable accepted boundaries:
 
@@ -90,8 +100,9 @@ They do not represent accepted production authority, rights or adequacy policy.
    persisted Observation/Village identity, and requires expected version zero.
    It uses `TypeOrmCitationEvidenceRepository` to initialize/CAS head 0 → 1 and
    retain the actual native event. Population has no fabricated meaning revision.
-6. The actual `PostgresPopulationD11Audit` instance binds the authenticated actor
-   and persists typed Citation Audit. The same instance serves Member 2's separate
+6. The injected application-owned `AuthenticatedCitationPersistenceAudit` binds
+   the authenticated actor and persists typed Citation Audit. Real server/test
+   composition delegates to `PostgresPopulationD11Audit`; that same real provider serves Member 2's separate
    Admission Audit. Missing provider, target mismatch, duplicate append, stale
    head or required Audit failure poisons the owning transaction.
 7. Member 2 stages reservation consumption and registers returned pure checks
@@ -294,6 +305,173 @@ rights-provider concurrency remain outside these synthetic fixtures.
   is operator-reported evidence, not independent CI. Preserve final cross-member
   composition/activation gates; no operational providers are enabled here.
   Issues #28/#71 remain OPEN.
+
+## PR #131 Dependency Inversion correction checkpoint
+
+### Review and selected port
+
+The Project Lead's [CHANGES REQUESTED review](https://github.com/Qaryati-Team/Qaryati/pull/131#pullrequestreview-6095853493)
+identified a direct Sources Infrastructure -> Audit Infrastructure import, a
+concrete `InitialPopulationCitationOptions.audit` type and concrete `instanceof`
+check. Member 1's review #6097495057 requests the same correction and continued
+reservation/lifecycle compatibility. Both findings are addressed by this local
+repair; updated independent CI and human re-review remain pending.
+
+[AuthenticatedCitationPersistenceAudit](../../src/modules/sources/application/citation-persistence.ports.ts)
+extends the existing `CitationPersistenceAudit` with only the existing
+`bindCitationActor(transaction, principal): void` handshake. The port belongs to
+the Sources Application consumer boundary because Citation persistence carries
+an actor ID and this consumer needs prior authenticated principal binding. It
+does not duplicate Admission Audit or define new D11 events/rights.
+
+Corrected dependency direction:
+
+`Sources Infrastructure -> Sources Application port <- Audit Infrastructure`.
+
+`PostgresPopulationD11Audit` explicitly implements the extended port. Its only
+changes are the type import and implements declaration; authentication, database
+writes, schema, event semantics, retention and poisoning are unchanged. Sources
+has no concrete Audit infrastructure import, concrete provider type or provider
+`instanceof`. No replacement infrastructure file hides the dependency.
+
+### Mandatory trust and physical participation
+
+The provider remains mandatory. Before delegation to reservation or protected
+reads, the factory requires callable actor-binding and both inherited append
+capabilities. Missing/noncallable capabilities poison the owning unit. Binding
+failure is never treated as optional success; the actual provider throws and
+poisons on forged principals or conflicting authenticated actors.
+
+This is trusted server-side DI, never request-controlled provider injection.
+A structural interface/function-shape check is NOT an unforgeable capability
+and cannot prove an arbitrary adapter performs real Audit. Real host wiring
+must supply the reviewed production adapter on the exact owning UnitOfWork;
+there is no no-op, permissive fallback or runtime activation.
+
+Tests now inject a plain application-port forwarding object rather than requiring
+a concrete-class instance. Every method delegates to the real provider. Existing
+PostgreSQL manager/QueryRunner checks, staged visibility, actual Citation and
+Admission Audit writes, caught-failure rollback and PA-08 substitution checks
+remain. No Source-use, finalization, reservation or evidence-head semantics change.
+
+### Reservation and lifecycle compatibility
+
+Inspected open PR #128 at `22934729ba0f7074500a5ae5e16de33bf2fcd3c1`, without
+importing its files. Its `PostgresPopulationReservation.lockAndAuthorize()`
+(lines 433-480) validates UUID reservation, native target, principal/actor,
+lifecycle and DB time; `evaluateOriginalGrant(..., row.grant_id)` establishes
+the exact original grant. Its `stageConsumption()` (lines 490-558) stages the
+consumed observation in the owning transaction, appends mandatory consumption
+evidence and returns a pure check for the same binding, manager, grant and
+transaction-specific consumption. The Sources wrapper retains the canonical
+binding and delegates these duties; it neither reads/replaces grant IDs nor
+adds a conflicting lifecycle transaction.
+
+The [accepted lifecycle contract](https://github.com/Qaryati-Team/Qaryati/issues/71#issuecomment-7226469825)
+requires Citation + Citation Audit -> Admission Audit -> consumption + lifecycle
+Audit, before deferred constraints/final SEC-02 checks. The existing Population
+orchestration and Sources wrapper preserve that order. No new locks or final
+registrations are introduced. The original IAM -> reservation -> observation ->
+head order remains unchanged.
+
+Concrete external gaps remain: [Member 1's latest disposition](https://github.com/Qaryati-Team/Qaryati/issues/71#issuecomment-7238616909)
+accepts the four lifecycle actions with conditions but identifies missing
+immutable original approval expiry and operation-specific mandatory approval
+typing in the reviewed #128 head. Member 4's real Reservation Lifecycle Audit
+provider/composition is separate. These are not fixed, duplicated or represented
+as integrated by this Sources repair. Current tests still use synthetic
+reservation/U04 providers; contract compatibility is not actual #128/lifecycle
+PostgreSQL integration evidence.
+
+The [D08-A/B/C decision](https://github.com/Qaryati-Team/Qaryati/issues/71#issuecomment-7238438071)
+is accepted with conditions, including exact reservation-scoped PA-08 V authority,
+independent protected-read rights, supported absence assertions and durable
+event-to-evidence-version linkage before production acceptance. None of that
+new provider/schema implementation is added in this PR repair. U01/U04,
+authoritative PA-08 providers and final host activation remain blocked.
+
+### Current combined-tree checks and evidence limits
+
+Correction paths: Source Application port; Sources initial participant; minimal
+Audit provider type conformance; the focused Unit and integration tests; strict
+CI count/title update; and this document. No new files or migrations.
+
+- Typecheck, build and ESLint: PASS.
+- Focused Unit: **38/38 PASS**, 15.072 seconds (six new capability/actor cases).
+- Full Jest: **1886/1886 PASS, 49 suites**, 86.501 seconds.
+- One earlier command incorrectly named nonexistent
+  `test/population-d11-audit.spec.ts`: one suite failed to load (ENOENT), while
+  the real focused suite passed all 38 cases. The corrected focused command above
+  passed. The existing D11 file is an integration suite, not a Unit spec.
+- Historical correction-time PostgreSQL discovery: **26 SKIPPED, 1 skipped suite, zero executed**; approved
+  opt-in/credentials were unavailable. The three added cases require missing
+  binding rejection before protected work, and real provider rejection of forged
+  or substituted actors after an actual observation is staged, with full durable
+  rollback. Agent-side PostgreSQL was **NOT EXECUTED** then; the subsequent
+  operator-executed evidence below is the latest local verification.
+- Changed-file Prettier and whitespace: PASS. Dependency AST/emitted-JavaScript
+  checks: PASS; no concrete Audit dependency remains in the participant.
+- Workflow YAML, 9 Bash scripts, 2 embedded JavaScript blocks: PASS. Strict CI
+  verifier: **1 positive + 19 negative PASS**. All previous named gates remain;
+  the new suite's 26 titles match discovery.
+
+Previous exact-head evidence at `bdbe396...` is historical for this correction:
+dedicated PostgreSQL **145 + 16 + 7 = 168**, including 23 Initial Citation cases.
+It does not verify this synchronized repaired tree. The required updated target
+is **148 SEC-02 (122 existing + 26 Initial Citation) + 16 Initial Admission +
+7 Village Read = 171**. All original 168 scenarios remain, plus three new cases.
+Independent exact-head CI and Ahmad/Alaa re-review of the new published head are
+pending; no publication is performed here.
+
+Use the secure PowerShell setup already shown above, then run:
+
+```powershell
+npm.cmd run test:integration -- --runTestsByPath test/initial-population-citation-participation.integration.ts --verbose
+```
+
+### Final pre-commit review and operator execution
+
+The operator reports the corrected
+`test/initial-population-citation-participation.integration.ts` suite:
+**26/26 PASS, 1/1 suite PASS, zero failed and zero skipped**, suite time
+**21.219 seconds**, total time **22.077 seconds**. All 23 retained cases and the
+three new capability/actor-binding cases passed. This evidence applies to the
+uncommitted Dependency Inversion correction on human-synchronized HEAD
+`bd73ec20ee8fbaa3b11aba3ee27e82c85d948a3c`, incorporating main
+`5cb35ac3ce043e2a0b40cb77a87ebc36e6474aff`. It is operator-executed local
+evidence, not a new agent database run or independent exact-head CI. No
+execution-time content fingerprint was supplied.
+
+The final review inspected the actual seven-file diff and found no blocking
+defect or unrelated formatting expansion. The application port adds only the
+existing actor-binding handshake; Sources no longer imports or checks the
+concrete Audit provider. Audit implementation changes remain type-only. Missing
+or noncallable methods reject before reservation/protected work. The real
+provider retains authenticated human validation, conflicting-actor rejection,
+same-unit persistence and transaction poisoning.
+
+The new PostgreSQL actor tests require an actual staged observation, successful
+preparation, exactly one binding attempt, the real provider's specific binding
+error, no Citation Audit append and an empty durable result after rollback.
+The missing-capability case requires no reservation/Source work. A generic
+rejection alone cannot satisfy these assertions. Existing PA-08, Source-use,
+head-CAS, Audit-failure and physical-participation scenarios remain.
+
+Live remote main still matched `5cb35ac3` at final review; open PR #128 still
+matched `22934729ba0f7074500a5ae5e16de33bf2fcd3c1`. The contract compatibility
+and external gaps above remain unchanged. No unmerged code was imported and no
+production capability, lifecycle event, migration or D08 provider was added.
+Successful application/database tests were not rerun unnecessarily; only this
+document was updated and its formatting/whitespace checked.
+
+**Current verdict: READY FOR COMMIT for this bounded UNREGISTERED correction.**
+The **171-case** dedicated aggregate remains an expected CI target pending
+independent execution on the newly published head; historical exact-head
+168-case evidence at `bdbe396b96763f7698f395c5718a3f829d158ede` does not verify
+this repair. Publication/re-review, complete reservation/lifecycle host
+integration, operational U01/U04 and PA-08 authority/rights/provider evidence
+remain separate gates. This verdict does not authorize commit/publication in
+this review task, runtime activation, merge or closure of #71/#27.
 
 No runtime provider, route, migration registration, permission issuance, D08/U04
 activation or protected operational write path is enabled by this slice.
