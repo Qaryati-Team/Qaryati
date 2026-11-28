@@ -19,6 +19,7 @@ import type {
   KnowledgeCitationTarget,
   PopulationCitationTarget,
 } from '../../sources/application/citation-persistence.ports';
+import { SourceId } from '../../sources/domain';
 import { VillageId } from '../../village/domain';
 
 /**
@@ -102,6 +103,7 @@ export class PostgresPopulationD11Audit
         !VillageId.isFactoryCreated(target.villageId) ||
         typeof event?.eventId !== 'string' ||
         !event.eventId.trim() ||
+        !SourceId.isFactoryCreated(event.sourceId) ||
         event.actorId !== actor
       )
         throw new Error('Untrusted citation provenance');
@@ -111,16 +113,17 @@ export class PostgresPopulationD11Audit
            FROM population_citation_event e
            JOIN population_observation o ON o.id=e.observation_id
           WHERE e.event_id=$1 AND e.observation_id=$2 AND o.village_id=$3
-            AND e.actor_id=$4`,
+            AND e.actor_id=$4 AND e.source_id=$5`,
         [
           event.eventId,
           target.observationId.value,
           target.villageId.value,
           actor,
+          event.sourceId.value,
         ],
       );
       if (rows.length !== 1)
-        throw new Error('Unmatched Citation/Village/actor');
+        throw new Error('Unmatched Citation/Village/actor/Source');
       await manager.query(
         `INSERT INTO population_d11_audit_event
           (id,action,citation_event_id,actor_id,reason)
