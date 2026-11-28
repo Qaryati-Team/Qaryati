@@ -15,6 +15,11 @@ import { IdentityUnitOfWork } from './unit-of-work';
 // counterpart until physical commit, serializing revocation versus authorized work.
 export const IAM_SHARED_LOCK = 'SELECT pg_advisory_xact_lock_shared(72619, 26)';
 export const IAM_EXCLUSIVE_LOCK = 'SELECT pg_advisory_xact_lock(72619, 26)';
+const iamLocks = new WeakMap<
+  EntityManager,
+  { readonly exclusive: boolean; readonly acquired: Promise<unknown> }
+>();
+
 export class IdentityStore implements SessionStore, AuthorityState {
   constructor(
     private readonly source: DataSource,
@@ -91,8 +96,31 @@ export class IdentityStore implements SessionStore, AuthorityState {
       m.getRepository(AuthorityEntity).update({ id }, { revoked: true }),
     );
   }
-  async lock(transaction: TransactionContext): Promise<void> {
-    await this.work.manager(transaction).query(IAM_SHARED_LOCK);
+  lock(transaction: TransactionContext): Promise<void> {
+    return this.lockFor(transaction, false);
+  }
+  lockExclusive(transaction: TransactionContext): Promise<void> {
+    return this.lockFor(transaction, true);
+  }
+  private async lockFor(
+    transaction: TransactionContext,
+    exclusive: boolean,
+  ): Promise<void> {
+    const manager = this.work.manager(transaction);
+    const existing = iamLocks.get(manager);
+    if (existing) {
+      if (exclusive && !existing.exclusive) {
+        this.work.deny(transaction);
+        throw new Error('IAM lock upgrade denied.');
+      }
+      await existing.acquired;
+      return;
+    }
+    const acquired = manager.query(
+      exclusive ? IAM_EXCLUSIVE_LOCK : IAM_SHARED_LOCK,
+    );
+    iamLocks.set(manager, { exclusive, acquired });
+    await acquired;
   }
   async now(transaction: TransactionContext): Promise<number> {
     const rows: { now: Date }[] = await this.work
