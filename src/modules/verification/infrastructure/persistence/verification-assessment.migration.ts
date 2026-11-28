@@ -22,7 +22,7 @@ export class VerificationAssessment1795520000000 implements MigrationInterface {
           CHECK (evidence_version BETWEEN 1 AND 9007199254740991),
         verifier_principal_id uuid NOT NULL
           REFERENCES iam_principal(id) ON DELETE RESTRICT,
-        reason text NOT NULL CHECK (btrim(reason) <> ''),
+        reason text NOT NULL CHECK (reason ~ '[^[:space:]]'),
         assessed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
         CONSTRAINT fk_verification_claim_revision
           FOREIGN KEY (claim_id, meaning_revision)
