@@ -94,7 +94,9 @@ function checkRead() {
 }
 
 function checkWrite() {
-  // Only a synthetic isolated test-only bearer is accepted by the guard.
+  // The harness checks opt-in assertions and bearer string format only.
+  // Operators must independently verify credential identity, scope, validity,
+  // and test-only authorization before enabling writes.
   const payload = syntheticVillagePayload(cfg.runId, __VU, __ITER);
   const response = http.post(
     `${cfg.baseUrl}/api/v1/villages`,

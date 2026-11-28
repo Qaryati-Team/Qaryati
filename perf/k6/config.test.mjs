@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { inspect } from 'node:util';
 import { syntheticVillagePayload, validatePerformanceEnv } from './config.mjs';
 
 const base = () => ({
@@ -123,7 +124,7 @@ test('read requires explicit classification/route approvals and synthetic Villag
   rejects({ ...authorized, PERF_READ_VILLAGE_ID: '../secret?token=x' });
 });
 
-test('write requires separate authorizations and a bearer that is never logged', () => {
+test('write requires both opt-in assertions and a well-formed bearer string', () => {
   const token = 'synthetic-secret-bearer-token-not-for-logs';
   const partial = {
     ...base(),
@@ -144,6 +145,46 @@ test('write requires separate authorizations and a bearer that is never logged',
     PERF_UNDERSTAND_MUTATIONS: 'yes',
   });
   assert.equal(enabled.token, token);
+});
+
+test('rejected configuration errors omit the bearer and other sensitive environment values', () => {
+  const bearer = 'fixture-sensitive-bearer-value';
+  const dbPassword = 'fixture-sensitive-db-password';
+  const proxyPassword = 'fixture-sensitive-proxy-password';
+  const urlPassword = 'fixture-sensitive-target-password';
+  const write = {
+    ...base(),
+    PERF_MODE: 'write',
+    PERF_WRITES_APPROVED: 'yes',
+    PERF_UNDERSTAND_MUTATIONS: 'yes',
+    PERF_WRITE_BEARER: bearer,
+    DB_PASSWORD: dbPassword,
+  };
+  for (const overrides of [
+    { PERF_UNDERSTAND_MUTATIONS: undefined },
+    { PERF_WRITE_BEARER: `${bearer} invalid` },
+    { HTTP_PROXY: `http://fixture:${proxyPassword}@127.0.0.1:8080` },
+    { PERF_BASE_URL: `http://fixture:${urlPassword}@127.0.0.1:3000` },
+  ]) {
+    assert.throws(
+      () => validatePerformanceEnv({ ...write, ...overrides }),
+      (error) => {
+        assert.ok(error instanceof Error);
+        const details = inspect(error, { showHidden: true, depth: null });
+        for (const value of [bearer, dbPassword, proxyPassword, urlPassword]) {
+          assert.equal(
+            details.includes(value),
+            false,
+            'rejection exposed a sensitive environment value',
+          );
+        }
+        return (
+          error.message ===
+          'PERF-01 guard rejected configuration. See perf/k6/README.md.'
+        );
+      },
+    );
+  }
 });
 
 test('write payload is synthetic, unique per VU/iteration and contains no actor or source data', () => {
