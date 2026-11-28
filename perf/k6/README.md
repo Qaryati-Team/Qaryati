@@ -109,7 +109,25 @@ env -i PATH="$PATH" HOME="$perf_dir" PERF_RUN_OPT_IN=yes PERF_SYNTHETIC_ONLY=yes
 
 Save only the sanitized k6 summary and exit code. Exit the namespace shell to stop the application and the test cluster and remove the temporary cluster directory. The cleanup trap stops PostgreSQL before removing the directory and leaves it in place if stopping fails. Recreate the database by running the procedure in a new namespace, which allocates a fresh directory and database name. Scope cleanup to the temporary cluster created and verified for that run. For an authorized synthetic write run, use a freshly prepared disposable database and the same whole-cluster cleanup after the run to remove persisted Village and Audit rows.
 
-## Recorded smoke — 2026-11-27
+## Refreshed health smoke — 2026-11-28
+
+- Tested code commit `384d7b905daaf08b0cb7438adb4a5a47c0e69cd7` on approved main `5af34d5cf13fdf2e5576f77a0b168e96eefc85ed`.
+- Fedora Linux 44 x86-64, Intel Core i7-7500U, Node.js `24.18.0`, npm `11.16.0`, PostgreSQL server `18.6`, and Grafana k6 `1.8.1` (`73b044f9f9`). Ran `node dist/main.js` with `NODE_ENV=test` inside a private namespace with only the loopback interface.
+- The fresh `qaryati_smoke_c98531e663cb_test` database received all seven registered migrations and had no seed data. Before k6 started, the readiness probe returned HTTP `200` with `{"status":"ok","database":"up"}` after two startup retries. PostgreSQL recorded the `SELECT 1` readiness query on that database as `qaryati_perf_app`. The session's client port `60776` matched the API process's established socket to `127.0.0.1:5432`.
+- k6 ran only `GET /api/v1/health` with 1 VU for 10 seconds in a clean process environment without bearer tokens or proxies. Cleanup verified that the API and PostgreSQL processes stopped and the temporary cluster directory was removed.
+
+| Metric                                         | Result               |
+| ---------------------------------------------- | -------------------- |
+| k6 requests total / successful / failed        | 20 / 20 / 0          |
+| Checks passed / failed                         | 20 / 0               |
+| Requests per second                            | 1.974906             |
+| HTTP response time average / median            | 4.814 ms / 4.299 ms  |
+| HTTP response time p95 / maximum               | 6.923 ms / 14.228 ms |
+| `checks` threshold `rate>0.999`                | Passed at 100%       |
+| `perf_unexpected_error` threshold `rate<0.001` | Passed at 0%         |
+| k6 exit code                                   | 0                    |
+
+## Historical health smoke — 2026-11-27
 
 - Tested code commit `b77d10d0bd229248544ce05ed07ce200a83a7ac5` on approved main `fdb8c8567d266fa9c5d8bddd1d3302930b8192bb`.
 - Fedora Linux 44 x86-64, Intel Core i7-7500U, Node.js `24.18.0`, PostgreSQL server `18.6`, and Grafana k6 `1.8.1` (`73b044f9f9`). Ran the built backend via `node dist/main.js` with `NODE_ENV=test`, port `3000`, and PostgreSQL at `127.0.0.1:5432` inside a loopback-only namespace.
