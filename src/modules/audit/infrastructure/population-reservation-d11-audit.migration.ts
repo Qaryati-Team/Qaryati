@@ -61,6 +61,9 @@ export class PopulationReservationD11Audit1795920000000
             AND operation_approver_id IS NOT NULL
             AND operation_approver_id <> actor_id
             AND operation_approver_id <> recipient_id
+            AND operation_approval_ref IS NOT NULL
+            AND operation_delegation_ref IS NOT NULL
+            AND operation_approval_expires_at IS NOT NULL
             AND operation_approval_ref ~ '[^[:space:]]'
             AND operation_delegation_ref ~ '[^[:space:]]'
             AND isfinite(operation_approval_expires_at)
