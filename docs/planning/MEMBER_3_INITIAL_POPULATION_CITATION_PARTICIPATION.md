@@ -284,7 +284,7 @@ fully rolled back. This tests the existing contract, not operational adequacy.
 **All three findings are RESOLVED** for the bounded unregistered slice, based on
 the actual correction, targeted regressions and operator-reported 23-case
 PostgreSQL success. The final focused review found no new substantive defect.
-**READY FOR COMMIT** applies to this isolated slice only, not runtime activation,
+The historical **READY FOR COMMIT** verdict applied to this isolated slice only, not runtime activation,
 accepted operational authority, publication or closure of #28/#71. The previous
 21-case success remains historical. The concurrent-writer case proves native
 observation uniqueness/lock contention; zero-version CAS has a separate staged
@@ -464,7 +464,7 @@ production capability, lifecycle event, migration or D08 provider was added.
 Successful application/database tests were not rerun unnecessarily; only this
 document was updated and its formatting/whitespace checked.
 
-**Current verdict: READY FOR COMMIT for this bounded UNREGISTERED correction.**
+**Historical verdict: READY FOR COMMIT for this bounded UNREGISTERED correction.**
 The **171-case** dedicated aggregate remains an expected CI target pending
 independent execution on the newly published head; historical exact-head
 168-case evidence at `bdbe396b96763f7698f395c5718a3f829d158ede` does not verify
@@ -635,8 +635,8 @@ Citation 38, Audit 14), full Jest 1927/1927 across 51 suites, typecheck/build/li
 architecture, workflow YAML/Bash/JavaScript and strict verifier 1 positive +
 24 negative fixtures PASS. No successful application/database suites were rerun
 at this checkpoint; only document formatting, whitespace and links were checked.
-The new operator 27/27 result supersedes pending local focused PostgreSQL status,
-but NOT pending complete dedicated execution or independent exact-head CI.
+The new operator 27/27 result supersedes pending local focused PostgreSQL status.
+Hosted CI was then pending. See the final published evidence below.
 
 Fresh remote review: main remains
 8325737b49ae88c96f2d2fe0b6797640b85f0d5a. Compared with synchronized main
@@ -692,14 +692,14 @@ The code-level SourceId request and local regression requirement are satisfied;
 the entire review request is not complete until synchronized-tree evidence,
 independent CI and actual reviewer acceptance are obtained.
 
-## Final SourceId integration after merged Member 4 correction
+## Historical SourceId integration after merged Member 4 correction
 
 Read the binding
 [review](https://github.com/Qaryati-Team/Qaryati/pull/131#pullrequestreview-6099192993),
 [coordination comment](https://github.com/Qaryati-Team/Qaryati/pull/131#issuecomment-7241556212)
 and [merged #136](https://github.com/Qaryati-Team/Qaryati/pull/136).
 #136 was human-merged as 226b95db55bb5355c81b4065cddda6280e645954.
-Current reviewed main is ea17b6c3ff610bfa94ddf116465df43d7ef02f4e.
+Historical reviewed main was ea17b6c3ff610bfa94ddf116465df43d7ef02f4e.
 
 Human synchronization produced local HEAD
 b01470e61b1056ab738ce588b832b6541996526d, with parents fe81152c and ea17b6c3.
@@ -747,7 +747,7 @@ No unmerged #135 provider or #138 Writer suite was imported.
 Fresh local results on b01470e plus the reconciled working tree are recorded
 below. Historical 27/27 and 171/171 evidence belongs to earlier heads. The latest
 human-operated two-invocation result below supersedes pending local PostgreSQL
-status; new independent exact-head CI remains pending.
+status; independent exact-head CI was pending at that checkpoint.
 
 ### Secure human-operated PostgreSQL verification
 
@@ -820,12 +820,12 @@ Combined-tree agent validation before the subsequent human PostgreSQL runs:
 
 Historical checkpoint verdict: PENDING HUMAN POSTGRESQL VALIDATION. This local
 execution gate is now satisfied by the separately reported runs below; independent
-exact-head CI and reviewer acceptance remain pending. Dedicated target: 226.
+exact-head CI was pending at that checkpoint. See the final published evidence below.
 
-## Final local PostgreSQL evidence after reconciliation
+## Historical local PostgreSQL evidence after reconciliation
 
-Branch feature/member3-initial-population-citation-integration; committed HEAD
-b01470e61b1056ab738ce588b832b6541996526d incorporates reviewed main
+Branch feature/member3-initial-population-citation-integration; historical local HEAD
+b01470e61b1056ab738ce588b832b6541996526d incorporated the historical reviewed main
 ea17b6c3ff610bfa94ddf116465df43d7ef02f4e.
 The operator reports successful REAL PostgreSQL validation of the reconciled
 working tree, including uncommitted regression and CI changes, not HEAD alone.
@@ -854,13 +854,46 @@ architecture checks PASS; workflow YAML/9 Bash/2 JavaScript PASS; strict verifie
 1 positive + 24 negative fixtures PASS. No implementation, test or workflow
 changes were made in this final evidence-only update.
 
-The complete 226 dedicated CI target is still expected, not executed locally or
-independently for this reconciled head. Member 4's 11 cases remain in general
-integration, outside that dedicated count. New independent exact-head CI and
-reviewer re-review remain required; local operator results are NOT GitHub Actions
-results. Keep the participant UNREGISTERED / SYNTHETIC-ONLY, without operational
-U04 rights, PA-08 assessor authority, runtime activation or #71/#27 closure.
+## Final published review evidence
 
-Final verdict: READY FOR COMMIT of the bounded reconciled correction. This does
-not mean READY FOR MERGE or production. Only this document changes at this
-checkpoint; the four previously authorized paths remain the entire local scope.
+[Ahmad’s latest review](https://github.com/Qaryati-Team/Qaryati/pull/131#pullrequestreview-6099774175)
+confirmed the implementation and requested this evidence correction. Published
+HEAD `3e744ca57615083d98ba3e1be696f248b4ce9d99` incorporates reviewed main
+`e16266b6b720fc1bd42ddbcbe07a7301eb97ccb8` (8 ahead, 0 behind).
+
+All four hosted jobs succeeded: `quality`, `integration`,
+`knowledge-creation-postgres` and `village-read-postgres`. The dedicated
+PostgreSQL jobs checked out the exact published HEAD. The quality job ran on
+the associated synthetic PR merge tree.
+[Backend run 46176882985](https://github.com/Qaryati-Team/Qaryati/actions/runs/46176882985)
+and [Village Read run 46176882991](https://github.com/Qaryati-Team/Qaryati/actions/runs/46176882991)
+record these results.
+
+| Hosted check                                     | Passed      |
+| ------------------------------------------------ | ----------- |
+| Full Jest (quality, 54 suites)                   | 1956/1956   |
+| SEC-02 PostgreSQL                                | 149/149     |
+| Initial Population Citation (included in SEC-02) | 27/27       |
+| Reservation PostgreSQL                           | 54/54       |
+| Initial Admission PostgreSQL                     | 16/16       |
+| Village Read PostgreSQL                          | 7/7         |
+| **Dedicated PostgreSQL total**                   | **226/226** |
+
+The dedicated jobs reported zero failures and zero skips. The total is
+149 + 54 + 16 + 7. The separate historical local executions passed 27 Initial
+Citation and 11 Population D11 Audit cases. The 11 Audit cases belong to the
+general integration profile and are outside the dedicated total.
+
+The published head was successfully verified. Reviewer approval remains
+outstanding. Fresh CI for the documentation commit will be recorded in the PR
+body after publication.
+
+The application-owned `AuthenticatedCitationPersistenceAudit` actor-binding
+port and merged #136 SourceId integrity correction remain in place. The
+participant remains **UNREGISTERED / SYNTHETIC-ONLY**. Operational U04 rights,
+PA-08 authority and runtime activation remain outside this delivery.
+
+After fresh CI and reviewer approval, #131 must merge first. Then #135 and
+#138 must synchronize with main, preserve all mandatory CI gates and recount
+the executed suites. The previous combined estimate of 281 is provisional
+because #135 now requires an authorization race/rollback regression.
