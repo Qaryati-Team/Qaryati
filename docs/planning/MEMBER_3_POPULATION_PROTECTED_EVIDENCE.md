@@ -1,0 +1,803 @@
+# Member 3 — bounded Population protected evidence
+
+**UNREGISTERED / SYNTHETIC-ONLY / NOT OPERATIONALLY EFFECTIVE.**
+Refs [#71](https://github.com/Qaryati-Team/Qaryati/issues/71) and
+[#28](https://github.com/Qaryati-Team/Qaryati/issues/28). Neither #71 nor #27 is
+closed. This is an evidence provider, not an authoritative assessor or admission
+host. No real source content, grants, provider registration or migration.
+
+## Verified baseline and authority
+
+Branch `feature/member3-population-protected-evidence` began with a clean tree at
+`5cb35ac3ce043e2a0b40cb77a87ebc36e6474aff`; local HEAD, origin/main and live
+remote main matched. No branch creation/switch, merge, cherry-pick or fetch into
+existing task branches was performed by this task.
+
+Read the original [D08 record](https://github.com/Qaryati-Team/Qaryati/issues/71#issuecomment-7235388900),
+the [Member 3 proposal](https://github.com/Qaryati-Team/Qaryati/issues/71#issuecomment-7238286308),
+and the binding [Project Lead decision](https://github.com/Qaryati-Team/Qaryati/issues/71#issuecomment-7238438071)
+in full. The last decision takes precedence: D08-A is DECIDED; D08-B/C are
+ACCEPTED WITH CONDITIONS. In particular, absence assertions need an inspected
+extent, a source-known/candidate-unknown period discrepancy cannot be ignored,
+no extra evidence lock is accepted, and durable Citation/version linkage is
+required before production acceptance.
+
+PR [#131](https://github.com/Qaryati-Team/Qaryati/pull/131) was independently
+checked as OPEN / NOT MERGED at
+`c32d1e49d20bfcbda9557fb94fd583b1c7c13f3e`. Its implementation and 171-test gate
+are not on this baseline and are not imported/copied. PR #128 also remains open
+at `22934729ba0f7074500a5ae5e16de33bf2fcd3c1` at preflight.
+
+Both stashes and their untracked trees are preserved without application:
+
+- `fc85cf403b69e053f21e2325b3d2b4c97d70e4f5` (Material Revision Writer).
+- `b24c9d20fbea2bc518fb9751988fbb781ea32c5c` (old preflight).
+
+## Exact implementation and contracts
+
+- [Application contracts](../../src/modules/sources/application/population-protected-evidence.ports.ts).
+- [Infrastructure provider](../../src/modules/sources/infrastructure/initial-population-protected-evidence.ts).
+- [Unit tests](../../test/initial-population-protected-evidence.spec.ts).
+- [PostgreSQL tests](../../test/initial-population-protected-evidence.integration.ts).
+- [Existing strict CI gate](../../.github/workflows/ci.yml), extended by this slice.
+- This document.
+
+Reuse the merged [PreparedPopulationEvidence / PopulationAssessmentRequest](../../src/modules/population/application/population-contextual-evidence-assessment.ports.ts)
+and [InitialPopulationBinding](../../src/modules/population/application/initial-population-admission.ports.ts).
+No Population domain or orchestration contract changes. Infrastructure depends
+on narrow injected content/rights/identity-selection ports, Identity Application
+authentication/policy and a structural transaction-manager contract; there is
+no cross-module concrete infrastructure import.
+
+`InitialPopulationProtectedEvidence` implements:
+
+- `prepare(binding, tx, plannedCitationEventId?)`: captures permitted synthetic
+  evidence into a native protected envelope in the existing owning transaction.
+- `inspect(invokingTransaction, request)`: pins the original assessment request/candidate and returns
+  only `available` or `clarification-required`, NEVER `sufficient`.
+- `recheckPrepared(invokingTransaction, evidence)` and
+  `recheckAssessmentEvidence(invokingTransaction, request)`: pure
+  original-evidence/rights recognition, NOT full assessment/receipt approval.
+
+An `available` inspection means the authorized evidence can be inspected. It is
+not a verdict that its Village/count/units/definition/coverage support the
+candidate. Tests intentionally use an evidence count different from the candidate
+to prove evidence extraction is independent; Member 2 must assess that mismatch.
+No scoring, evidence-form approval or automatic human disposition is introduced.
+
+## Lead conditions: compliance and deferred boundaries
+
+| Condition                         | Implemented now                                                                                                                                | Remaining production/integration gate                                                                             |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 1. Authenticity/immutable content | Native IDs, original binding/actor/owner, private snapshot registry, original record/version/proof recognition; copied/forged snapshots denied | Actual operational immutable-content/integrity/custody provider                                                   |
+| 2. Traceable assertions           | Every `stated` has version + locator + typed value; every `not-stated` has version + inspected extent                                          | Real original source and absence-inspection evidence                                                              |
+| 3. No invented period             | Native unknown preserved; inconsistent stated period surfaces clarification and blocks commit                                                  | Member 2 clarification workflow; no candidate rewrite                                                             |
+| 4. Independent rights             | Actual Source Attribution W + original Citation-use decision, independent assessor protected-read decision; no G/V inheritance                 | Real U01/U04 rights, assessor identity/assignment and full independence                                           |
+| 5. Final revalidation             | Pure registered original content/rights/candidate checks after deferred constraints on the owning physical transaction                         | Actual assessment authority/proof, reservation lifecycle, persisted Citation/Observation/head recognition in host |
+| 6. Existing lock order            | No new locks or upgrades; existing IAM policy participation only; no new evidence-lock segment                                                 | Joint agreement before any different revocation protocol                                                          |
+| 7. Durable provenance             | Transaction-bound recognition only; proposed durable design below                                                                              | Separately reviewed schema/linkage and mandatory Audit semantics                                                  |
+
+## Protected data and authenticity model
+
+`PopulationEvidenceRecord` is a trusted content-reader result, not an HTTP input.
+It identifies a synthetic evidence ID, opaque immutable content version,
+protected original-content reference, original record, existing Source origin
+type, integrity/custody handles, known authors/preparers and six assertions.
+Existing `information_source` does NOT contain these new content/version fields.
+
+Assertions cover Village designation, count, counting unit, definition, coverage
+and reference period. Values use existing Population factories; count remains
+exact `bigint`. There is no new Population taxonomy or count/date limit. The
+selected assessor must be a trusted authenticated human distinct from the
+submitter and the identified source authors/preparers. Complete candidate/editor
+independence and the exact reservation-scoped V authority remain Member 1/2 work.
+
+The provider copies own data descriptors, validates factory identities, captures
+dense data-only arrays and freezes its OWN captured structures. External records,
+proof objects, options and providers are not frozen or mutated. A private
+WeakMap recognizes exact snapshots and original ownership. Original external
+integrity/custody handles are kept private; snapshots expose provider-minted
+frozen recognition handles. A local serialization fingerprint detects changes
+in captured typed assertions/metadata; it is NOT a cryptographic content digest.
+The content provider must recognize the same original record/version and proofs.
+Structural typing cannot authenticate a dishonest injected provider.
+
+The provider pins dependency identities at construction. Replacing fields on
+the caller's options cannot replace an original rights issuer. Trusted providers
+must still honor their pure recognition contracts; this is not arbitrary-code
+isolation or universal protection against JavaScript Proxy traps.
+
+Snapshot data is protected internal data, not a public DTO, permission or durable
+receipt. No raw proof, protected locator or private metadata is logged. Already
+disclosed immutable data cannot be revoked from process memory; reuse through
+provider APIs after transaction closure fails closed. Public serialization and
+operational exposure are not supported.
+
+## Independent authorization and finalization
+
+All external dependencies are mandatory, without an allow fallback:
+
+1. `PopulationEvidenceAssessor` selects an authenticated principal from trusted
+   server context and rechecks it. It is explicitly NOT a V grant provider or
+   authoritative human assessor. Caller-authored IDs/roles are not accepted.
+2. The merged `TransactionalCitationSourceUse.permits()` enforces independent
+   exact-object Source Attribution W before identity-only Source lookup. The
+   wrapper retains its original `CitationSourceUseBinding`, decision and expiry.
+3. `PopulationEvidenceReadRights` independently authorizes the selected assessor
+   for `population-context-assessment`, binding the original reservation/native
+   target and transaction. Neither Source existence, Source-use, V nor G implies
+   these rights.
+4. Only then may `PopulationEvidenceContent.read()` access content. It receives
+   the same original frozen read-authorization envelope used by `recognize()`.
+   The reader must recognize the original decision and access ONLY immutable
+   artifacts/versions that it covers. If version coverage is unavailable, reject
+   before lookup; do not silently assume Source-wide access.
+
+Initial Source-use is rechecked and sampled again before content access; original
+read rights/expiry, selected identity and content recognition are checked before
+returning evidence. Original expiries use PostgreSQL `clock_timestamp()`.
+
+The provider pins the actual EntityManager, QueryRunner, connection, backend PID
+and transaction ID, and probes SQL liveness after external callbacks. The owner
+is supplied; the provider never opens its own transaction. Required failures
+poison only the independently verified invoking owner on caught required failures.
+An envelope transaction never selects the failure owner. Errors/results are sanitized.
+
+Checks register during preparation only. Final revalidation does not call
+`permits()`, issue replacement decisions, register callbacks, fetch external
+content, acquire authority or add locks. Existing SEC-02 runs it after deferred
+constraints. A candidate snapshot is captured at inspection and compared on
+recheck; request/snapshot substitution fails closed.
+
+No new advisory lock, evidence row lock, revocation mechanism or lock segment
+was added. Existing IAM -> reservation -> observation -> head coordination must
+be established by the eventual host. External rights/content providers must use
+immutable versions and already accepted coordination; if they cannot safely
+recognize validity without a new protocol, they must deny/unavailable. Synthetic
+revocation fixtures do not prove system-wide operational revocation safety.
+
+## Deferred #131 and assessor composition
+
+This provider does NOT implement `InitialPopulationCitation`, append events,
+consume reservations, issue V dispositions, append Audit or verify a persisted
+Citation receipt. Its APIs intentionally cannot masquerade as
+`PopulationContextualEvidenceAssessmentPort.assess/recheck`.
+
+After #131 merges, a reviewed Member 3 adapter can hand its planned server event
+identity and original binding to this evidence boundary. That composition must
+reuse the ORIGINAL #131 Source-use participation rather than silently replacing
+it with another decision; the current independent capture uses main's boolean
+`permits()` API, which exposes no participation handle. No unmerged handle type
+or implementation is copied here.
+
+The future final adapter must compare the real receipt event ID, persisted
+Observation/Village/Source/actor, exact candidate values and initial event/head
+version 1. This provider's optional planned event ID is not a stored event, and
+`recheckAssessmentEvidence()` alone MUST NOT authorize admission/commit. Member 2
+also owns the original human sufficiency proof; Member 1 owns the exact scoped V
+and original-grant/reservation authority; Member 4 owns required typed Audits.
+Current content version identity is separate from initial head 0 -> 1.
+
+## Future durable linkage — PROPOSED, no migration
+
+Before production acceptance, propose an immutable protected evidence-version
+catalog keyed by `(source_id, evidence_id, content_version_id)`, with a restrictive
+Source FK, immutable original reference and reviewed integrity/custody evidence.
+Opaque version identity need not be a numeric counter or hash of Source metadata.
+
+Propose an append-only Citation/version link retaining event, native Observation,
+Source and exact evidence/version. Restrictive references must enforce that the
+event's actual Source/Observation match the linked evidence, not merely check
+independent existence. A composite event reference may need a separately reviewed
+unique key on existing event columns; no such key or schema is assumed today.
+
+Retain links and evidence versions against UPDATE/DELETE/TRUNCATE, with no
+destructive rollback/backfill. Event, version link, required content and typed
+Audit must commit/rollback in one physical transaction. Member 4 must accept how
+Audit attests the durable link and its exact ordering; existing Citation Audit
+must not be falsely claimed to attest a link that did not yet exist. No duplicate
+Admission/Citation event or new canonical Audit action is invented here.
+
+Artifacts, locators, proofs and version links remain protected under D15/U02/U04;
+retention is not publication permission. Review migration order, exact FKs,
+relationship guards, Audit sequencing and concurrent failure tests separately.
+
+## Tests and evidence
+
+Unit tests execute the real provider, native factories, AuthenticationService,
+PolicyDecision and UnitOfWork with synthetic SQL/rights/content/identity selection.
+They are not real PostgreSQL or operational authority evidence.
+
+The PostgreSQL suite uses the existing safe Citation database helper and real
+IAM/Policy/IdentityUnitOfWork on `127.0.0.1:5432/qaryati_src02_test`. It requires
+the restricted `qaryati_test_user`, explicit opt-in and runtime credentials;
+rejects elevated/public-CREATE roles; uses validated random owned schemas with
+safe cleanup; and preserves `synchronize=false`, `migrationsRun=false`.
+
+The test-only marker table proves actual commit/durable rollback. Content is a
+synthetic record plus synthetic SQL literal, NOT an operational evidence table
+or copied parent fixture implementation. Rights and identity-selection decisions
+remain synthetic. No fake full Population/Citation/Audit host is built. Tests
+cover same physical identity, protected access ordering, copied/substituted
+records, revocation after capture, swallowed final SQL errors, cross/closed-owner
+rejection, period discrepancy and callback/lock restrictions.
+
+Previously executed implementation validation (not rerun during the critical review):
+
+- `npm.cmd run typecheck`: PASS.
+- `npm.cmd run build`: PASS.
+- `npm.cmd run lint`: PASS.
+- Focused Unit: **55/55 PASS**, 1 suite, 16.531 seconds.
+- Full `npm.cmd test -- --json --outputFile=<temporary-report>`: **1903/1903 PASS,
+  49 suites**, 95.545 seconds.
+- Changed-file Prettier: PASS after formatting only the new integration file.
+- Git whitespace and local document references: PASS.
+- Architecture AST import and transaction/lock boundary checks: PASS.
+- Workflow YAML, 9 Bash blocks and 2 embedded JavaScript blocks: PASS.
+- Strict CI verifier: **1 positive + 19 negative cases PASS**; original jobs and
+  named assertions preserved; all 15 new titles match discovery.
+- Historical assistant discovery: **15 SKIPPED / 1 skipped suite, zero executed**,
+  24.803 seconds; explicit opt-in/runtime credentials were unavailable then.
+- Historical operator-executed local PostgreSQL evidence, BEFORE targeted corrections: **15/15 PASS, 1/1 suite,
+  zero failures and zero skips**, suite 16.865 seconds, total **17.816 seconds**.
+  Reported against this bounded implementation on baseline
+  `5cb35ac3ce043e2a0b40cb77a87ebc36e6474aff`. No execution-time file fingerprint
+  was supplied, so exact content correspondence is operator-reported, not
+  independently established by this review.
+
+No skipped test is PASS; no independent exact-head CI has run for this branch.
+The historical critical review below identified findings corrected in the final
+section. Its 15/15 result does not verify the corrected 17-case implementation.
+The subsequent 17/17 operator result is recorded below; combined-tree execution
+and independent exact-head CI remain pending.
+
+Secure operator command:
+
+```powershell
+$env:CITATION_TEST_ALLOW_SCHEMA = 'true'
+$env:CITATION_TEST_DB_USER = 'qaryati_test_user'
+$credential = Get-Credential -UserName 'qaryati_test_user' -Message 'Authorized local qaryati_src02_test only'
+try {
+  $env:CITATION_TEST_DB_PASSWORD = $credential.GetNetworkCredential().Password
+  npm.cmd run test:integration -- --runTestsByPath test/initial-population-protected-evidence.integration.ts --verbose
+} finally {
+  Remove-Item Env:CITATION_TEST_DB_PASSWORD -ErrorAction SilentlyContinue
+  Remove-Item Env:CITATION_TEST_ALLOW_SCHEMA -ErrorAction SilentlyContinue
+  Remove-Item Env:CITATION_TEST_DB_USER -ErrorAction SilentlyContinue
+  $credential = $null
+}
+```
+
+The implementation baseline main's dedicated target is **122 SEC-02 + 16 Initial Admission + 7 Village Read =
+145**. This corrected branch adds **17**, giving **139 + 16 + 7 = 162**. All previous gates,
+named regressions, exact-head verification, restricted roles, masking and cleanup
+remain. The new suite requires all 17 exact titles once, passing, with no skips,
+failures, pending or todo tests. These are targets, not execution results.
+
+If #131 merges unchanged with its 171-case gate, the coordinated target is
+**171 + 17 = 188**; reconcile both additions rather than import its workflow now.
+Recalculate if either suite changes. The stashed writer is not included.
+
+## Remaining owners and checkpoint
+
+- Member 3: reviewed bridge after #131 merge, actual immutable-content and
+  rights-provider wiring, durable link proposal/implementation after authorization.
+- Member 1: real scoped PA-08 V, trusted identity/revocation participation and
+  original-grant/reservation integration; no provider here grants that authority.
+- Member 2: authorized human assessor disposition, full independence, candidate
+  comparison and host/final receipt recognition. Unknown-period admission stays
+  fail-closed while these are unavailable.
+- Member 4: same-transaction typed Audit/lifecycle and accepted durable-link
+  evidence semantics.
+- Governance/rights owners: actual U01 appointments, U04 rights, U02 field review,
+  and separate activation decision; technical acceptance is not an appointment.
+
+Local implementation only. No staging, commit, push, PR, merge, runtime activation
+or issue closure. The two other task branches and both stashes are preserved.
+
+## Historical critical pre-commit review checkpoint (before corrections)
+
+Remote main was rechecked through GitHub and remains the implementation baseline.
+PR #131 remains OPEN at `c32d1e49d20bfcbda9557fb94fd583b1c7c13f3e`;
+PR #128 remains OPEN at `22934729ba0f7074500a5ae5e16de33bf2fcd3c1`.
+No implementation or test corrections were made during this review.
+
+**MEDIUM ? cross-owner failure isolation is incomplete.** In
+`initial-population-protected-evidence.ts:576-595`, rejection selects only the
+original snapshot owner when one is recognized, ignoring the supplied alternate
+transaction. The PostgreSQL case at lines 451-469 explicitly allows a second
+`IdentityUnitOfWork` to finish successfully after the protected operation returns
+false, while rolling back only the original owner. This does not expose evidence
+or prove a production exploit, but it fails to establish rollback-only behavior
+for effects staged by the rejected calling transaction and permits a holder of
+an original snapshot to abort its original owner from another context. The public
+recheck methods have no independently supplied calling-owner context, so the
+boundary cannot reliably distinguish legitimate original-owner checks from
+cross-owner attempts. Before commit, define the calling-owner contract explicitly,
+then test two staged markers and both durable outcomes. Do not blindly poison an
+arbitrary caller-supplied context or broaden cross-owner cancellation authority.
+
+**LOW ? candidate-content mutation coverage is not isolated.** The Unit test at
+`initial-population-protected-evidence.spec.ts:702-724` creates a new request as
+well as changing its candidate. It is rejected by original-request identity at
+provider lines 660-661 before testing the candidate fingerprint at lines 355-356.
+Keep that request-substitution regression, and add a distinct same-request,
+mutable-candidate regression to prove the intended content check. This is a test
+gap, not evidence that the existing fingerprint comparison is bypassed.
+
+Snapshot registry/captured immutable structures, native factories, separate
+original rights decisions, SQL liveness, pure final callbacks and the absence of
+new locks are supported by source review. External proof handles are recognized
+by identity plus the trusted content provider; mutation inside the same external
+proof object requires that provider's recognition and is not independently proved
+by the current handle-replacement tests. Structural typing is not cryptographic
+integrity or authority. Add such a recognition regression when composing a real
+content provider.
+
+Conditions 1-4 and 6 are implemented for the bounded synthetic provider, subject
+to the cross-owner finding for condition 1. Condition 5 is partial: original
+content/rights/candidate checks exist, but real V/delegation, persisted receipt,
+Observation/head and reservation lifecycle recognition await their owners and
+host. Condition 7 remains a proposal, not durable implemented provenance.
+
+The existing 145-test gates and all named regressions are preserved by the CI
+addition; 160 on this branch and conditional 186 after #131 are expected targets,
+not independently executed CI evidence. Marker rollback tests prove the isolated
+transaction mechanism, not complete Population/Citation/Audit host atomicity.
+
+**Historical verdict: NOT READY FOR COMMIT** pending the cross-owner correction
+and verification. See the targeted correction checkpoint below. No successful Unit/PostgreSQL suites were repeated in
+this documentation-only review; only document formatting, links and whitespace
+were revalidated. All runtime and operational gates remain closed.
+
+## Targeted review corrections
+
+The independently supplied `TransactionContext` is now mandatory on inspect and
+both explicit recheck methods. Trusted server composition obtains it from the
+owning UnitOfWork callback, independently of evidence/request/envelope fields.
+The existing `work.manager(tx)` private owner registry authenticates active owner
+membership; it is NOT proof of an ambient calling stack or authority derivable
+from a caller-supplied JSON transaction ID. Only this verified invoking context
+may be poisoned through the existing `deny(tx)`. A recognized snapshot cannot
+select or cancel an unrelated original owner. Foreign/forged/closed contexts
+fail closed but convey no cancellation authority. Required calls MUST be composed
+inside the same injected owning UnitOfWork; there is no fallback into a foreign
+owner and no new transaction/authority/lock mechanism. No API is exposed to clients.
+
+The rewritten PostgreSQL cross-owner regression uses two active contexts of the
+same owning UnitOfWork on distinct PostgreSQL backend connections. A captures a
+valid original snapshot and stages its marker. B stages a distinguishable marker,
+uses its independently supplied context with A's original envelope, ignores the
+false result and must still reject at owner finalization. Expected durable state:
+A marker COMMITTED, B marker ABSENT. A's snapshot must recheck successfully before
+A commits. Assertion/SQL failures cannot count as the expected B rejection: the
+test requires the sanitized AuthorizationDeniedError, the actual rejection flag,
+A's successful recheck and both durable-state assertions. Unit coverage exercises
+verified B failure plus forged invocation without cancelling A. Genuine same-owner
+failures, forged envelope and closed-owner regressions remain.
+
+The substituted-request Unit regression is retained. Four separate regressions
+retain the original request/evidence/snapshot and modify an otherwise mutable
+candidate's native count, definition, coverage or period. Each replacement is a
+valid native factory value, so unchanged binding and rights cannot supply an
+unrelated rejection reason. This isolates the existing candidate fingerprint.
+No domain value or production immutability is weakened.
+
+Two new PostgreSQL scenarios and two Unit cases retain the exact external
+integrity/custody object reference but invalidate its internal state. Only the
+synthetic trusted content issuer reads that private state in its recognize()
+implementation; Sources still treats the proof as opaque. Final original
+recognition must reject and roll back the staged marker. Object identity and
+Object.freeze alone do not establish integrity. A real issuer remains responsible
+for actual immutable content/proof authenticity and existing agreed coordination.
+
+Correction validation results are recorded at the final local checkpoint below.
+Historical 55 Unit / 1903 full Jest / 15 PostgreSQL evidence above is preserved
+and must not be reused for corrected code. No independent CI has run here.
+Corrected dedicated target: 139 SEC-02 + 16 Initial Admission + 7 Village Read =
+162, preserving the original 145 cases. Conditional after unchanged #131: 188.
+No migration, registration, PA-08 V provider, new evidence lock or operational
+rights was introduced. The actual Citation/Observation/head/receipt and durable
+provenance composition gates remain deferred.
+
+## Corrected local validation checkpoint
+
+Baseline/HEAD remains `5cb35ac3ce043e2a0b40cb77a87ebc36e6474aff`.
+The MEDIUM failure-ownership and LOW fingerprint-test findings are corrected in
+source and focused Unit verification. The later operator-executed corrected
+PostgreSQL result is recorded in the synchronization checkpoint below. The two added opaque-proof scenarios test issuer responsibility,
+not cryptographic integrity supplied by this consumer.
+
+- `npm.cmd test -- --runTestsByPath test/initial-population-protected-evidence.spec.ts`:
+  **63/63 PASS**, one suite, 15.676 seconds.
+- `npm.cmd test -- --json --outputFile=<temporary corrected report>`:
+  **1911/1911 PASS**, 49 suites, 91.914 seconds.
+- `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd run lint`: **PASS**.
+- Corrected focused integration discovery via
+  `npm.cmd run test:integration -- --runTestsByPath test/initial-population-protected-evidence.integration.ts --json --outputFile=<temporary report>`:
+  **17 SKIPPED / one skipped suite, zero executed**, 16.259 seconds. Explicit
+  opt-in, restricted-role environment and password were absent. This was historical discovery only, before the later operator execution. Use the secure operator command above.
+- Workflow YAML, nine Bash blocks and two embedded JavaScript blocks: **PASS**.
+  Strict verifier: **one positive + 19 negative cases PASS**; all 17 exact new
+  titles and existing jobs/named requirements preserved. The temporary validation
+  harness initially selected Knowledge Creation by its now-shared count of 17;
+  corrected it to select the exact evidence-suite path, then reran successfully.
+  The workflow verifier itself already selects exact paths and was not weakened.
+- Dependency AST and no-new-lock/transaction boundary checks: **PASS**.
+- Changed-file Prettier, Git/untracked whitespace and local links: **PASS**.
+
+No source or tests outside the existing six-path scope were modified. No staging,
+commit, branch changes, stash changes or publication. Both preserved stash trees
+are unchanged. Implementation remains UNREGISTERED/SYNTHETIC-ONLY.
+
+**Historical correction checkpoint: READY FOR LOCAL REVIEW.** At that point
+corrected PostgreSQL was pending; the subsequent 17/17 operator result below
+supersedes that local execution status. Combined-tree and independent exact-head
+CI evidence remain pending. Historical 15/15 does not verify the corrected version.
+
+## Remote advancement discovered at final checkpoint
+
+A final read-only GitHub check found remote main advanced to
+`5af34d5cf13fdf2e5576f77a0b168e96eefc85ed` (human merge #132), two commits
+beyond this implementation baseline. No fetch/merge/rebase/switch or import of
+those changes was performed. All corrected validation above applies ONLY to
+`5cb35ac3ce043e2a0b40cb77a87ebc36e6474aff` plus local corrections.
+
+The reviewed incoming diff affects IAM Policy, reservation ports/store/migration,
+Audit contracts, UnitOfWork and CI. UnitOfWork adds a final SELECT 1 after all
+authorization callbacks; our provider's physical/liveness checks do not replace
+that hardening. The incoming workflow adds a separate restricted reservation
+database/profile and a strict **54-case reservation gate**. None of it is silently
+claimed as locally tested or preserved in this old-baseline workflow.
+
+Latest remote dedicated target is therefore **199 = 145 + 54**. A synchronized
+version preserving #132 and adding this 17-case provider must target **216**;
+conditional inclusion of unchanged #131's 26-case addition would target **242**.
+The local branch still targets 162, and its previously calculated conditional
+188 applies only to its old baseline. Reconcile rather than overwrite the new
+reservation gate after authorized human synchronization, then rerun combined-tree
+validation and the strict verifier. Exact CI execution remains unverified.
+
+Publication/commit readiness remains pending synchronized-tree validation and
+human review; corrected old-baseline local execution is recorded below. No automatic history
+changes or workflow import was attempted.
+
+## Corrected PostgreSQL and main synchronization readiness
+
+The operator reports the corrected
+`test/initial-population-protected-evidence.integration.ts` executed successfully:
+**17/17 PASS, 1/1 suite PASS, zero failures or skips**, suite **17.724 seconds**,
+total **19.037 seconds**, on baseline
+`5cb35ac3ce043e2a0b40cb77a87ebc36e6474aff` plus the corrected local files.
+This is operator-executed local evidence, not an assistant rerun, independent CI,
+or verification against incoming main. No execution-time content fingerprint was
+provided. Historical 15/15 in 17.816 seconds remains separate earlier evidence.
+
+Source review confirms invoking-owner denial at provider lines 576-589; all three
+explicit inspection/recheck methods require the independently supplied invoking
+context. The two-transaction regression at integration lines 451-498 retains A's
+original envelope and passes B's actual owner context, asserts distinct backends,
+checks B's staged marker, requires AuthorizationDeniedError after ignored failure,
+rechecks A successfully, and asserts A's committed marker and B's absent marker.
+Forged contexts do not cancel A (Unit line 782). Same-request native candidate
+mutations (Unit line 735) isolate content fingerprint checks. Opaque proof
+invalidation (integration line 500) is recognized by the original synthetic
+content issuer, with original references retained and durable marker rollback.
+No substantive correction finding remains from this review. This does not prove
+actual host/Citation/Audit atomicity or operational authority.
+
+A fresh GitHub read confirms main is still
+`5af34d5cf13fdf2e5576f77a0b168e96eefc85ed`. Incoming commits are
+`327b178f2350c11dc308011a4a0cf71e834e58eb` (reservation approval provenance)
+and its human merge #132. Local HEAD and stale local origin/main remain at the
+implementation baseline; no fetch or history mutation was performed.
+
+Contract/source compatibility assessment:
+
+- TransactionContext and shared UnitOfWork interfaces are unchanged. The private
+  active-context registry, manager identity and deny()/rollback-only semantics
+  remain unchanged. A final SELECT 1 is added after authorization checks, so a
+  swallowed SQL failure cannot reach apparent commit. This complements the
+  evidence provider's own physical identity/liveness probes.
+- Registration still closes before ordinary checks, deferred constraints and
+  final authorization. Existing provider final callbacks do not register more
+  work or issue replacement rights; no API adaptation is indicated.
+- IdentityStore now caches IAM participation per EntityManager, reuses established
+  locks and denies shared-to-exclusive upgrade. The evidence provider only uses
+  the existing ordinary Policy/Source-use path and requests no exclusive lock.
+- Policy.evaluate retains its signature and behavior while a new
+  evaluateOriginalGrant seam pins the persisted reservation grant. The latter
+  belongs to reservation ownership, not this evidence provider. Exact original
+  approval expiry/provenance, fresh revoke approval and consumption history must
+  remain enforced by the future reservation/host composition; Source-use and
+  protected-read rights stay independent and do not replace them.
+- Incoming reservation migration/providers remain unregistered. No evidence
+  schema or Population binding change requires a local provider adaptation.
+  Compatibility is source-level only until combined-tree checks actually run.
+
+The only overlapping changed path is **.github/workflows/ci.yml**. None of the
+five new local paths is introduced by #132. No content merge was attempted;
+textual conflict outcome is therefore unverified. CI command/report/summary
+neighborhoods overlap semantically and must retain both contributions.
+
+Human synchronization procedure (recommendation only): preserve a verified,
+restorable external backup of all six local paths, the workflow diff, current
+HEAD and file fingerprints before any history operation. Do not use either
+preserved stash. Because the tracked workflow is dirty and changes upstream,
+a direct fast-forward may refuse; do not force it. After separately authorized
+human handling of that backed-up tracked edit, fetch/recheck main and use only a
+human-approved fast-forward if ancestry remains safe. Preserve the five untracked
+files and stop if upstream starts tracking any same path. Reapply/reconcile the
+small evidence-only workflow addition over the incoming workflow, not the old
+whole file. Verify exact hashes of all provider/test files and stash trees.
+No backup, cleanup, fast-forward or reapplication was executed by this task.
+
+Workflow reconciliation must preserve the existing job name, exact-head checkout,
+random masked credentials, loopback PostgreSQL 18, cleanup and all restricted
+profiles. Preserve the added qaryati_pop_reservation_test database, grants/public
+schema revocation and verification, reservation command opt-in/report/status,
+verifyReport(1,54), all reservation named assertions and summary. Retain the
+provider's 17 exact names once with zero skipped/failed/pending/todo and SEC-02
+verifyReport(7,139). Preserve Initial Admission 16 and separate Village Read 7.
+Thus synchronized target **139 + 54 + 16 + 7 = 216**; unchanged #131 adds 26 for
+**242**, conditional only. Current remote without this provider is **199**.
+
+Required AFTER human synchronization: fresh typecheck, build, lint, focused 63
+Unit and full Jest (recalculate the total), changed-file formatting/whitespace,
+YAML/Bash/JavaScript, strict verifier positive/negative checks including reservation
+54 and evidence 17 reports plus exact paths/SHA/names/zero skips; real isolated
+provider 17, existing SEC-02 122, reservation 54, Initial Admission 16 and Village
+Read 7. Exercise swallowed final SQL, caught-failure poisoning, A/B ownership,
+proof invalidation and existing Source-use/expiry/revocation gates. Any real
+reservation-to-evidence host composition remains a separate reviewed dependency;
+do not present independent suites as that composition.
+
+**Verdict: READY FOR SYNCHRONIZATION by an authorized human**, not ready for
+publication/activation. This checkpoint modifies only this document and reruns
+only document formatting, whitespace and link checks. No successful application
+or PostgreSQL tests were repeated. UNREGISTERED/SYNTHETIC-ONLY and all operational
+U01/U04, human PA-08, real Audit and durable-link gates remain unchanged.
+
+## Post-synchronization combined-tree validation
+
+Human fast-forward completed to 5af34d5cf13fdf2e5576f77a0b168e96eefc85ed
+(#132). HEAD, origin/main and live main matched at this checkpoint. This section
+supersedes earlier pending-synchronization language; previous baseline/results
+remain historical.
+
+Before editing, SHA256 comparisons of all five new files against the external
+member3-protected-evidence-20261128-161459 backup matched exactly. Saved patch:
+5016 bytes. The backed-up workflow/patch were read only; no backup was modified.
+Provider and test files remain byte-for-byte identical. Only current CI and this
+document changed in this task.
+
+Reintroduced only the provider path, 17 exact required titles, SEC-02 count
+7 suites/139 tests and summary. Removing precisely those additions reconstructs
+HEAD's workflow exactly: the complete new reservation database, restricted grants,
+54-case execution/report/status/names/summary and every other job/check remain.
+The separate Village Read workflow is untouched. Expected dedicated target:
+139 + 54 + 16 + 7 = 216; conditional after unchanged #131: 242, not executed totals.
+
+Compatibility: TransactionContext, active-owner registry, manager()/deny() and
+registration closure are unchanged. New final SELECT 1 complements the provider
+physical/liveness probe, which rejects a swallowed SQL error before the owner
+can reach that additional probe. The regression requires successful capture,
+staging, actual final SQL failure and durable rollback, not just an arbitrary
+owner rejection. A still commits and B alone rolls back on invalid snapshot reuse.
+IAM participation reuse is manager-scoped; no exclusive upgrade is requested.
+Ordinary Policy.evaluate retains its signature; original-grant/provenance checks
+remain reservation-owned. No implementation/test adaptation was necessary.
+This is not complete reservation/PA-08 host composition.
+
+Fresh combined-tree results:
+
+- Typecheck / build / ESLint: PASS.
+- Focused provider + Identity/original-grant/reservation-Audit Unit:
+  201/201 PASS, 4 suites, 22.908 seconds. Breakdown: provider 63, Identity 104,
+  original grant 15, reservation Audit 19.
+- Full Jest: 1945/1945 PASS, 51 suites, 67.409 seconds.
+- Provider PostgreSQL discovery: 17 SKIPPED, one skipped suite, zero executed,
+  23.620 seconds. Opt-in/role/password were absent; real post-sync execution:
+  NOT EXECUTED.
+- YAML, 9 Bash blocks, 2 embedded JavaScript blocks: PASS.
+- Strict verifier: one positive + 24 negative fixtures PASS, including reservation
+  count/path/title/status/skips. All 17 new titles match discovery.
+- Exact baseline workflow preservation, dependency AST and no-new-lock/transaction
+  checks: PASS.
+- Changed-file Prettier, whitespace and local links: PASS.
+
+Historical operator 15/15 (17.816 seconds) and corrected 17/17 (19.037 seconds)
+apply only to 5cb35ac3, not this tree or independent CI.
+The four provider/test files are unchanged from their verified backup.
+
+### Operator PostgreSQL commands
+
+Run from repository root. Required databases must ALREADY be explicitly approved
+disposable local databases with the restricted qaryati_test_user. This script
+does not provision databases/roles or change privileges. If any approved profile
+is absent, stop rather than redirect or elevate. Credentials stay in process
+memory/environment and are restored afterward. Reports contain no credentials.
+The complete procedure executes the 216 target assertions once. The 139 group
+includes the provider 17; do not count a separate focused rerun twice.
+
+```powershell
+$variables = @(
+  'DB_HOST','DB_PORT','DB_NAME','DB_USER','DB_PASSWORD',
+  'CITATION_TEST_ALLOW_SCHEMA','CITATION_TEST_DB_USER','CITATION_TEST_DB_PASSWORD',
+  'KNOWLEDGE_TEST_ALLOW_SCHEMA','IDENTITY_TEST_ALLOW_SCHEMA',
+  'POPULATION_INITIAL_TEST_ALLOW_SCHEMA','POPULATION_RESERVATION_TEST_ALLOW_SCHEMA',
+  'VILLAGE_READ_TEST_ALLOW_SCHEMA','SEC02_JEST_REPORT','SEC02_JEST_STATUS',
+  'POP_INITIAL_JEST_REPORT','POP_INITIAL_JEST_STATUS',
+  'RESERVATION_JEST_REPORT','RESERVATION_JEST_STATUS',
+  'VILLAGE_READ_JEST_REPORT','VILLAGE_READ_JEST_STATUS',
+  'EXECUTED_SHA','REVIEW_HEAD_SHA','GITHUB_STEP_SUMMARY'
+)
+$savedEnvironment = @{}
+foreach ($name in $variables) {
+  $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+}
+$credential = Get-Credential -UserName 'qaryati_test_user' -Message 'Authorized disposable loopback test databases only'
+$reports = Join-Path $env:TEMP ('qaryati-postsync-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $reports | Out-Null
+try {
+  $env:DB_HOST = '127.0.0.1'
+  $env:DB_PORT = '5432'
+  $env:DB_USER = 'qaryati_test_user'
+  $env:CITATION_TEST_DB_USER = 'qaryati_test_user'
+  $env:DB_PASSWORD = $credential.GetNetworkCredential().Password
+  $env:CITATION_TEST_DB_PASSWORD = $env:DB_PASSWORD
+  $env:CITATION_TEST_ALLOW_SCHEMA = 'true'
+  $env:KNOWLEDGE_TEST_ALLOW_SCHEMA = 'true'
+  $env:IDENTITY_TEST_ALLOW_SCHEMA = 'true'
+  $env:EXECUTED_SHA = (git rev-parse HEAD).Trim()
+  if ($LASTEXITCODE -ne 0) { throw 'HEAD verification failed' }
+  $env:REVIEW_HEAD_SHA = $env:EXECUTED_SHA
+  $env:GITHUB_STEP_SUMMARY = Join-Path $reports 'local-summary.md'
+
+  # 139: mixed approved helpers; Source/Knowledge helper pins qaryati_src02_test.
+  $env:DB_NAME = 'qaryati_sec02_test'
+  $env:SEC02_JEST_REPORT = Join-Path $reports 'sec02.json'
+  $paths = @(
+    'test/knowledge-creation-integration.integration.ts',
+    'test/population-authorization.integration.ts',
+    'test/population-citation-integration.integration.ts',
+    'test/knowledge-citation-cross-component.integration.ts',
+    'test/current-meaning-provider.integration.ts',
+    'test/knowledge-material-revision-preparation.integration.ts',
+    'test/initial-population-protected-evidence.integration.ts'
+  )
+  npm.cmd run test:integration -- --runTestsByPath @paths --verbose --json --outputFile="$env:SEC02_JEST_REPORT"
+  $env:SEC02_JEST_STATUS = [string]$LASTEXITCODE
+  if ($LASTEXITCODE -ne 0) { throw 'SEC-02 execution failed' }
+
+  # 54 reservation cases.
+  $env:DB_NAME = 'qaryati_pop_reservation_test'
+  $env:POPULATION_RESERVATION_TEST_ALLOW_SCHEMA = 'true'
+  $env:RESERVATION_JEST_REPORT = Join-Path $reports 'reservation.json'
+  npm.cmd run test:integration -- --runTestsByPath test/population-reservation.integration.ts --verbose --json --outputFile="$env:RESERVATION_JEST_REPORT"
+  $env:RESERVATION_JEST_STATUS = [string]$LASTEXITCODE
+  if ($LASTEXITCODE -ne 0) { throw 'Reservation execution failed' }
+
+  # 16 Initial Admission cases.
+  $env:DB_NAME = 'qaryati_pop_initial_test'
+  $env:POPULATION_INITIAL_TEST_ALLOW_SCHEMA = 'true'
+  $env:POP_INITIAL_JEST_REPORT = Join-Path $reports 'initial.json'
+  npm.cmd run test:integration -- --runTestsByPath test/population-initial-admission.integration.ts --verbose --json --outputFile="$env:POP_INITIAL_JEST_REPORT"
+  $env:POP_INITIAL_JEST_STATUS = [string]$LASTEXITCODE
+  if ($LASTEXITCODE -ne 0) { throw 'Initial Admission execution failed' }
+
+  # 7 Village Read cases.
+  $env:DB_NAME = 'qaryati_village_read_test'
+  $env:VILLAGE_READ_TEST_ALLOW_SCHEMA = 'true'
+  $env:VILLAGE_READ_JEST_REPORT = Join-Path $reports 'village.json'
+  npm.cmd run test:integration -- --runTestsByPath test/village-read.integration.ts --verbose --json --outputFile="$env:VILLAGE_READ_JEST_REPORT"
+  $env:VILLAGE_READ_JEST_STATUS = [string]$LASTEXITCODE
+  if ($LASTEXITCODE -ne 0) { throw 'Village Read execution failed' }
+
+  # Reuse ACTUAL workflow JSON verifiers: exact paths, titles, counts and no skips.
+  $verify = @'
+const fs = require('fs'), yaml = require('js-yaml'), vm = require('vm');
+for (const [file, marker] of [
+  ['.github/workflows/ci.yml', 'function verifyReport'],
+  ['.github/workflows/village-read-postgres.yml', 'VILLAGE_READ_JEST_REPORT']
+]) {
+  const workflow = yaml.load(fs.readFileSync(file, 'utf8'));
+  const blocks = Object.values(workflow.jobs).flatMap(job =>
+    (job.steps || []).flatMap(step =>
+      [...(step.run || '').matchAll(/node <<'NODE'\r?\n([\s\S]*?)\r?\nNODE/g)].map(m => m[1])));
+  const selected = blocks.filter(block => block.includes(marker));
+  if (selected.length !== 1) throw Error('Verifier not unique');
+  vm.runInNewContext(selected[0], {require, process, console});
+}
+const reports = ['SEC02_JEST_REPORT','RESERVATION_JEST_REPORT','POP_INITIAL_JEST_REPORT','VILLAGE_READ_JEST_REPORT'];
+const count = reports.reduce((n,key) => n + JSON.parse(fs.readFileSync(process.env[key],'utf8')).numPassedTests, 0);
+require('assert/strict').equal(count, 216);
+console.log('216 local target assertions passed strict workflow verification.');
+'@
+  $verify | node
+  if ($LASTEXITCODE -ne 0) { throw 'Strict report verification failed' }
+} finally {
+  foreach ($name in $variables) {
+    [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name], 'Process')
+  }
+  $credential = $null
+  $savedEnvironment = $null
+}
+```
+
+The locally equal executed/review SHA records local HEAD only; it is NOT GitHub
+exact-head evidence. Uncommitted source still needs its content fingerprint.
+For ONLY provider 17, use the earlier secure Source/Citation command and its
+qaryati_src02_test helper. For ONLY reservation 54, use the same secure setup and
+the reservation profile/command above. Both standalone results need count/skip
+verification; neither proves the other groups passed.
+
+Both stashes and their untracked trees remain unchanged. No runtime activation,
+migrations, grants, branch modifications, staging, commit or push.
+PR #131, real Member 1 V/IAM, Member 2 human assessment, Member 4 Audit, U04 rights
+and durable Citation/version linkage remain outstanding.
+**Verdict: READY FOR POST-SYNC POSTGRESQL VERIFICATION**, not activated or published.
+
+## Final pre-commit sign-off on synchronized baseline
+
+Current source/contract review found no remaining substantive MEDIUM/LOW finding.
+All seven Lead conditions retain their bounded implementation/deferred status:
+authentic private snapshot and exact native binding; version/locator/inspected
+extent assertions; no inferred period; independent original rights; pure final
+checks within the same physical owner; unchanged lock order; durable provenance
+proposal only. Full persisted receipt/head/Observation recognition, actual V and
+human assessment remain future host responsibilities. No production acceptance
+of condition 5 or durable implementation of condition 7 is implied.
+
+Latest operator-executed evidence on PostgreSQL 18.7:
+test/initial-population-protected-evidence.integration.ts:
+17/17 PASS, 1/1 suite PASS, zero failures or skips, suite 7.587 seconds,
+total 8.047 seconds. This applies to the synchronized local implementation on
+5af34d5cf13fdf2e5576f77a0b168e96eefc85ed. It was not executed by the assistant,
+and no execution-time source fingerprint was supplied or manufactured.
+The 15/15 in 17.816 seconds and corrected 17/17 in 19.037 seconds above are
+historical OLD-baseline evidence, distinct from this new post-sync execution.
+Earlier post-sync skipped discovery is retained only as the preceding chronology,
+not as the latest provider execution status.
+
+The operator's read-only database inspection reports qaryati_src02_test exists
+with CONNECT and CREATE permitted. Four expected local profiles are absent:
+qaryati_sec02_test, qaryati_pop_reservation_test, qaryati_pop_initial_test and
+qaryati_village_read_test. Consequently the complete 216-test local dedicated
+run was NOT EXECUTED. Do not run the combined procedure above until all required
+profiles are separately authorized and available; do not provision, redirect or
+change privileges as part of this work. Independent exact-head GitHub Actions
+must supply full 216-test evidence. Current status: NOT EXECUTED, not PASS.
+
+Previously executed COMBINED-tree checks remain: provider Unit 63/63; focused
+provider/IAM 201/201; full Jest 1945/1945 in 51 suites; typecheck/build/lint,
+dependency/transaction boundary checks, YAML/Bash/JavaScript, changed-file format,
+whitespace/links and strict verifier 1 positive + 24 negative cases PASS.
+They were not needlessly rerun at sign-off. This checkpoint only rechecked source,
+workflow preservation, hashes/Git state and document syntax/format/links.
+
+Fresh GitHub reads confirm main still 5af34d5cf13fdf2e5576f77a0b168e96eefc85ed;
+#131 remains OPEN/NOT MERGED at c32d1e49d20bfcbda9557fb94fd583b1c7c13f3e.
+No new dependency advancement. Exact-head checkout and strict exact paths/names,
+unique assertions, counts and zero-skip enforcement are preserved:
+139 SEC-02 + 54 reservation + 16 Initial Admission + 7 Village Read = 216.
+Conditional future target with unchanged #131: 242. Neither is a CI result.
+
+The documented operator script is now fenced explicitly; its here-string closing
+delimiter is at column one in the copied PowerShell source. PowerShell syntax was
+parsed without executing commands or accessing credentials.
+
+Recorded hashes for all five backup files still match the pre-sync record;
+the four current provider/test files match their backups exactly. The saved
+patch remains 5016 bytes. The external backup was not written to.
+Both stashes and their untracked tree hashes remain unchanged. Six intended paths,
+no staged files, no commit/push/merge/history mutation, no migration or activation.
+
+**Verdict: READY FOR COMMIT of this bounded UNREGISTERED/SYNTHETIC-ONLY slice.**
+This is not READY FOR MERGE: complete independent 216-test CI remains pending.
+It is not operational readiness or full PA-08 host integration. Preserve #131,
+real IAM/V authority, human assessment, Member 4 Audit, U04 and durable-link gates.
+Keep Issues #71 and #27 OPEN.
+
+Recommended commit message:
+feat(sources): add bounded Population protected evidence provider
