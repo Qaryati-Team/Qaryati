@@ -44,6 +44,9 @@ export class IdentityUnitOfWork
         await manager.query('SET CONSTRAINTS ALL IMMEDIATE');
         for (const check of state.authorizationChecks) await check();
         if (state.denied) throw new AuthorizationDeniedError();
+        // A final participant may catch a SQL error after constraints ran.
+        if (state.authorizationChecks.length > 0)
+          await manager.query('SELECT 1');
         return result;
       } finally {
         this.#active.delete(context);

@@ -127,14 +127,19 @@ jobs:
           CREATE DATABASE qaryati_src02_test OWNER postgres TEMPLATE template0;
           CREATE DATABASE qaryati_sec02_test OWNER postgres TEMPLATE template0;
           CREATE DATABASE qaryati_pop_initial_test OWNER postgres TEMPLATE template0;
+          CREATE DATABASE qaryati_pop_reservation_test OWNER postgres TEMPLATE template0;
           REVOKE ALL ON DATABASE postgres, template0, template1 FROM PUBLIC;
           REVOKE ALL ON DATABASE qaryati_src02_test, qaryati_sec02_test, qaryati_pop_initial_test FROM PUBLIC;
           GRANT CONNECT, CREATE ON DATABASE qaryati_src02_test, qaryati_sec02_test, qaryati_pop_initial_test TO qaryati_test_user;
+          REVOKE ALL ON DATABASE qaryati_pop_reservation_test FROM PUBLIC;
+          GRANT CONNECT, CREATE ON DATABASE qaryati_pop_reservation_test TO qaryati_test_user;
           \connect qaryati_src02_test
           REVOKE ALL ON SCHEMA public FROM PUBLIC;
           \connect qaryati_sec02_test
           REVOKE ALL ON SCHEMA public FROM PUBLIC;
           \connect qaryati_pop_initial_test
+          REVOKE ALL ON SCHEMA public FROM PUBLIC;
+          \connect qaryati_pop_reservation_test
           REVOKE ALL ON SCHEMA public FROM PUBLIC;
           SQL
           export CITATION_TEST_ALLOW_SCHEMA=true
@@ -167,7 +172,7 @@ jobs:
               console.log(`Verified isolated database ${database} and nonprivileged schema-owning test role.`);
             } finally { await client.end(); }
           }
-          Promise.all(['qaryati_src02_test', 'qaryati_sec02_test', 'qaryati_pop_initial_test'].map(verify))
+          Promise.all(['qaryati_src02_test', 'qaryati_sec02_test', 'qaryati_pop_initial_test', 'qaryati_pop_reservation_test'].map(verify))
             .catch(() => { console.error('Isolated database/role verification failed.'); process.exitCode = 1; });
           NODE
           SEC02_JEST_REPORT="$(mktemp "$RUNNER_TEMP/sec02-jest.XXXXXX.json")"
@@ -189,6 +194,13 @@ jobs:
             npm run test:integration -- --runTestsByPath test/population-initial-admission.integration.ts \
             --verbose --json --outputFile="$POP_INITIAL_JEST_REPORT" || population_status=$?
           export POP_INITIAL_JEST_STATUS="$population_status"
+          RESERVATION_JEST_REPORT="$(mktemp "$RUNNER_TEMP/pop-reservation-jest.XXXXXX.json")"
+          export RESERVATION_JEST_REPORT
+          reservation_status=0
+          DB_NAME=qaryati_pop_reservation_test POPULATION_RESERVATION_TEST_ALLOW_SCHEMA=true \
+            npm run test:integration -- --runTestsByPath test/population-reservation.integration.ts \
+            --verbose --json --outputFile="$RESERVATION_JEST_REPORT" || reservation_status=$?
+          export RESERVATION_JEST_STATUS="$reservation_status"
           # Independently reject disabled opt-in, missing tests, partial runs,
           # skips/todos and a wrong file, even if Jest's exit code is zero.
           node <<'NODE'
@@ -299,6 +311,42 @@ jobs:
           console.log(evidence);
           const initialEvidence = 'Population initial admission PostgreSQL: 16/16 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(initialEvidence);
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n`);
+          const reservation = verifyReport('Population reservation', process.env.RESERVATION_JEST_REPORT,
+            process.env.RESERVATION_JEST_STATUS, 1, 54);
+          verifySuite(reservation, 'test/population-reservation.integration.ts', 54, [
+            'commits the original grant, observation, heads, distinct real D11 events and exact consumption once',
+            'protects the reserved ObservationId from insertion without owning consumption',
+            'rolls back grant and reservation on required issuance Audit failure',
+            'revokes the exact original grant and preserves unrelated authority and Audit provenance',
+            'rolls back reservation revocation when its required Audit fails',
+            'rolls back reservation, original grant and Audit when final revocation authorization fails',
+            'rejects direct SQL reservation revocation while the exact original grant is active',
+            'poisons the transaction if a participant tries to upgrade shared IAM',
+            'rolls back every composed effect on grant expiry after business writes',
+            'rolls back every composed effect on caught final SQL after business writes',
+            'serializes simultaneous issuance and rejects the fresh-snapshot loser',
+            'observes reservation row blocking for concurrent double consumption',
+            'denies a waiting admission after reservation revocation commits first',
+            'blocks revocation until admission commit releases shared IAM',
+            'blocks revocation until admission rollback releases shared IAM',
+            'persists the exact approval expiry separately from a shorter reservation lifetime',
+            'consumes with persisted assignment provenance and no new approval request',
+            'denies elapsed approval expiry before writing authority or Audit',
+            'denies infinite approval expiry before writing authority or Audit',
+            'denies non-numeric approval expiry before writing authority or Audit',
+            'denies outside the timestamp range approval expiry before writing authority or Audit',
+            'clips at the approval boundary and permits fresh revocation after historical approval expiry',
+            'rejects missing revocation approval without changing the original grant or Audit',
+            'rejects issue revocation approval without changing the original grant or Audit',
+            'rejects different grant revocation approval without changing the original grant or Audit',
+            'rejects same reference revocation approval without changing the original grant or Audit',
+            'rolls back staged revocation when its fresh approval reaches expiry before final authorization',
+            'rejects direct SQL changes to assignment provenance and resurrection of the bound grant',
+            'rejects direct SQL insertion with mismatched or invalid approval expiry',
+            'rejects direct SQL consumption with an independently revoked original grant',
+          ]);
+          const reservationEvidence = 'Population reservation PostgreSQL: 54/54 passed in exactly one suite; 0 failed/skipped/pending/todo.';
+          console.log(reservationEvidence);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n`);
           NODE
           exit "$population_status"
