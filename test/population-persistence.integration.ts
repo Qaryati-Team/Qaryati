@@ -926,6 +926,9 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
           const get = new GetPopulationObservationHandler(
             new TypeOrmPopulationQueryRepository(manager),
           );
+          await expect(get.execute(village, `${id}\0suffix`)).resolves.toEqual({
+            status: 'invalid-observation-id',
+          });
           await expect(get.execute(VILLAGE, id)).resolves.toEqual({
             status: 'observation-not-found',
           });
