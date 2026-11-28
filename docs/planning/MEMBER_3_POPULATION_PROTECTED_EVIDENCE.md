@@ -253,7 +253,7 @@ Previously executed implementation validation (not rerun during the critical rev
   was supplied, so exact content correspondence is operator-reported, not
   independently established by this review.
 
-No skipped test is PASS; no independent exact-head CI has run for this branch.
+At this historical checkpoint, no independent exact-head CI had run. No skipped test is PASS.
 The historical critical review below identified findings corrected in the final
 section. Its 15/15 result does not verify the corrected 17-case implementation.
 The subsequent 17/17 operator result is recorded below; combined-tree execution
@@ -820,63 +820,107 @@ Keep Issues #71 and #27 OPEN.
 Recommended commit message:
 feat(sources): add bounded Population protected evidence provider
 
-## Verified independent CI and latest synchronized-head correction
+## Evidence record and current synchronization checkpoint
 
-This section supersedes earlier pending/skipped CI checkpoints. Correct arithmetic
-after #132 is 122 + 54 + 16 + 7 = 199 before this provider, and
-139 + 54 + 16 + 7 = 216 with it. Pre-#132 counts above are historical only.
+This record separates historical checkpoints, latest verified published CI,
+current local synchronization and future hosted verification. Earlier pending
+or skipped results describe their original checkpoints only; skipped tests are
+not passes. The post-#132 baseline is **122 SEC-02 + 54 Reservation + 16 Initial
+Admission + 7 Village Read = 199**. This provider adds 17, yielding **216**.
 
-Verified reviewed head: 4945ba4eb47a0cdb11fb94ffff1e4ace7f63e10f.
+### Historical checkpoints
 
-- [Backend run 46162330723](https://github.com/Qaryati-Team/Qaryati/actions/runs/46162330723)
-- [Village run 46162330680](https://github.com/Qaryati-Team/Qaryati/actions/runs/46162330680)
+Earlier independently tested head `4945ba4eb47a0cdb11fb94ffff1e4ace7f63e10f`
+passed the same 216-test inventory in
+[Backend run 46162330723](https://github.com/Qaryati-Team/Qaryati/actions/runs/46162330723)
+and [Village run 46162330680](https://github.com/Qaryati-Team/Qaryati/actions/runs/46162330680).
+The earlier 15/15 and corrected 17/17 operator results remain historical local
+evidence at their recorded baselines. Local checks on
+`64f2efb6d1e04ad75517138351ddb1f0a23316f9` passed typecheck, build, lint
+and full Jest (1948 tests, 52 suites). None verifies a later synchronized tree.
 
-Both runs and all four jobs (quality, integration, knowledge-creation-postgres,
-village-read-postgres) completed successfully. Independent job-log inspection
-confirmed:
+### Latest verified published CI evidence
 
-| Evidence                               | Executed result                      |
-| -------------------------------------- | ------------------------------------ |
-| Full Jest                              | 1948/1948 PASS, 52 suites            |
-| SEC-02 PostgreSQL                      | 139/139 PASS                         |
-| Protected Evidence, INCLUDED in SEC-02 | 17/17 PASS                           |
-| Population Reservation                 | 54/54 PASS                           |
-| Initial Population Admission           | 16/16 PASS                           |
-| Village Read                           | 7/7 PASS                             |
-| Dedicated PostgreSQL total             | 216/216 PASS; zero failures or skips |
+Tested PR head: **`9fbc9c70acd902822f43324d9d209c142eea9a46`**.
 
-Do not count provider 17 twice. Dedicated jobs explicitly checked out and verified
-4945ba4. Quality instead ran the associated GitHub synthetic merge of 4945ba4
-into 8325737; full Jest is associated-run evidence, not an exact-head quality
-checkout claim. These results are no longer pending for that reviewed head.
+- [Backend run 46170942233](https://github.com/Qaryati-Team/Qaryati/actions/runs/46170942233)
+- [Village run 46170942230](https://github.com/Qaryati-Team/Qaryati/actions/runs/46170942230)
 
-Human synchronization subsequently produced
-64f2efb6d1e04ad75517138351ddb1f0a23316f9 with parents 4945ba4 and
-404ba1f6229a6d934613a799775fcdb8626c735a. The earlier successful Actions do
-NOT validate this newly synchronized head or this documentation correction.
-Fresh independent CI is required after publication. Complete local 216-case
-execution remains NOT EXECUTED, distinct from the verified hosted 216/216.
+Read-only job metadata and execution logs confirm all four jobs succeeded:
+quality, integration, knowledge-creation-postgres and village-read-postgres.
 
-Shared workflow coordination: #138 adds 38 SEC-02 cases, this #135 adds 17, and
-#131 adds its Initial Citation suite (26 at reviewed c32d1e4; recheck its actual
-integrated revision). With unchanged reviewed counts, all three additions give
-203 SEC-02 = 122 + 38 + 17 + 26, retaining Reservation 54, Initial Admission 16
-and Village Read 7, for 280 dedicated cases. This is conditional arithmetic,
-not execution evidence. Reconcile every actual suite path, required title and
-count at integration; never overwrite another branch's gate. No unmerged code
-or workflow changes are imported by this documentation correction.
+| Evidence                               | Executed result                                |
+| -------------------------------------- | ---------------------------------------------- |
+| Full Jest                              | 1948/1948 PASS, 52 suites                      |
+| SEC-02 PostgreSQL                      | 139/139 PASS                                   |
+| Protected Evidence, included in SEC-02 | 17/17 PASS                                     |
+| Population Reservation                 | 54/54 PASS                                     |
+| Initial Population Admission           | 16/16 PASS                                     |
+| Village Read                           | 7/7 PASS                                       |
+| Dedicated PostgreSQL total             | 216/216 PASS; zero dedicated failures or skips |
 
-The corrected authority split is preserved: Member 2 consumes/orchestrates and
-validates the separate appointed human Verifier's disposition/proof; it does
-not issue that verdict. U01/D14 appointments, real IAM/V, U04 rights, PA-08 human
-assessment, Member 4 Audit and durable-link/host activation gates remain.
-Implementation stays UNREGISTERED/SYNTHETIC-ONLY.
+Do not count provider 17 twice. Dedicated PostgreSQL jobs checked out and verified
+the exact tested PR head. Quality ran associated synthetic merge tree
+`913b7d85371b19ed8766fd919b91bf1d4e7c7757`, combining that PR head with
+`404ba1f6229a6d934613a799775fcdb8626c735a`; full Jest is associated
+merge-tree evidence, not an exact-head quality checkout claim. The general
+integration profile's 293 skipped tests are not dedicated passes.
 
-Fresh local validation on synchronized HEAD 64f2efb: typecheck, build and ESLint
-PASS; full Jest 1948/1948 PASS, 52 suites, 100.867 seconds. Document Prettier,
-whitespace and links PASS. These local checks do not constitute fresh hosted CI
-or PostgreSQL execution. Only this document changed; all three stashes and
-recovery branches remain unchanged.
+### Current synchronized local tree and future hosted verification
 
-Verdict: READY FOR COMMIT of documentation only, not READY FOR MERGE or production.
-Fresh independent CI and reviewer re-review remain required after publication.
+Human synchronization produced **`b9fdc53914044c92ef6befdb874c6e531354a47f`**,
+with parents `9fbc9c70acd902822f43324d9d209c142eea9a46` and
+`e16266b6b720fc1bd42ddbcbe07a7301eb97ccb8`. Main ancestry preserves
+merged #134 (PA-08 decision record), #136 (Population Audit SourceId correction),
+#139 (Nominatim lookup) and #140 (D08-C final assessment rollback coverage).
+The published CI above does **not** validate this synchronized HEAD, this
+correction or a future published commit. Complete local execution of all 216
+dedicated tests remains NOT EXECUTED on this checkpoint.
+
+The final published head and subsequent CI results must be verified through
+GitHub checks and the PR description. Editing a committed document creates
+another SHA; this stable evidence record identifies already verified runs
+without claiming they tested its future publication. This convention is not
+claimed to have reviewer acceptance. Fresh hosted CI and re-review remain
+required after publication.
+
+### Shared CI coordination (conditional targets, not executed evidence)
+
+Standalone #135 remains **139 + 54 + 16 + 7 = 216**. Starting from main's
+122-case SEC-02 gate, the conditional integration sequence is:
+
+| Integrated contribution                      | SEC-02 target | Dedicated total, retaining 54 + 16 + 7 |
+| -------------------------------------------- | ------------- | -------------------------------------- |
+| #131: 27 Initial Citation cases              | 149           | 226                                    |
+| Then #135: 17 Protected Evidence cases       | 166           | 243                                    |
+| Then #138: 38 Material Revision Writer cases | 204           | 281                                    |
+
+The earlier 280 estimate used 26 Initial Citation cases. The additional exact
+SourceId mismatch regression proves rollback despite a caught Audit failure,
+raising #131 to 27 and the combined conditional total to 281. Recount actual
+suite paths, every mandatory title and counts after integration. Preserve
+Reservation 54, Initial Admission 16 and Village Read 7. Never overwrite another
+branch's gate. No unmerged #131/#138 implementation or workflow is imported;
+this correction changes no workflow. Earlier 242/26-case estimates above remain
+historical checkpoints, superseded by this current sequence.
+
+### Authority and activation boundaries
+
+Member 2 consumes and validates the separate assessor's disposition; Member 2
+does not issue the human verdict. The real assessor requires U01/D14 appointment.
+The merged PA-08 decision record preserves independent scoped IAM/V, U04
+Source-use and assessor protected-read rights, original-version recognition,
+mandatory typed Audit, durable Citation/evidence linkage and host composition.
+This provider grants no authority and remains **UNREGISTERED / SYNTHETIC-ONLY**.
+Production activation and Issues #71/#27 closure remain blocked.
+
+### Local documentation-correction validation
+
+Fresh agent-executed checks on synchronized HEAD b9fdc539: typecheck, build and
+ESLint PASS; full Jest **1974/1974 PASS across 54 suites**, zero failed or skipped,
+56.946 seconds. Changed-document Prettier, Git whitespace and local documentation
+links PASS. These checks are not fresh hosted CI or local PostgreSQL execution.
+Only this document changed; stashes and recovery branches remain untouched.
+
+Verdict: READY FOR COMMIT of this documentation correction only. Fresh exact-head
+hosted CI and reviewer re-review remain required before merge; no activation.
