@@ -28,3 +28,15 @@ authoritative D08 assessment, Knowledge D16/U04 and typed Audit providers,
 and Verification/Retirement current-meaning, lifecycle, Audit and authority
 contracts remain with their owning work packages. The acceptance criteria stay
 in Issue #70. [Population #71](https://github.com/Qaryati-Team/Qaryati/issues/71) · [Sources #72](https://github.com/Qaryati-Team/Qaryati/issues/72) · [Audit and Verification #29](https://github.com/Qaryati-Team/Qaryati/issues/29)
+
+## Population reservation integration
+
+The [Member 1 reservation security slice](POPULATION_RESERVATION_SECURITY.md)
+adds the exact-original-grant policy and the unregistered reservation consumer.
+The isolated PostgreSQL suite exercises the merged Population handler, Citation
+persistence and both real typed Population D11 Audit events. Assignment,
+lifecycle Audit and intended-target Source-use use synthetic participants.
+Existing host coverage supports nine of eleven bounded criteria, including the
+focused CI gate. Joint integration and real host adapter composition remain
+partial until the concrete lifecycle Audit and Source-use participants are
+accepted and verified with Members 2–4. Issue #70 remains open.
