@@ -576,7 +576,7 @@ No newly demonstrated source incompatibility blocks the bounded slice; actual
 38-case PostgreSQL, independent 237-case exact-head CI, Member 4 coordination and
 review remain. This is not READY FOR MERGE, production activation or #28 closure.
 
-## Final readiness review after combined-tree PostgreSQL execution
+## Historical local readiness review before independent CI
 
 The human operator executed:
 npm.cmd run test:integration -- --runTestsByPath test/knowledge-material-revision-integration.integration.ts --verbose
@@ -598,7 +598,8 @@ Consolidated current evidence:
 - Agent-executed YAML/Bash/JavaScript and dependency/transaction checks: PASS.
 - Agent-executed strict verifier: 1 positive + 29 negative fixtures PASS.
 - Complete 237-case dedicated local execution: NOT EXECUTED.
-- Independent exact-head GitHub Actions for this Writer: NOT EXECUTED.
+- Independent CI was NOT EXECUTED at this historical checkpoint; superseded by
+  the verified independent CI section below.
 
 Final actual source review found no new defect invalidating this bounded slice.
 The content adapter retains immutable insert then expected-current pointer CAS;
@@ -624,7 +625,9 @@ Audit event, with no demonstrated reachable mismatch. Coordinate a separate
 provider defense-in-depth correction and regression with Member 4/Project Lead;
 do not represent the provider gap as already fixed or import Population #136.
 
-Proposed coordination comment (NOT posted):
+Historical draft coordination comment (subsequently published in
+[Issue #28 comment 7242580545](https://github.com/Qaryati-Team/Qaryati/issues/28#issuecomment-7242580545);
+the linked posted text is authoritative):
 Member 4 / Project Lead: Knowledge appendKnowledge currently validates event,
 claim/revision, Village and trusted actor but omits native event.sourceId
 recognition and equality with the persisted Citation source. The bounded Writer
@@ -638,10 +641,76 @@ Remote main still matches 8325737b49ae88c96f2d2fe0b6797640b85f0d5a at final
 read-only check. Nine intended paths only, empty index, recovery and all three
 stash commits/trees preserved. No stage, commit, push, merge, rebase or PR action.
 
-Verdict: READY FOR COMMIT of the bounded UNREGISTERED / SYNTHETIC-ONLY Writer.
-This is not READY FOR MERGE or operational readiness. Independent exact-head
-160 SEC-02 + 54 reservation + 16 Initial Admission + 7 Village Read = 237 remains
-pending. Global allocation/ABA, expected-evidence policy, historical Citation
-eligibility, operational lifecycle/D16/U04, Member 4 coordination and runtime
-activation gates remain unresolved. No migrations, operational grants or Issue
-#28 closure. Historical results above are preserved separately.
+## Verified independent CI and synchronized-head correction
+
+This section supersedes the earlier pending/skipped CI checkpoints. It addresses
+[PR #138 review](https://github.com/Qaryati-Team/Qaryati/pull/138#pullrequestreview-6099193162).
+Earlier entries are historical evidence, not the latest CI status.
+
+Verified reviewed PR head:
+faa8c4bef4d98bc0d7e57aa45384531d4fd3c060.
+
+- [Backend Actions run 46166828632](https://github.com/Qaryati-Team/Qaryati/actions/runs/46166828632)
+- [Village Actions run 46166828618](https://github.com/Qaryati-Team/Qaryati/actions/runs/46166828618)
+
+Both runs completed successfully. All four jobs (quality, integration,
+knowledge-creation-postgres and village-read-postgres) succeeded. Job logs were
+read independently for quality and both dedicated PostgreSQL jobs:
+
+| Evidence                                     | Executed result                      |
+| -------------------------------------------- | ------------------------------------ |
+| Full Jest                                    | 1914/1914 PASS, 52 suites            |
+| SEC-02 PostgreSQL                            | 160/160 PASS                         |
+| Material Revision Writer, INCLUDED in SEC-02 | 38/38 PASS                           |
+| Population Reservation                       | 54/54 PASS                           |
+| Initial Population Admission                 | 16/16 PASS                           |
+| Village Read                                 | 7/7 PASS                             |
+| Dedicated PostgreSQL total                   | 237/237 PASS; zero failures or skips |
+
+Do not count the Writer's 38 twice. Strict PostgreSQL reports also reject pending
+and todo cases. The dedicated jobs explicitly checked out and verified the exact
+head faa8c4b. The quality job's checkout log instead identifies GitHub synthetic
+merge 3c8a0c3eef5ffd9c25987333ac8482c5ebc409da (faa8c4b merged with
+8325737b49ae88c96f2d2fe0b6797640b85f0d5a). Thus full Jest is independently
+verified associated-run evidence, not a claim that quality used exact-head checkout.
+
+The human subsequently synchronized this branch: local HEAD
+9a0f7abdd5ff465d275d2a4f794fbc598ee0e5f7 has parents faa8c4b and reviewed
+main 404ba1f6229a6d934613a799775fcdb8626c735a. The incoming diff changes
+Population query handlers and their tests, not Writer/Audit/CI. The successful
+older CI DOES NOT validate this newly synchronized head. Fresh independent CI
+is required after this documentation correction is published. Complete local
+237-case PostgreSQL execution remains NOT EXECUTED; it is separate from the
+completed hosted evidence above. No database suites were rerun in this task.
+
+The Knowledge Audit SourceId concern is now published in
+[Issue #28 comment 7242580545](https://github.com/Qaryati-Team/Qaryati/issues/28#issuecomment-7242580545).
+It reports the missing provider-level equality check, no demonstrated reachable
+mismatch in the bounded Writer, and requests Member 4/Project Lead coordination.
+Population #136 does not repair Knowledge Audit. No Audit implementation changes
+are made by this documentation correction.
+
+Shared CI coordination: PR #135 also adds 17 SEC-02 cases and PR #131 adds
+26 on their reviewed versions. When combined with this Writer, reconcile the
+shared workflow rather than overwrite any suite, exact required title or count.
+On unchanged reviewed counts, SEC-02 would be 203 = 160 + 17 + 26, retaining
+Reservation 54, Initial Admission 16 and Village Read 7, for 280 dedicated cases.
+This is conditional arithmetic only, not executed evidence or permission to
+import unmerged changes. Recount at actual integration; no workflow is edited here.
+
+The bounded Writer remains UNREGISTERED / SYNTHETIC-ONLY. Global allocation/ABA,
+expected-evidence policy, historical Citation eligibility, operational
+lifecycle/D16/U04, Member 4 coordination and runtime activation gates remain.
+No migration, grant, provider activation or Issue #28 closure.
+
+Fresh agent-executed validation on synchronized local HEAD 9a0f7ab:
+typecheck, build and ESLint PASS; full Jest 1914/1914 PASS, 52 suites,
+94.476 seconds. Changed-document Prettier, Git whitespace and local links PASS.
+These are local synchronized-tree results, not fresh hosted CI or PostgreSQL
+execution. Only this planning document changed; all three stash commits/trees
+and both recovery references were verified unchanged. No stage/commit/push or
+history operations.
+
+Correction checkpoint: READY FOR COMMIT of documentation only. Fresh independent
+CI and actual reviewer re-review remain required for the updated published head;
+no merge or operational readiness is claimed.
