@@ -373,7 +373,7 @@ case replaces the misleading backward-binding case. The dedicated target stays
 Remote main remains `5cb35ac3ce043e2a0b40cb77a87ebc36e6474aff` at this checkpoint;
 no synchronization was performed and combined-tree validation remains pending.
 
-**Current verdict: READY FOR COMMIT for the bounded, unregistered slice on the
+**Historical verdict: READY FOR COMMIT for the bounded, unregistered slice on the
 recorded baseline.** The three findings are resolved, supported by inspected
 assertions and the operator's corrected-suite result. This is not publication,
 merge or activation authorization. Synchronization with the latest approved main
@@ -664,7 +664,7 @@ and full Jest (1914 tests, 52 suites, 94.476 seconds). These historical results
 are not verification of a later synchronized tree. Earlier operator PostgreSQL
 38/38 results remain local evidence at their separately recorded baselines.
 
-### Latest verified published CI evidence
+### Historical hosted CI evidence before synchronization
 
 Tested PR head: **`82d4291417160e3006c23705bc28d780890a1190`**.
 
@@ -692,25 +692,52 @@ Its full Jest result is associated merge-tree evidence, not an exact-head qualit
 checkout claim. The general integration profile's 314 skipped tests are not
 executed dedicated passes.
 
-### Current synchronized tree and future hosted verification
+### Historical synchronization and local validation
 
 Human synchronization produced **`e2a84b5c099455474c44cd4695bc3c700224ce7f`**,
 with parents `82d4291417160e3006c23705bc28d780890a1190` and
 `e16266b6b720fc1bd42ddbcbe07a7301eb97ccb8`. Main ancestry preserves
 merged #134 (PA-08 decision record), #136 (Population Audit SourceId correction),
 #139 (Nominatim lookup) and #140 (D08-C final assessment rollback tests).
-The bounded Writer, preparation and Knowledge Audit provider have no changes
-between the previously tested head and this synchronized tree. This correction
-changes only this document, not implementation, tests, migrations or workflow.
+The bounded Writer, preparation and Knowledge Audit provider had no changes
+between the earlier tested head and the synchronization commit. Local validation
+at `e2a84b5` passed typecheck, build, ESLint and full Jest (1940/1940 across 54
+suites, zero failures or skips, 42.013 seconds). Changed-document Prettier, Git
+whitespace and local links passed at that checkpoint. The local validation did
+not include PostgreSQL execution. The hosted runs below verify the subsequent
+published head.
 
-Earlier hosted results do **not** validate e2a84b5, this documentation correction
-or a future published commit. The final published SHA and subsequent results
-must be verified through GitHub checks and the PR description: editing a
-committed document creates a different SHA. This stable evidence-record
-convention is not claimed to have reviewer acceptance. Fresh exact-head hosted
-CI and re-review remain required after publication. Complete local execution of
-all 237 dedicated tests remains NOT EXECUTED on this checkpoint; no PostgreSQL
-suite was rerun during this documentation-only task.
+### Final published evidence checkpoint
+
+PR #138 published head **`ae034aaeb7e7f454db1eb78aa8e652b57686074b`** was
+independently verified against reviewed `main`
+**`e16266b6b720fc1bd42ddbcbe07a7301eb97ccb8`**, which is an ancestor of that head.
+
+- [Backend run 46178877508](https://github.com/Qaryati-Team/Qaryati/actions/runs/46178877508)
+- [Village Read run 46178877554](https://github.com/Qaryati-Team/Qaryati/actions/runs/46178877554)
+
+All four GitHub CI jobs succeeded: `quality`, `integration`,
+`knowledge-creation-postgres` and `village-read-postgres`. Both dedicated
+PostgreSQL jobs checked out the exact published head. The `quality` job ran on
+the associated pull request synthetic merge tree, so the full Jest result
+applies to that tree.
+
+| Evidence                                     | Executed result             |
+| -------------------------------------------- | --------------------------- |
+| Full Jest                                    | 1940/1940 PASS in 54 suites |
+| SEC-02 PostgreSQL                            | 160/160 PASS                |
+| Material Revision Writer, included in SEC-02 | 38/38 PASS                  |
+| Population Reservation                       | 54/54 PASS                  |
+| Initial Population Admission                 | 16/16 PASS                  |
+| Village Read                                 | 7/7 PASS                    |
+| Dedicated PostgreSQL total                   | 237/237 PASS                |
+
+The dedicated PostgreSQL gates reported zero failures and zero skips. The
+237 total already includes the 38 Writer cases through SEC-02.
+
+Reviewer approval remains outstanding. After publication of the documentation
+correction, fresh hosted CI for the resulting commit will be verified and
+recorded in the GitHub PR body, as required by Ahmad's review.
 
 The Knowledge Audit SourceId concern is now published in
 [Issue #28 comment 7242580545](https://github.com/Qaryati-Team/Qaryati/issues/28#issuecomment-7242580545).
@@ -737,19 +764,10 @@ exact SourceId mismatch/rollback regression, which raised its suite from 26 to 2
 overwrite another branch's gate. No unmerged branches are imported and no
 workflow is modified in this correction.
 
-### Boundaries and local validation
+### Delivery boundaries
 
 The Writer remains **UNREGISTERED / SYNTHETIC-ONLY**. Existing allocation/ABA,
 expected-evidence policy, historical Citation eligibility, operational
 lifecycle/D16/U04, Member 4 coordination and runtime activation gates remain.
-No new feature, migration, permission, Audit provider or Issue #28 closure.
-
-Fresh agent-executed validation on synchronized HEAD e2a84b5: typecheck, build
-and ESLint PASS; full Jest **1940/1940 PASS across 54 suites**, zero failures or
-skips, 42.013 seconds. Changed-document Prettier, Git whitespace and local
-documentation links PASS. These local results are not fresh hosted CI or
-PostgreSQL execution. Only this document changed; all three stashes and
-recovery branches remain unchanged.
-
-Verdict: READY FOR COMMIT of documentation only. Fresh exact-head hosted CI
-and reviewer re-review remain required before merge; no activation is implied.
+No production activation or operational grants are in scope. Issue #28 remains
+open.
