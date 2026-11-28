@@ -497,6 +497,118 @@ postgres(
       expect(persisted.heads).toEqual([{ evidence_version: '1' }]);
       expect(persisted.audit).toHaveLength(2);
     });
+    it('rejects a different valid SourceId after real Citation and Audit staging and rolls back despite a caught Audit failure', async () => {
+      const f = await fixture();
+      const original = f.consumer.citation.appendInitial;
+      const otherSource = SourceId.from('synthetic:source/b');
+      expect(
+        await db.source.query('SELECT id FROM information_source WHERE id=$1', [
+          otherSource.value,
+        ]),
+      ).toEqual([{ id: otherSource.value }]);
+      let staged = false,
+        rejected = false,
+        sourceLookupCompleted = false;
+      let lookupParameters: unknown[] | undefined;
+      f.consumer.citation.appendInitial = async (
+        prepared,
+        observation,
+        version,
+        reason,
+        tx,
+      ) => {
+        const receipt = await original(
+          prepared,
+          observation,
+          version,
+          reason,
+          tx,
+        );
+        const manager = f.work.manager(tx);
+        expect(
+          await manager.query(
+            'SELECT event_id,observation_id,source_id,actor_id FROM population_citation_event WHERE event_id=$1',
+            [receipt.eventId],
+          ),
+        ).toEqual([
+          {
+            event_id: f.eventId,
+            observation_id: observation.id.value,
+            source_id: f.target.sourceId.value,
+            actor_id: f.auth.actor(f.resolved.principal)!.id,
+          },
+        ]);
+        expect(
+          await manager.query(
+            'SELECT evidence_version FROM population_citation_head WHERE observation_id=$1',
+            [observation.id.value],
+          ),
+        ).toEqual([{ evidence_version: '1' }]);
+        expect(
+          await manager.query(
+            'SELECT action FROM population_d11_audit_event WHERE citation_event_id=$1',
+            [receipt.eventId],
+          ),
+        ).toEqual([{ action: 'PopulationCitationEvidenceAppended' }]);
+        staged = true;
+        const query = manager.query.bind(manager);
+        const lookup = jest
+          .spyOn(manager, 'query')
+          .mockImplementation(async (sql, parameters) => {
+            const rows = await query(sql, parameters);
+            if (
+              sql.includes('FROM population_citation_event e') &&
+              sql.includes('AND e.source_id=$5')
+            ) {
+              sourceLookupCompleted = Array.isArray(rows) && rows.length === 0;
+              lookupParameters = parameters;
+            }
+            return rows;
+          });
+        try {
+          await f.audit.appendPopulation(
+            {
+              kind: 'population',
+              observationId: observation.id,
+              villageId: observation.villageId,
+            },
+            {
+              eventId: receipt.eventId,
+              sourceId: otherSource,
+              evidenceVersion: 1,
+              actorId: f.auth.actor(f.resolved.principal)!.id,
+              reason,
+            },
+            tx,
+          );
+        } catch (error) {
+          rejected =
+            error instanceof Error &&
+            error.message === 'Required Population Citation Audit failed.';
+        } finally {
+          lookup.mockRestore();
+        }
+        // Ignore the caught failure; the actual Audit provider must poison tx.
+        return receipt;
+      };
+      await expect(f.execute()).rejects.toThrow();
+      expect(staged).toBe(true);
+      expect(rejected).toBe(true);
+      expect(sourceLookupCompleted).toBe(true);
+      expect(lookupParameters).toEqual([
+        f.eventId,
+        f.observationId.value,
+        'synthetic:v1',
+        f.auth.actor(f.resolved.principal)!.id,
+        otherSource.value,
+      ]);
+      expect(await f.durable()).toEqual({
+        observations: [],
+        events: [],
+        heads: [],
+        audit: [],
+      });
+    });
     it('missing actor-binding capability denies before reservation and protected Source reads with durable state unchanged', async () => {
       const f = await fixture();
       Object.assign(f.citationAudit, { bindCitationActor: undefined });

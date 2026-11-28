@@ -236,7 +236,7 @@ jobs:
               assert.equal(matches[0].status, 'passed', title);
             }
           }
-          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 7, 148);
+          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 7, 149);
           verifySuite(sec02, 'test/knowledge-creation-integration.integration.ts', 17, [
             'SEC-02 rolls back all integrated writes when Knowledge W expires before final authorization',
             'SEC-02 rolls back all integrated writes when Source Attribution W expires before final authorization',
@@ -288,7 +288,8 @@ jobs:
             'SEC-02 current-revocation rejects after preparation and rolls back staged test effects',
             'serializes two preparation owners through the actual claim row with observed PostgreSQL blockers',
           ]);
-          verifySuite(sec02, 'test/initial-population-citation-participation.integration.ts', 26, [
+          verifySuite(sec02, 'test/initial-population-citation-participation.integration.ts', 27, [
+            'rejects a different valid SourceId after real Citation and Audit staging and rolls back despite a caught Audit failure',
             'commits native initial Citation and separate real typed Audits with staged rows invisible outside the physical owner',
             'missing actor-binding capability denies before reservation and protected Source reads with durable state unchanged',
             'real Audit rejects forged actor binding through the application port after observation staging and rolls back',
@@ -336,7 +337,7 @@ jobs:
             'rolls back PA-08 when the final assessment participant catches a SQL failure',
             'serializes two attempts on one reservation and returns success only after commit',
           ]);
-          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10, Initial Population Citation participation 26/26 passed; total 148/148; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10, Initial Population Citation participation 27/27 passed; total 149/149; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
           const initialEvidence = 'Population initial admission PostgreSQL: 16/16 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(initialEvidence);
