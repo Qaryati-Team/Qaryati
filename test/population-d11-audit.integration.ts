@@ -453,6 +453,64 @@ integration('Typed Population D11 Audit in real isolated PostgreSQL', () => {
     expect(await rows(id)).toEqual([]);
   });
 
+  it('rolls back caught mismatched Citation SourceId', async () => {
+    const id = `synthetic:d11:wrong-source:${randomUUID()}`;
+    const eventId = `${id}:citation`;
+    const before = await source.query(
+      'SELECT count(*) AS count FROM population_d11_audit_event',
+    );
+    await expect(
+      work.run(async (tx) => {
+        const manager = work.manager(tx);
+        await insertObservation(id, manager);
+        audit.bindCitationActor(tx, principal);
+        await insertCitation(id, eventId, manager);
+        try {
+          await audit.appendPopulation(
+            {
+              kind: 'population',
+              observationId: PopulationObservationId.from(id),
+              villageId: village,
+            },
+            {
+              eventId,
+              actorId,
+              evidenceVersion: 1,
+              reason: 'Different Source does not match persisted Citation',
+              sourceId: SourceId.from('synthetic:population-d11:other-source'),
+            },
+            tx,
+          );
+        } catch {
+          // A caught required Audit error must poison the entire owner.
+        }
+      }),
+    ).rejects.toThrow();
+    expect(
+      await source.query('SELECT id FROM population_observation WHERE id=$1', [
+        id,
+      ]),
+    ).toEqual([]);
+    expect(
+      await source.query(
+        'SELECT event_id FROM population_citation_event WHERE event_id=$1',
+        [eventId],
+      ),
+    ).toEqual([]);
+    expect(
+      await source.query(
+        'SELECT observation_id FROM population_citation_head WHERE observation_id=$1',
+        [id],
+      ),
+    ).toEqual([]);
+    expect(await rows(id)).toEqual([]);
+    expect(
+      await source.query(
+        'SELECT count(*) AS count FROM population_d11_audit_event',
+      ),
+    ).toEqual(before);
+  });
+
   it('rejects missing typed citation and poisons even a swallowed failure', async () => {
     const id = `synthetic:d11:absent-citation:${randomUUID()}`;
     await expect(

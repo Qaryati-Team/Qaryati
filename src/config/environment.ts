@@ -11,6 +11,10 @@ export function validateEnvironment(environment: Record<string, unknown>) {
     DB_USER: Joi.string().trim().required(),
     DB_PASSWORD: Joi.string().required(),
     DB_NAME: Joi.string().trim().required(),
+    VILLAGE_NOMINATIM_ENABLED: Joi.boolean().default(false),
+    VILLAGE_NOMINATIM_BASE_URL: Joi.string()
+      .trim()
+      .uri({ scheme: ['https'] }),
   }).unknown(true);
 
   const result = schema.validate(environment, { abortEarly: false });
