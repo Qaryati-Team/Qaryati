@@ -64,6 +64,19 @@ describe('internal Population history queries', () => {
     await expect(get.execute(villageId, '\t')).resolves.toEqual({
       status: 'invalid-observation-id',
     });
+    await expect(list.execute(`${villageId}\0suffix`)).resolves.toEqual({
+      status: 'invalid-village-id',
+    });
+    await expect(
+      get.execute(`${villageId}\0suffix`, observationId),
+    ).resolves.toEqual({
+      status: 'invalid-village-id',
+    });
+    await expect(
+      get.execute(villageId, `${observationId}\0suffix`),
+    ).resolves.toEqual({
+      status: 'invalid-observation-id',
+    });
     expect(query).not.toHaveBeenCalled();
   });
 
