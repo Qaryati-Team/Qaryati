@@ -12,6 +12,10 @@ export class ListPopulationHistoryHandler {
     } catch {
       return Object.freeze({ status: 'invalid-village-id' });
     }
+    // PostgreSQL text cannot store a NUL character.
+    if (villageId.value.includes('\0')) {
+      return Object.freeze({ status: 'invalid-village-id' });
+    }
 
     try {
       const observations = await this.repository.listByVillage(villageId);
