@@ -62,7 +62,8 @@ no cross-module concrete infrastructure import.
 An `available` inspection means the authorized evidence can be inspected. It is
 not a verdict that its Village/count/units/definition/coverage support the
 candidate. Tests intentionally use an evidence count different from the candidate
-to prove evidence extraction is independent; Member 2 must assess that mismatch.
+to prove evidence extraction is independent; Member 2 must integrate and validate
+the separate trusted human assessor's disposition of that mismatch.
 No scoring, evidence-form approval or automatic human disposition is introduced.
 
 ## Lead conditions: compliance and deferred boundaries
@@ -174,8 +175,15 @@ The future final adapter must compare the real receipt event ID, persisted
 Observation/Village/Source/actor, exact candidate values and initial event/head
 version 1. This provider's optional planned event ID is not a stored event, and
 `recheckAssessmentEvidence()` alone MUST NOT authorize admission/commit. Member 2
-also owns the original human sufficiency proof; Member 1 owns the exact scoped V
-and original-grant/reservation authority; Member 4 owns required typed Audits.
+owns Population-side consumption/orchestration, exact binding/candidate checks,
+validation of the separate trusted human assessor's original disposition/proof,
+final Citation receipt revalidation and acceptance/rollback tests. Member 2 does
+not issue the authoritative human sufficiency verdict. That verdict is issued by
+a separate trusted human Information Verifier appointed through U01/D14; the
+Project Lead decision appoints neither Ahmad nor any current team member. Member 1
+owns IAM enforcement of the exact reservation-scoped PA-08 V grant and
+reservation/original-grant authority. Member 4 owns the applicable mandatory Audit
+integration; Member 3 owns the protected evidence and recognition boundary.
 Current content version identity is separate from initial head 0 -> 1.
 
 ## Future durable linkage — PROPOSED, no migration
@@ -284,9 +292,14 @@ Recalculate if either suite changes. The stashed writer is not included.
   rights-provider wiring, durable link proposal/implementation after authorization.
 - Member 1: real scoped PA-08 V, trusted identity/revocation participation and
   original-grant/reservation integration; no provider here grants that authority.
-- Member 2: authorized human assessor disposition, full independence, candidate
-  comparison and host/final receipt recognition. Unknown-period admission stays
-  fail-closed while these are unavailable.
+- Member 2: Population-side consumer/orchestration, exact binding/candidate
+  checks, integration and validation of the separate trusted human assessor's
+  disposition/proof, final Citation receipt revalidation and acceptance/rollback
+  tests. Engineering ownership does not grant assessor authority.
+- PA-08 assessor: a separate trusted human Information Verifier appointed through
+  U01/D14 issues the authoritative sufficiency disposition; no current team member
+  is appointed by the existing decision. Unknown-period admission stays fail-closed
+  while the required authority and participants are unavailable.
 - Member 4: same-transaction typed Audit/lifecycle and accepted durable-link
   evidence semantics.
 - Governance/rights owners: actual U01 appointments, U04 rights, U02 field review,
@@ -734,7 +747,8 @@ verification; neither proves the other groups passed.
 
 Both stashes and their untracked trees remain unchanged. No runtime activation,
 migrations, grants, branch modifications, staging, commit or push.
-PR #131, real Member 1 V/IAM, Member 2 human assessment, Member 4 Audit, U04 rights
+PR #131, real Member 1 V/IAM enforcement, Member 2 integration/validation of the
+separate appointed human Verifier's disposition/proof, Member 4 Audit, U04 rights
 and durable Citation/version linkage remain outstanding.
 **Verdict: READY FOR POST-SYNC POSTGRESQL VERIFICATION**, not activated or published.
 
