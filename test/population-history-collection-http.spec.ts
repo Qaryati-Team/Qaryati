@@ -1,0 +1,296 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import request from 'supertest';
+import type {
+  PopulationHistoryCandidateRepository,
+  PopulationHistoryEligibility,
+} from '../src/modules/population/application/query/list-eligible-population-history.handler';
+import {
+  PopulationObservationId,
+  PopulationReferencePeriod,
+  PopulationReferencePeriodPrecision,
+} from '../src/modules/population/domain';
+import {
+  eligiblePopulationFixture,
+  mountPopulationHistoryCollection,
+  populationHistoryPath,
+} from './support/population-history-collection-http';
+
+const village = 'Village:synthetic';
+const path = populationHistoryPath(village);
+const id = PopulationObservationId.from('fixture-eligible');
+const largeCount = '900719925474099312345678901';
+const knownYear = PopulationReferencePeriod.known({
+  value: '2024',
+  precision: PopulationReferencePeriodPrecision.Year,
+});
+const protectedMetadata = {
+  observationId: id.value,
+  villageId: village,
+  recordedAt: 'private time',
+  definition: 'unclassified definition',
+  coverage: 'unclassified coverage',
+  incompletenessReasons: ['unknown-source'],
+  source: 'private source',
+  citation: 'private locator',
+  audit: 'private audit',
+  creator: 'private person',
+  rights: 'private rights evidence',
+  eligibility: 'private classification',
+};
+
+describe('fixture-only Population history HTTP collection', () => {
+  let app: NestExpressApplication | undefined;
+
+  const villageEligibility = jest.fn<
+    ReturnType<PopulationHistoryEligibility['village']>,
+    Parameters<PopulationHistoryEligibility['village']>
+  >();
+  const observation = jest.fn<
+    ReturnType<PopulationHistoryEligibility['observation']>,
+    Parameters<PopulationHistoryEligibility['observation']>
+  >();
+  const listCandidateIds = jest.fn<
+    ReturnType<PopulationHistoryCandidateRepository['listCandidateIds']>,
+    Parameters<PopulationHistoryCandidateRepository['listCandidateIds']>
+  >();
+  const readEligible = jest.fn<
+    ReturnType<PopulationHistoryCandidateRepository['readEligible']>,
+    Parameters<PopulationHistoryCandidateRepository['readEligible']>
+  >();
+  const eligibility = { village: villageEligibility, observation };
+  const repository = { listCandidateIds, readEligible };
+
+  beforeEach(() => {
+    villageEligibility.mockReset().mockResolvedValue('eligible');
+    observation.mockReset().mockResolvedValue(eligiblePopulationFixture);
+    listCandidateIds.mockReset().mockResolvedValue([id]);
+    readEligible.mockReset().mockResolvedValue([
+      {
+        ...protectedMetadata,
+        populationCount: largeCount,
+        referencePeriod: knownYear,
+      },
+    ]);
+  });
+
+  afterEach(async () => {
+    await app?.close();
+    app = undefined;
+  });
+
+  async function start(withEligibility = true) {
+    app = await mountPopulationHistoryCollection(
+      repository,
+      withEligibility ? eligibility : undefined,
+    );
+    return request(app.getHttpServer());
+  }
+
+  it('serves an anonymous eligible collection and exposes exactly the approved fields', async () => {
+    const http = await start();
+    await http
+      .get(path)
+      .expect('Cache-Control', 'no-store')
+      .expect(200, {
+        items: [
+          {
+            populationCount: largeCount,
+            referencePeriod: {
+              state: 'known',
+              value: '2024',
+              precision: 'year',
+            },
+          },
+        ],
+      });
+    expect(villageEligibility).toHaveBeenCalledWith(
+      expect.objectContaining({ value: village }),
+    );
+    expect(readEligible).toHaveBeenCalledWith(
+      expect.objectContaining({ value: village }),
+      [id],
+    );
+    expect(villageEligibility.mock.invocationCallOrder[0]).toBeLessThan(
+      listCandidateIds.mock.invocationCallOrder[0],
+    );
+    expect(observation.mock.invocationCallOrder[0]).toBeLessThan(
+      readEligible.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('returns an empty collection for an eligible Village with no observations', async () => {
+    listCandidateIds.mockResolvedValue([]);
+    const http = await start();
+    await http.get(path).expect(200, { items: [] });
+    expect(observation).not.toHaveBeenCalled();
+    expect(readEligible).not.toHaveBeenCalled();
+  });
+
+  it('returns the same empty collection when an excluded observation has unavailable disclosure rights', async () => {
+    listCandidateIds.mockResolvedValueOnce([]).mockResolvedValueOnce([id]);
+    observation.mockResolvedValueOnce({
+      ...eligiblePopulationFixture,
+      record: 'ineligible',
+      disclosureRights: 'unavailable',
+    });
+    const http = await start();
+    const empty = await http.get(path).expect(200, { items: [] });
+    await http.get(path).expect(200, empty.body);
+    expect(observation).toHaveBeenCalledTimes(1);
+    expect(readEligible).not.toHaveBeenCalled();
+  });
+
+  it.each(['protected', 'unclassified', 'retired'])(
+    'conceals a %s Village with the same 404 as a missing Village',
+    async () => {
+      villageEligibility.mockResolvedValueOnce('ineligible');
+      listCandidateIds.mockResolvedValueOnce(null);
+      const http = await start();
+      const concealed = await http
+        .get(path)
+        .expect('Content-Type', /problem\+json/)
+        .expect(404);
+      expect(listCandidateIds).not.toHaveBeenCalled();
+      const missing = await http
+        .get(populationHistoryPath('missing-village'))
+        .expect(404);
+      expect(concealed.body).toEqual(missing.body);
+      expect(readEligible).not.toHaveBeenCalled();
+    },
+  );
+
+  it('excludes protected, unclassified and retired records, ineligible fields, and denied U04 rights', async () => {
+    const ineligible = [
+      ['protected', 'record'],
+      ['unclassified', 'record'],
+      ['retired', 'record'],
+      ['count', 'populationCount'],
+      ['period', 'referencePeriod'],
+      ['source-use', 'sourceUseRights'],
+      ['rights', 'disclosureRights'],
+    ] as const;
+    const denied = ineligible.map(([label]) =>
+      PopulationObservationId.from(label),
+    );
+    listCandidateIds.mockResolvedValue([id, ...denied]);
+    observation.mockImplementation(async (_village, observationId) => {
+      const excluded = ineligible.find(
+        ([label]) => label === observationId.value,
+      );
+      return excluded
+        ? { ...eligiblePopulationFixture, [excluded[1]]: 'ineligible' }
+        : eligiblePopulationFixture;
+    });
+    const http = await start();
+    await http.get(path).expect(200, {
+      items: [
+        {
+          populationCount: largeCount,
+          referencePeriod: { state: 'known', value: '2024', precision: 'year' },
+        },
+      ],
+    });
+    expect(observation).toHaveBeenCalledTimes(ineligible.length + 1);
+    expect(readEligible).toHaveBeenCalledWith(
+      expect.objectContaining({ value: village }),
+      [id],
+    );
+  });
+
+  it('returns 400 for invalid IDs and query controls without touching dependencies', async () => {
+    const http = await start();
+    for (const invalid of [
+      populationHistoryPath(' '),
+      populationHistoryPath('opaque\0id'),
+      path + '?limit=1',
+      path + '?sort=recordedAt',
+      path + '?referenceYear=2024',
+    ]) {
+      await http
+        .get(invalid)
+        .expect('Content-Type', /problem\+json/)
+        .expect(400);
+    }
+    expect(villageEligibility).not.toHaveBeenCalled();
+    expect(listCandidateIds).not.toHaveBeenCalled();
+  });
+
+  it('returns a non-cacheable 400 when routing cannot decode the Village ID', async () => {
+    const http = await start();
+    await http
+      .get('/api/v1/villages/%ZZ/population-observations')
+      .expect('Cache-Control', 'no-store')
+      .expect('Content-Type', /problem\+json/)
+      .expect(400, {
+        type: 'about:blank',
+        title: 'Bad Request',
+        status: 400,
+        detail: 'Bad Request',
+      });
+    expect(villageEligibility).not.toHaveBeenCalled();
+    expect(listCandidateIds).not.toHaveBeenCalled();
+  });
+
+  it('returns sanitized 503 when the eligibility provider is absent', async () => {
+    const http = await start(false);
+    await http
+      .get(path)
+      .expect('Content-Type', /problem\+json/)
+      .expect(503, {
+        type: 'about:blank',
+        title: 'Service Unavailable',
+        status: 503,
+        detail: 'The request could not be completed.',
+      });
+    expect(listCandidateIds).not.toHaveBeenCalled();
+  });
+
+  it('returns 503 when Village eligibility cannot be resolved', async () => {
+    villageEligibility.mockRejectedValue(new Error('private policy exception'));
+    const http = await start();
+    const response = await http.get(path).expect(503);
+    expect(response.body.detail).toBe('The request could not be completed.');
+    expect(listCandidateIds).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'record',
+    'populationCount',
+    'referencePeriod',
+    'sourceUseRights',
+    'disclosureRights',
+  ] as const)(
+    'returns 503 without a partial response when a second observation has unavailable %s',
+    async (field) => {
+      listCandidateIds.mockResolvedValue([
+        id,
+        PopulationObservationId.from('second-fixture'),
+      ]);
+      observation
+        .mockResolvedValueOnce(eligiblePopulationFixture)
+        .mockResolvedValueOnce({
+          ...eligiblePopulationFixture,
+          [field]: 'unavailable',
+        });
+      const http = await start();
+      const response = await http.get(path).expect(503);
+      expect(response.body.detail).toBe('The request could not be completed.');
+      expect(response.body).not.toHaveProperty('items');
+      expect(readEligible).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['candidate discovery', 'eligible projection'])(
+    'returns sanitized 503 on %s failure',
+    async (phase) => {
+      const failure = new Error('private SQL details');
+      if (phase === 'candidate discovery')
+        listCandidateIds.mockRejectedValue(failure);
+      else readEligible.mockRejectedValue(failure);
+      const http = await start();
+      const response = await http.get(path).expect(503);
+      expect(response.body.detail).toBe('The request could not be completed.');
+      expect(response.body).not.toHaveProperty('items');
+    },
+  );
+});

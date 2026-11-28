@@ -1,0 +1,107 @@
+import { VillageId } from '../../../village/domain';
+import {
+  PopulationObservationId,
+  PopulationReferencePeriod,
+} from '../../domain';
+
+type Eligibility = 'eligible' | 'ineligible' | 'unavailable';
+
+export interface PopulationHistoryEligibility {
+  /** Resolve the Village's record eligibility, retirement and applicable rights. */
+  village(id: VillageId): Promise<Eligibility>;
+  /** Resolve record and field classification and independently evaluate applicable U04 rights. */
+  observation(
+    villageId: VillageId,
+    observationId: PopulationObservationId,
+  ): Promise<{
+    readonly record: Eligibility;
+    readonly populationCount: Eligibility;
+    readonly referencePeriod: Eligibility;
+    readonly sourceUseRights: Eligibility;
+    readonly disclosureRights: Eligibility;
+  }>;
+}
+
+export interface EligiblePopulationHistoryItem {
+  readonly populationCount: string;
+  readonly referencePeriod: PopulationReferencePeriod;
+}
+
+export interface PopulationHistoryCandidateRepository {
+  /** Returns null for an absent Village and only identities for eligibility checks. */
+  listCandidateIds(
+    villageId: VillageId,
+  ): Promise<readonly PopulationObservationId[] | null>;
+  readEligible(
+    villageId: VillageId,
+    ids: readonly PopulationObservationId[],
+  ): Promise<readonly EligiblePopulationHistoryItem[]>;
+}
+
+type EligiblePopulationHistoryResult =
+  | {
+      readonly status: 'found';
+      readonly items: readonly EligiblePopulationHistoryItem[];
+    }
+  | {
+      readonly status:
+        'invalid-village-id' | 'village-not-found' | 'unavailable';
+    };
+
+export class ListEligiblePopulationHistoryHandler {
+  constructor(
+    private readonly repository: PopulationHistoryCandidateRepository,
+    private readonly eligibility?: PopulationHistoryEligibility,
+  ) {}
+
+  async execute(input: string): Promise<EligiblePopulationHistoryResult> {
+    let villageId: VillageId;
+    try {
+      villageId = VillageId.from(input);
+    } catch {
+      return { status: 'invalid-village-id' };
+    }
+    if (villageId.value.includes('\0')) return { status: 'invalid-village-id' };
+
+    try {
+      const eligibility = this.eligibility;
+      const village = await eligibility?.village(villageId);
+      if (village === 'ineligible') return { status: 'village-not-found' };
+      if (village !== 'eligible' || !eligibility)
+        return { status: 'unavailable' };
+
+      const candidates = await this.repository.listCandidateIds(villageId);
+      if (candidates === null) return { status: 'village-not-found' };
+
+      const eligible: PopulationObservationId[] = [];
+      for (const id of candidates) {
+        const {
+          record,
+          populationCount,
+          referencePeriod,
+          sourceUseRights,
+          disclosureRights,
+        } = await eligibility.observation(villageId, id);
+        const decisions = [
+          record,
+          populationCount,
+          referencePeriod,
+          sourceUseRights,
+          disclosureRights,
+        ];
+        if (decisions.includes('ineligible')) continue;
+        if (decisions.some((decision) => decision !== 'eligible')) {
+          return { status: 'unavailable' };
+        }
+        eligible.push(id);
+      }
+
+      if (eligible.length === 0) return { status: 'found', items: [] };
+      const items = await this.repository.readEligible(villageId, eligible);
+      if (items.length !== eligible.length) return { status: 'unavailable' };
+      return { status: 'found', items };
+    } catch {
+      return { status: 'unavailable' };
+    }
+  }
+}
