@@ -276,15 +276,16 @@ try {
 }
 ```
 
-The implementation baseline main's dedicated target is **122 SEC-02 + 16 Initial Admission + 7 Village Read =
-145**. This corrected branch adds **17**, giving **139 + 16 + 7 = 162**. All previous gates,
-named regressions, exact-head verification, restricted roles, masking and cleanup
-remain. The new suite requires all 17 exact titles once, passing, with no skips,
-failures, pending or todo tests. These are targets, not execution results.
+For the synchronized #132 baseline 5af34d5, the dedicated target is
+**122 SEC-02 + 54 Reservation + 16 Initial Admission + 7 Village Read = 199**.
+This provider adds **17**, giving **139 SEC-02 + 54 Reservation + 16 Initial
+Admission + 7 Village Read = 216**. Existing named regressions, exact-head
+verification, restricted roles, masking and cleanup remain. All 17 exact provider
+titles must pass once, with zero failures/skips/pending/todo.
 
-If #131 merges unchanged with its 171-case gate, the coordinated target is
-**171 + 17 = 188**; reconcile both additions rather than import its workflow now.
-Recalculate if either suite changes. The stashed writer is not included.
+If #131's reviewed 26-case addition is integrated unchanged, the conditional
+target is **165 SEC-02 + 54 + 16 + 7 = 242**. Recount actual suites/required titles
+at integration; do not import its unmerged workflow. Writer #138 is separate.
 
 ## Remaining owners and checkpoint
 
@@ -353,9 +354,10 @@ content/rights/candidate checks exist, but real V/delegation, persisted receipt,
 Observation/head and reservation lifecycle recognition await their owners and
 host. Condition 7 remains a proposal, not durable implemented provenance.
 
-The existing 145-test gates and all named regressions are preserved by the CI
-addition; 160 on this branch and conditional 186 after #131 are expected targets,
-not independently executed CI evidence. Marker rollback tests prove the isolated
+Historical pre-#132 checkpoint on 5cb35ac3 only: the then-existing
+122 SEC-02 + 16 Initial Admission + 7 Village Read = 145 cases were preserved.
+The original 15-case provider target was 160, conditional 186 with #131; these
+excluded the later 54-case Reservation gate and are not current totals or CI evidence. Marker rollback tests prove the isolated
 transaction mechanism, not complete Population/Citation/Audit host atomicity.
 
 **Historical verdict: NOT READY FOR COMMIT** pending the cross-owner correction
@@ -407,8 +409,10 @@ for actual immutable content/proof authenticity and existing agreed coordination
 Correction validation results are recorded at the final local checkpoint below.
 Historical 55 Unit / 1903 full Jest / 15 PostgreSQL evidence above is preserved
 and must not be reused for corrected code. No independent CI has run here.
-Corrected dedicated target: 139 SEC-02 + 16 Initial Admission + 7 Village Read =
-162, preserving the original 145 cases. Conditional after unchanged #131: 188.
+Historical corrected-provider target on pre-#132 5cb35ac3 only:
+139 SEC-02 + 16 Initial Admission + 7 Village Read = 162, against the original
+145-case baseline; conditional 188 with #131. These historical counts omit the
+not-yet-merged Reservation gate and are superseded by 216/242 after #132.
 No migration, registration, PA-08 V provider, new evidence lock or operational
 rights was introduced. The actual Citation/Observation/head/receipt and durable
 provenance composition gates remain deferred.
@@ -463,11 +467,11 @@ that hardening. The incoming workflow adds a separate restricted reservation
 database/profile and a strict **54-case reservation gate**. None of it is silently
 claimed as locally tested or preserved in this old-baseline workflow.
 
-Latest remote dedicated target is therefore **199 = 145 + 54**. A synchronized
+The post-#132 remote dedicated target is **122 + 54 + 16 + 7 = 199**. A synchronized
 version preserving #132 and adding this 17-case provider must target **216**;
 conditional inclusion of unchanged #131's 26-case addition would target **242**.
-The local branch still targets 162, and its previously calculated conditional
-188 applies only to its old baseline. Reconcile rather than overwrite the new
+At that historical pre-sync checkpoint the local branch targeted 162;
+its conditional 188 applies only to the old pre-#132 baseline. Reconcile rather than overwrite the new
 reservation gate after authorized human synchronization, then rerun combined-tree
 validation and the strict verifier. Exact CI execution remains unverified.
 
@@ -752,7 +756,7 @@ separate appointed human Verifier's disposition/proof, Member 4 Audit, U04 right
 and durable Citation/version linkage remain outstanding.
 **Verdict: READY FOR POST-SYNC POSTGRESQL VERIFICATION**, not activated or published.
 
-## Final pre-commit sign-off on synchronized baseline
+## Historical pre-commit sign-off before independent CI
 
 Current source/contract review found no remaining substantive MEDIUM/LOW finding.
 All seven Lead conditions retain their bounded implementation/deferred status:
@@ -815,3 +819,64 @@ Keep Issues #71 and #27 OPEN.
 
 Recommended commit message:
 feat(sources): add bounded Population protected evidence provider
+
+## Verified independent CI and latest synchronized-head correction
+
+This section supersedes earlier pending/skipped CI checkpoints. Correct arithmetic
+after #132 is 122 + 54 + 16 + 7 = 199 before this provider, and
+139 + 54 + 16 + 7 = 216 with it. Pre-#132 counts above are historical only.
+
+Verified reviewed head: 4945ba4eb47a0cdb11fb94ffff1e4ace7f63e10f.
+
+- [Backend run 46162330723](https://github.com/Qaryati-Team/Qaryati/actions/runs/46162330723)
+- [Village run 46162330680](https://github.com/Qaryati-Team/Qaryati/actions/runs/46162330680)
+
+Both runs and all four jobs (quality, integration, knowledge-creation-postgres,
+village-read-postgres) completed successfully. Independent job-log inspection
+confirmed:
+
+| Evidence                               | Executed result                      |
+| -------------------------------------- | ------------------------------------ |
+| Full Jest                              | 1948/1948 PASS, 52 suites            |
+| SEC-02 PostgreSQL                      | 139/139 PASS                         |
+| Protected Evidence, INCLUDED in SEC-02 | 17/17 PASS                           |
+| Population Reservation                 | 54/54 PASS                           |
+| Initial Population Admission           | 16/16 PASS                           |
+| Village Read                           | 7/7 PASS                             |
+| Dedicated PostgreSQL total             | 216/216 PASS; zero failures or skips |
+
+Do not count provider 17 twice. Dedicated jobs explicitly checked out and verified
+4945ba4. Quality instead ran the associated GitHub synthetic merge of 4945ba4
+into 8325737; full Jest is associated-run evidence, not an exact-head quality
+checkout claim. These results are no longer pending for that reviewed head.
+
+Human synchronization subsequently produced
+64f2efb6d1e04ad75517138351ddb1f0a23316f9 with parents 4945ba4 and
+404ba1f6229a6d934613a799775fcdb8626c735a. The earlier successful Actions do
+NOT validate this newly synchronized head or this documentation correction.
+Fresh independent CI is required after publication. Complete local 216-case
+execution remains NOT EXECUTED, distinct from the verified hosted 216/216.
+
+Shared workflow coordination: #138 adds 38 SEC-02 cases, this #135 adds 17, and
+#131 adds its Initial Citation suite (26 at reviewed c32d1e4; recheck its actual
+integrated revision). With unchanged reviewed counts, all three additions give
+203 SEC-02 = 122 + 38 + 17 + 26, retaining Reservation 54, Initial Admission 16
+and Village Read 7, for 280 dedicated cases. This is conditional arithmetic,
+not execution evidence. Reconcile every actual suite path, required title and
+count at integration; never overwrite another branch's gate. No unmerged code
+or workflow changes are imported by this documentation correction.
+
+The corrected authority split is preserved: Member 2 consumes/orchestrates and
+validates the separate appointed human Verifier's disposition/proof; it does
+not issue that verdict. U01/D14 appointments, real IAM/V, U04 rights, PA-08 human
+assessment, Member 4 Audit and durable-link/host activation gates remain.
+Implementation stays UNREGISTERED/SYNTHETIC-ONLY.
+
+Fresh local validation on synchronized HEAD 64f2efb: typecheck, build and ESLint
+PASS; full Jest 1948/1948 PASS, 52 suites, 100.867 seconds. Document Prettier,
+whitespace and links PASS. These local checks do not constitute fresh hosted CI
+or PostgreSQL execution. Only this document changed; all three stashes and
+recovery branches remain unchanged.
+
+Verdict: READY FOR COMMIT of documentation only, not READY FOR MERGE or production.
+Fresh independent CI and reviewer re-review remain required after publication.
