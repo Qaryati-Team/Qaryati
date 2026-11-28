@@ -10,6 +10,7 @@ import {
   type TrustedExecutionContext,
   type TrustedPrincipal,
 } from '../src/modules/population/application';
+import type { PopulationAssessmentRequest } from '../src/modules/population/application/population-contextual-evidence-assessment.ports';
 import {
   PopulationContextEvidenceAssessment,
   PopulationObservationId,
@@ -189,14 +190,24 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
     options: {
       assessUnknownPeriod?: boolean;
       substituteCitationEvent?: boolean;
-      finalAssessment?: 'reject-once' | 'caught-statement';
+      finalAssessment?: 'caught-statement';
+      readAssessmentState?: () => {
+        readonly grantId: string;
+        readonly contentVersion: string;
+      };
       state?: 'expired' | 'revoked';
       failure?: Failure;
       onLockAttempt?: (backend: number) => void;
       onFinalCheck?: () => Promise<void>;
     } = {},
   ) {
-    let rechecks = 0;
+    function issueAssessmentProof(request: PopulationAssessmentRequest) {
+      return Object.freeze({
+        snapshot: request.evidence.snapshot,
+        state: options.readAssessmentState?.(),
+      });
+    }
+    let assessedProof: ReturnType<typeof issueAssessmentProof> | undefined;
     let stagedAtAssessment: unknown;
     const handler = new AdmitPopulationObservationHandler({
       principalResolver: {
@@ -219,15 +230,16 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
               expect(candidate.villageId).toBe(binding.villageId);
               expect(candidate.count.toString()).toBe(command.count);
               expect(candidate.referencePeriod.isKnown).toBe(false);
+              assessedProof = issueAssessmentProof(request);
               return {
                 status: 'sufficient',
                 request,
-                proof: Object.freeze({ snapshot: evidence.snapshot }),
+                proof: assessedProof,
               };
             },
             async recheck(request, proof, receipt) {
-              rechecks += 1;
-              expect(proof).toEqual({ snapshot: request.evidence.snapshot });
+              expect(proof).toBe(assessedProof);
+              expect(assessedProof?.snapshot).toBe(request.evidence.snapshot);
               const { binding, transaction } = request;
               const manager = work.manager(transaction);
               const [staged] = await manager.query<unknown[]>(
@@ -262,8 +274,16 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
                 citation_audited: true,
                 admission_audited: true,
               });
-              if (options.finalAssessment === 'reject-once' && rechecks === 1)
-                return false;
+              const originalState = assessedProof?.state;
+              if (originalState) {
+                const currentState = options.readAssessmentState?.();
+                if (
+                  currentState?.grantId !== originalState.grantId ||
+                  currentState.contentVersion !== originalState.contentVersion
+                ) {
+                  return false;
+                }
+              }
               if (options.finalAssessment === 'caught-statement') {
                 try {
                   await manager.query('SELECT 1 / 0');
@@ -560,17 +580,38 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
   });
 
   it('rolls back all staged PA-08 effects on final assessment failure and permits a fresh attempt', async () => {
+    const original = Object.freeze({
+      grantId: 'original-reservation-scoped-verifier-grant',
+      contentVersion: 'original-content-version',
+    });
+    const readAssessmentState = jest.fn<
+      { grantId: string; contentVersion: string },
+      []
+    >(() => original);
     const f = await fixture({
       assessUnknownPeriod: true,
-      finalAssessment: 'reject-once',
+      readAssessmentState,
     });
-    await expect(f.run()).rejects.toMatchObject({ outcome: 'unavailable' });
-    expect(f.stagedAtAssessment()).toMatchObject({
-      consumed: true,
-      admission_audited: true,
-      citation_audited: true,
-    });
-    expect(await effects(f.target)).toEqual(expectedEffects(0));
+    for (const changed of [
+      { ...original, grantId: 'replacement-verifier-grant' },
+      { ...original, contentVersion: 'changed-content-version' },
+    ]) {
+      readAssessmentState.mockClear();
+      readAssessmentState
+        .mockReturnValueOnce(original)
+        .mockReturnValueOnce(changed);
+      await expect(f.run()).rejects.toMatchObject({ outcome: 'unavailable' });
+      expect(
+        readAssessmentState.mock.results.map(({ value }) => value),
+      ).toEqual([original, changed]);
+      expect(f.stagedAtAssessment()).toMatchObject({
+        consumed: true,
+        admission_audited: true,
+        citation_audited: true,
+        version: 1,
+      });
+      expect(await effects(f.target)).toEqual(expectedEffects(0));
+    }
     await expect(f.run()).resolves.toMatchObject({
       outcome: 'accepted-incomplete',
     });
