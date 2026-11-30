@@ -4,9 +4,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * Isolated, forward-only Member 4 reservation lifecycle D11 storage.
  * Requires PopulationReservation1795900000000; NEVER runtime registered.
  */
-export class PopulationReservationD11Audit1795920000000
-  implements MigrationInterface
-{
+export class PopulationReservationD11Audit1795920000000 implements MigrationInterface {
   readonly name = 'PopulationReservationD11Audit1795920000000';
 
   async up(runner: QueryRunner): Promise<void> {
