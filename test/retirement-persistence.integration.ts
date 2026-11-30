@@ -319,40 +319,43 @@ integration(
       ]);
     });
 
-    it('persists exactly one real typed KnowledgeRetired event in the retirement transaction', async () => {
-      await work.run(async (tx) => {
-        const loaded = await store.loadLocked(village, claim, tx);
-        if (loaded.status !== 'current') throw new Error('Missing claim.');
-        const reason = 'Synthetic required retirement D11';
-        await store.markRetired(loaded.target, reason, principal, tx);
-        await audit.append(loaded.target, reason, principal, tx);
-      });
-      expect(await rows()).toHaveLength(1);
-      expect(
-        await source.query(
-          `SELECT action, retired_claim_id, village_id, meaning_revision,
-             actor_id, reason, occurred_at
-           FROM knowledge_retirement_d11_audit_event WHERE retired_claim_id=$1`,
-          [claim.value],
-        ),
-      ).toMatchObject([
-        {
-          action: 'KnowledgeRetired',
-          retired_claim_id: claim.value,
-          village_id: village.value,
-          meaning_revision: '1',
-          actor_id: actorId,
-          reason: 'Synthetic required retirement D11',
-          occurred_at: expect.any(Date),
-        },
-      ]);
-      expect(
-        await source.query(
-          'SELECT count(*) FROM knowledge_revision WHERE claim_id=$1',
-          [claim.value],
-        ),
-      ).toEqual([{ count: '1' }]);
-    });
+    it(
+      'persists one real typed KnowledgeRetired event in the same transaction',
+      async () => {
+        await work.run(async (tx) => {
+          const loaded = await store.loadLocked(village, claim, tx);
+          if (loaded.status !== 'current') throw new Error('Missing claim.');
+          const reason = 'Synthetic required retirement D11';
+          await store.markRetired(loaded.target, reason, principal, tx);
+          await audit.append(loaded.target, reason, principal, tx);
+        });
+        expect(await rows()).toHaveLength(1);
+        expect(
+          await source.query(
+            `SELECT action, retired_claim_id, village_id, meaning_revision,
+               actor_id, reason, occurred_at
+             FROM knowledge_retirement_d11_audit_event WHERE retired_claim_id=$1`,
+            [claim.value],
+          ),
+        ).toMatchObject([
+          {
+            action: 'KnowledgeRetired',
+            retired_claim_id: claim.value,
+            village_id: village.value,
+            meaning_revision: '1',
+            actor_id: actorId,
+            reason: 'Synthetic required retirement D11',
+            occurred_at: expect.any(Date),
+          },
+        ]);
+        expect(
+          await source.query(
+            'SELECT count(*) FROM knowledge_revision WHERE claim_id=$1',
+            [claim.value],
+          ),
+        ).toEqual([{ count: '1' }]);
+      },
+    );
 
     it.each(['wrong actor', 'wrong reason', 'duplicate append'] as const)(
       'rolls back caught real KnowledgeRetired D11 %s denial and the retirement row',
@@ -427,7 +430,7 @@ integration(
       },
     );
 
-    it('refuses a late Audit append to a retirement committed in another transaction', async () => {
+    it('refuses late Audit append after retirement commit', async () => {
       const reason = 'Synthetic already committed retirement';
       await retire(reason);
       await expect(
@@ -446,7 +449,7 @@ integration(
       ).toEqual([]);
     });
 
-    it('refuses a forged direct SQL retirement Audit without a persisted target', async () => {
+    it('rejects direct SQL Audit without persisted retirement', async () => {
       await expect(
         source.query(
           `INSERT INTO knowledge_retirement_d11_audit_event
