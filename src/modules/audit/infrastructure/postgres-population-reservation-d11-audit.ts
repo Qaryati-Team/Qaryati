@@ -71,7 +71,8 @@ export class PostgresPopulationReservationD11Audit
         target.purpose !== 'initial-population-admission' ||
         !this.originalProvenance(original) ||
         !nonblank(evidence.reason)
-      ) throw new Error('Invalid exact reservation Audit binding');
+      )
+        throw new Error('Invalid exact reservation Audit binding');
 
       const rows: Row[] = await manager.query(
         `SELECT id, grant_id, principal_id, actor_id, village_id, source_id,
@@ -94,7 +95,8 @@ export class PostgresPopulationReservationD11Audit
         row.approval_ref !== original.approvalReference ||
         row.delegation_ref !== original.delegationReference ||
         row.approval_expires_at.getTime() !== original.expiresAt
-      ) throw new Error('Wrong persisted reservation or original grant');
+      )
+        throw new Error('Wrong persisted reservation or original grant');
 
       const op = evidence.operation;
       const consumed = op === 'consumption';
@@ -107,7 +109,12 @@ export class PostgresPopulationReservationD11Audit
               ? 'PopulationReservationRevoked'
               : 'PopulationReservationConsumed';
       let approvalData:
-        | { approver: string; reference: string; delegation: string; expiresAt: number }
+        | {
+            approver: string;
+            reference: string;
+            delegation: string;
+            expiresAt: number;
+          }
         | undefined;
       if (consumed) {
         if (
@@ -115,7 +122,8 @@ export class PostgresPopulationReservationD11Audit
           actor !== evidence.recipientId ||
           row.state !== 'consumed' ||
           row.consumed_observation_id !== target.observationId.value
-        ) throw new Error('Invalid consumption provenance');
+        )
+          throw new Error('Invalid consumption provenance');
         const txid: { id: string }[] = await manager.query(
           'SELECT pg_current_xact_id()::text AS id',
         );
@@ -140,7 +148,8 @@ export class PostgresPopulationReservationD11Audit
           !nonblank(approval.approvalReference) ||
           !nonblank(approval.delegationReference) ||
           !Number.isSafeInteger(approval.expiresAt)
-        ) throw new Error('Missing independent approval provenance');
+        )
+          throw new Error('Missing independent approval provenance');
         if (
           op === 'revocation'
             ? row.state !== 'revoked' ||
@@ -151,7 +160,8 @@ export class PostgresPopulationReservationD11Audit
               approval.approvalReference !== original.approvalReference ||
               approval.delegationReference !== original.delegationReference ||
               approval.expiresAt !== original.expiresAt
-        ) throw new Error('Wrong operation-specific approval');
+        )
+          throw new Error('Wrong operation-specific approval');
         approvalData = {
           approver: approval.approverId,
           reference: approval.approvalReference,
