@@ -673,12 +673,18 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       'PopulationReservationGrantAssigned',
       'PopulationReservationIssued',
     ]);
-    expect(lifecycle.every((row: { original_grant_id: string }) =>
-      row.original_grant_id === original.grant,
-    )).toBe(true);
-    expect(lifecycle.every((row: { recipient_id: string }) =>
-      row.recipient_id === f.recipient.id,
-    )).toBe(true);
+    expect(
+      lifecycle.every(
+        (row: { original_grant_id: string }) =>
+          row.original_grant_id === original.grant,
+      ),
+    ).toBe(true);
+    expect(
+      lifecycle.every(
+        (row: { recipient_id: string }) =>
+          row.recipient_id === f.recipient.id,
+      ),
+    ).toBe(true);
     expect(lifecycle[0]).toMatchObject({
       actor_id: f.recipient.id,
       consumed_observation_id: reserved.observationId.value,
@@ -1091,6 +1097,47 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       ).toEqual({ effect: 'allow' });
     });
   });
+
+  it.each(['mismatched grant', 'duplicate append'] as const)(
+    'rolls back a caught real D11 %s failure in the issuing transaction',
+    async (caseName) => {
+      let caught = false;
+      const f = await fixture({
+        realD11Audit: true,
+        auditHook: async (event, tx) => {
+          if (event.operation !== 'issuance') return;
+          const real = new PostgresPopulationReservationD11Audit(
+            authentication,
+            work,
+          );
+          try {
+            await real.append(
+              caseName === 'mismatched grant'
+                ? { ...event, originalGrantId: randomUUID() }
+                : event,
+              tx,
+            );
+          } catch {
+            caught = true;
+          }
+        },
+      });
+      await expect(f.issue()).rejects.toThrow('Authorization denied.');
+      expect(caught).toBe(true);
+      expect(
+        await source.query(
+          'SELECT id FROM iam_population_reservation WHERE observation_id=$1',
+          [f.target.observationId.value],
+        ),
+      ).toEqual([]);
+      expect(
+        await source.query(
+          'SELECT id FROM population_reservation_d11_audit_event WHERE reservation_id IN (SELECT id FROM iam_population_reservation WHERE observation_id=$1)',
+          [f.target.observationId.value],
+        ),
+      ).toEqual([]);
+    },
+  );
 
   it('rolls back reservation revocation when its required Audit fails', async () => {
     const f = await fixture({
@@ -1597,7 +1644,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
 
   it('serializes simultaneous issuance and rejects the fresh-snapshot loser', async () => {
     const h = hold('issuance');
-    const f = await fixture({ auditHook: h.auditHook });
+    const f = await fixture({ realD11Audit: true, auditHook: h.auditHook });
     const first = f.issue();
     void first.catch(() => undefined);
     let second: ReturnType<typeof f.issue> | undefined;
@@ -1617,7 +1664,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
 
   it('observes reservation row blocking for concurrent double consumption', async () => {
     const h = hold('consumption');
-    const f = await fixture({ auditHook: h.auditHook });
+    const f = await fixture({ realD11Audit: true, auditHook: h.auditHook });
     const reserved = await f.issue();
     const first = f.admit(reserved);
     void first.catch(() => undefined);
@@ -1642,7 +1689,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
 
   it('denies a waiting admission after reservation revocation commits first', async () => {
     const h = hold('revocation');
-    const f = await fixture({ auditHook: h.auditHook });
+    const f = await fixture({ realD11Audit: true, auditHook: h.auditHook });
     const reserved = await f.issue();
     const first = f.issuer.revoke(
       f.executor.principal,
@@ -1677,6 +1724,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     async (outcome) => {
       const h = hold('consumption');
       const f = await fixture({
+        realD11Audit: true,
         auditHook: async (event, tx) => {
           await h.auditHook(event, tx);
           if (event.operation === 'consumption' && outcome === 'rollback')
