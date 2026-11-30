@@ -4,9 +4,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm';
  * Opt-in, forward-only typed retirement D11 Audit foundation.
  * Requires KnowledgeRetirement1795530000000; never registered in runtime.
  */
-export class KnowledgeRetirementD11Audit1795930000000
-  implements MigrationInterface
-{
+export class KnowledgeRetirementD11Audit1795930000000 implements MigrationInterface {
   readonly name = 'KnowledgeRetirementD11Audit1795930000000';
 
   async up(runner: QueryRunner): Promise<void> {
