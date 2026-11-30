@@ -395,8 +395,18 @@ integration(
         await work.run(async (tx) => {
           const loaded = await store.loadLocked(village, claim, tx);
           if (loaded.status !== 'current') throw new Error('Missing claim.');
-          await store.markRetired(loaded.target, 'Synthetic D11 retention', principal, tx);
-          await audit.append(loaded.target, 'Synthetic D11 retention', principal, tx);
+          await store.markRetired(
+            loaded.target,
+            'Synthetic D11 retention',
+            principal,
+            tx,
+          );
+          await audit.append(
+            loaded.target,
+            'Synthetic D11 retention',
+            principal,
+            tx,
+          );
         });
         const sql =
           operation === 'UPDATE'
