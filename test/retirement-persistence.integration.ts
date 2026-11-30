@@ -427,6 +427,25 @@ integration(
       },
     );
 
+    it('refuses a late Audit append to a retirement committed in another transaction', async () => {
+      const reason = 'Synthetic already committed retirement';
+      await retire(reason);
+      await expect(
+        work.run(async (tx) => {
+          const loaded = await store.loadLocked(village, claim, tx);
+          if (loaded.status !== 'current') throw new Error('Missing claim.');
+          await audit.append(loaded.target, reason, principal, tx);
+        }),
+      ).rejects.toThrow('Required KnowledgeRetired D11 Audit failed.');
+      expect(await rows()).toHaveLength(1);
+      expect(
+        await source.query(
+          'SELECT id FROM knowledge_retirement_d11_audit_event WHERE retired_claim_id=$1',
+          [claim.value],
+        ),
+      ).toEqual([]);
+    });
+
     it('refuses a forged direct SQL retirement Audit without a persisted target', async () => {
       await expect(
         source.query(
