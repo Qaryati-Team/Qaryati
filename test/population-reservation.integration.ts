@@ -1122,6 +1122,9 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
           }
         },
       });
+      const [auditBefore] = await source.query(
+        'SELECT count(*)::int AS count FROM population_reservation_d11_audit_event',
+      );
       await expect(f.issue()).rejects.toThrow('Authorization denied.');
       expect(caught).toBe(true);
       expect(
@@ -1132,10 +1135,17 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       ).toEqual([]);
       expect(
         await source.query(
-          'SELECT id FROM population_reservation_d11_audit_event WHERE reservation_id IN (SELECT id FROM iam_population_reservation WHERE observation_id=$1)',
-          [f.target.observationId.value],
+          `SELECT id FROM iam_authority
+           WHERE "principalId"=$1 AND scope->>'objectId'=$2
+             AND operation='Maintain Source Attribution'`,
+          [f.recipient.id, f.target.observationId.value],
         ),
       ).toEqual([]);
+      expect(
+        await source.query(
+          'SELECT count(*)::int AS count FROM population_reservation_d11_audit_event',
+        ),
+      ).toEqual([auditBefore]);
     },
   );
 
