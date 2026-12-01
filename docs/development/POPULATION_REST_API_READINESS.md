@@ -1,7 +1,7 @@
 # Population REST API readiness and acceptance matrix
 
 - **Owner** Ahmad (@Ahmad501-ai), Member 2
-- **Baseline** `de0514e7b1978ee35009e14a4fa52a42c0e16642` on `origin/main`
+- **Reviewed main baseline** `e16266b6b720fc1bd42ddbcbe07a7301eb97ccb8` on `origin/main`
 - **Scope** Population acceptance for [Issue #27] and initial admission dependencies in [Issue #71].
 
 Population has internal read and write foundations on this baseline. `AppModule` has no Population HTTP composition. Issue #27 remains open. Issue #71 is closed. The matrix uses the [assignment scope], [Member 2 plan], [REST proposal] and [OpenAPI proposal]. The collection candidate is approved for fixture-only implementation. Remaining Population routes are proposed.

@@ -48,6 +48,18 @@ type EligiblePopulationHistoryResult =
         'invalid-village-id' | 'village-not-found' | 'unavailable';
     };
 
+function observationDecisions(
+  decisions: Awaited<ReturnType<PopulationHistoryEligibility['observation']>>,
+): readonly Eligibility[] {
+  return [
+    decisions.record,
+    decisions.populationCount,
+    decisions.referencePeriod,
+    decisions.sourceUseRights,
+    decisions.disclosureRights,
+  ];
+}
+
 export class ListEligiblePopulationHistoryHandler {
   constructor(
     private readonly repository: PopulationHistoryCandidateRepository,
@@ -75,20 +87,9 @@ export class ListEligiblePopulationHistoryHandler {
 
       const eligible: PopulationObservationId[] = [];
       for (const id of candidates) {
-        const {
-          record,
-          populationCount,
-          referencePeriod,
-          sourceUseRights,
-          disclosureRights,
-        } = await eligibility.observation(villageId, id);
-        const decisions = [
-          record,
-          populationCount,
-          referencePeriod,
-          sourceUseRights,
-          disclosureRights,
-        ];
+        const decisions = observationDecisions(
+          await eligibility.observation(villageId, id),
+        );
         if (decisions.includes('ineligible')) continue;
         if (decisions.some((decision) => decision !== 'eligible')) {
           return { status: 'unavailable' };
@@ -99,6 +100,21 @@ export class ListEligiblePopulationHistoryHandler {
       if (eligible.length === 0) return { status: 'found', items: [] };
       const items = await this.repository.readEligible(villageId, eligible);
       if (items.length !== eligible.length) return { status: 'unavailable' };
+
+      const currentVillage = await eligibility.village(villageId);
+      if (currentVillage === 'ineligible')
+        return { status: 'village-not-found' };
+      if (currentVillage !== 'eligible') return { status: 'unavailable' };
+
+      // The projection has no observation IDs, so withhold the entire collection on a failed recheck.
+      for (const id of eligible) {
+        const decisions = observationDecisions(
+          await eligibility.observation(villageId, id),
+        );
+        if (decisions.some((decision) => decision !== 'eligible')) {
+          return { status: 'unavailable' };
+        }
+      }
       return { status: 'found', items };
     } catch {
       return { status: 'unavailable' };

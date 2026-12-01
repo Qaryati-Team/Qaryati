@@ -37,6 +37,17 @@ const protectedMetadata = {
   rights: 'private rights evidence',
   eligibility: 'private classification',
 };
+const projection = {
+  ...protectedMetadata,
+  populationCount: largeCount,
+  referencePeriod: knownYear,
+};
+const unavailableProblem = {
+  type: 'about:blank',
+  title: 'Service Unavailable',
+  status: 503,
+  detail: 'The request could not be completed.',
+};
 
 describe('fixture-only Population history HTTP collection', () => {
   let app: NestExpressApplication | undefined;
@@ -64,13 +75,7 @@ describe('fixture-only Population history HTTP collection', () => {
     villageEligibility.mockReset().mockResolvedValue('eligible');
     observation.mockReset().mockResolvedValue(eligiblePopulationFixture);
     listCandidateIds.mockReset().mockResolvedValue([id]);
-    readEligible.mockReset().mockResolvedValue([
-      {
-        ...protectedMetadata,
-        populationCount: largeCount,
-        referencePeriod: knownYear,
-      },
-    ]);
+    readEligible.mockReset().mockResolvedValue([projection]);
   });
 
   afterEach(async () => {
@@ -103,9 +108,15 @@ describe('fixture-only Population history HTTP collection', () => {
           },
         ],
       });
-    expect(villageEligibility).toHaveBeenCalledWith(
-      expect.objectContaining({ value: village }),
-    );
+    const expectedVillage = expect.objectContaining({ value: village });
+    expect(villageEligibility.mock.calls).toEqual([
+      [expectedVillage],
+      [expectedVillage],
+    ]);
+    expect(observation.mock.calls).toEqual([
+      [expectedVillage, id],
+      [expectedVillage, id],
+    ]);
     expect(readEligible).toHaveBeenCalledWith(
       expect.objectContaining({ value: village }),
       [id],
@@ -116,7 +127,108 @@ describe('fixture-only Population history HTTP collection', () => {
     expect(observation.mock.invocationCallOrder[0]).toBeLessThan(
       readEligible.mock.invocationCallOrder[0],
     );
+    expect(readEligible.mock.invocationCallOrder[0]).toBeLessThan(
+      villageEligibility.mock.invocationCallOrder[1],
+    );
+    expect(villageEligibility.mock.invocationCallOrder[1]).toBeLessThan(
+      observation.mock.invocationCallOrder[1],
+    );
   });
+
+  it.each([
+    ['ineligible', 404],
+    ['unavailable', 503],
+  ] as const)(
+    'withholds history when Village eligibility becomes %s during the read and returns %i',
+    async (decision, status) => {
+      readEligible.mockImplementationOnce(async () => {
+        await Promise.resolve();
+        villageEligibility.mockResolvedValueOnce(decision);
+        return [projection];
+      });
+
+      const http = await start();
+      const response = await http
+        .get(path)
+        .expect('Cache-Control', 'no-store')
+        .expect('Content-Type', /problem\+json/)
+        .expect(status);
+
+      const expectedVillage = expect.objectContaining({ value: village });
+      expect(villageEligibility.mock.calls).toEqual([
+        [expectedVillage],
+        [expectedVillage],
+      ]);
+      expect(observation.mock.calls).toEqual([[expectedVillage, id]]);
+      expect(observation.mock.invocationCallOrder[0]).toBeLessThan(
+        readEligible.mock.invocationCallOrder[0],
+      );
+      expect(readEligible.mock.invocationCallOrder[0]).toBeLessThan(
+        villageEligibility.mock.invocationCallOrder[1],
+      );
+      if (status === 404) {
+        listCandidateIds.mockResolvedValueOnce(null);
+        const missing = await http
+          .get(populationHistoryPath('missing-village'))
+          .expect(404);
+        expect(response.body).toEqual(missing.body);
+        expect(response.body).not.toHaveProperty('items');
+      } else {
+        expect(response.body).toEqual(unavailableProblem);
+      }
+    },
+  );
+
+  it.each([
+    ['record', 'ineligible'],
+    ['populationCount', 'ineligible'],
+    ['referencePeriod', 'ineligible'],
+    ['sourceUseRights', 'ineligible'],
+    ['disclosureRights', 'ineligible'],
+    ['disclosureRights', 'unavailable'],
+  ] as const)(
+    'returns 503 without partial history when %s becomes %s during the read',
+    async (field, decision) => {
+      const secondId = PopulationObservationId.from('second-fixture');
+      listCandidateIds.mockResolvedValue([id, secondId]);
+      readEligible.mockImplementationOnce(async () => {
+        await Promise.resolve();
+        observation.mockImplementation(async (_village, observationId) =>
+          observationId.value === secondId.value
+            ? { ...eligiblePopulationFixture, [field]: decision }
+            : eligiblePopulationFixture,
+        );
+        return [
+          { populationCount: '7', referencePeriod: knownYear },
+          projection,
+        ];
+      });
+
+      const http = await start();
+      await http
+        .get(path)
+        .expect('Cache-Control', 'no-store')
+        .expect('Content-Type', /problem\+json/)
+        .expect(503, unavailableProblem);
+
+      const expectedVillage = expect.objectContaining({ value: village });
+      expect(readEligible.mock.calls).toEqual([
+        [expectedVillage, [id, secondId]],
+      ]);
+      expect(observation.mock.calls).toEqual([
+        [expectedVillage, id],
+        [expectedVillage, secondId],
+        [expectedVillage, id],
+        [expectedVillage, secondId],
+      ]);
+      expect(observation.mock.invocationCallOrder[1]).toBeLessThan(
+        readEligible.mock.invocationCallOrder[0],
+      );
+      expect(readEligible.mock.invocationCallOrder[0]).toBeLessThan(
+        observation.mock.invocationCallOrder[2],
+      );
+    },
+  );
 
   it('returns an empty collection for an eligible Village with no observations', async () => {
     listCandidateIds.mockResolvedValue([]);
@@ -190,7 +302,11 @@ describe('fixture-only Population history HTTP collection', () => {
         },
       ],
     });
-    expect(observation).toHaveBeenCalledTimes(ineligible.length + 1);
+    expect(observation).toHaveBeenCalledTimes(ineligible.length + 2);
+    expect(observation).toHaveBeenLastCalledWith(
+      expect.objectContaining({ value: village }),
+      id,
+    );
     expect(readEligible).toHaveBeenCalledWith(
       expect.objectContaining({ value: village }),
       [id],
@@ -236,12 +352,7 @@ describe('fixture-only Population history HTTP collection', () => {
     await http
       .get(path)
       .expect('Content-Type', /problem\+json/)
-      .expect(503, {
-        type: 'about:blank',
-        title: 'Service Unavailable',
-        status: 503,
-        detail: 'The request could not be completed.',
-      });
+      .expect(503, unavailableProblem);
     expect(listCandidateIds).not.toHaveBeenCalled();
   });
 
