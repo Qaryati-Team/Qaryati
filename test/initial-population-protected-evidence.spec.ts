@@ -207,6 +207,91 @@ async function fixture() {
 import { VillageId } from '../src/modules/village/domain';
 
 describe('Bounded protected Population evidence', () => {
+  it.each(['assessorValid', 'sourceValid', 'readValid'] as const)(
+    'revocation of %s during recognition rejects both caught rechecks and final authorization',
+    async (mode) => {
+      for (const phase of ['caught', 'final'] as const) {
+        const f = await fixture();
+        const provider = new InitialPopulationProtectedEvidence(f.options);
+        const recognize = f.options.content!.recognize;
+        const assessor = jest.mocked(f.options.assessor!.recheck);
+        const source = jest.mocked(f.options.sourceUse!.recheck);
+        const rights = jest.mocked(f.options.readRights!.recheck);
+        let armed = false,
+          prepared = false,
+          inspected = false,
+          revoked = false,
+          postRecognition = false,
+          inFinal = false;
+        let caughtResult: boolean | undefined;
+        let boundaryCalls: number[] = [];
+        f.options.content!.recognize = async (...args) => {
+          const accepted = await recognize(...args);
+          if (armed && !revoked) {
+            revoked = true;
+            boundaryCalls = [
+              assessor.mock.calls.length,
+              source.mock.calls.length,
+              rights.mock.calls.length,
+            ];
+            f.state[mode] = false;
+            postRecognition = accepted;
+          }
+          return accepted;
+        };
+        const operation = f.work.run(async (tx) => {
+          f.install(tx);
+          f.work.registerAuthorization(tx, async () => {
+            inFinal = true;
+          });
+          const evidence = await provider.prepare(f.binding, tx);
+          if (!evidence) return;
+          prepared = true;
+          inspected =
+            (await provider.inspect(tx, f.request(evidence)))?.status ===
+            'available';
+          armed = true;
+          if (phase === 'caught')
+            caughtResult = await provider.recheckPrepared(tx, evidence);
+        });
+        await expect(operation).rejects.toThrow();
+        expect(prepared).toBe(true);
+        expect(inspected).toBe(true);
+        expect(revoked).toBe(true);
+        expect(postRecognition).toBe(true);
+        if (phase === 'caught') expect(caughtResult).toBe(false);
+        else expect(inFinal).toBe(true);
+        const checks = {
+          assessorValid: assessor,
+          sourceValid: source,
+          readValid: rights,
+        };
+        const index = { assessorValid: 0, sourceValid: 1, readValid: 2 }[mode];
+        expect(checks[mode].mock.calls.length).toBeGreaterThan(
+          boundaryCalls[index],
+        );
+        // The original decisions are retained; no new authority is issued.
+        expect(f.options.assessor!.resolve).toHaveBeenCalledTimes(1);
+        expect(f.options.sourceUse!.evaluate).toHaveBeenCalledTimes(1);
+        expect(f.options.readRights!.evaluate).toHaveBeenCalledTimes(1);
+        const sourceCalls = source.mock.calls;
+        expect(
+          sourceCalls.every(
+            (call) =>
+              call[0] === sourceCalls[0][0] && call[1] === sourceCalls[0][1],
+          ),
+        ).toBe(true);
+        const readCalls = rights.mock.calls;
+        expect(
+          readCalls.every(
+            (call) =>
+              call[0] === readCalls[0][0] && call[1] === readCalls[0][1],
+          ),
+        ).toBe(true);
+        expect(f.commits).not.toHaveBeenCalled();
+      }
+    },
+  );
   it.each(['initial', 'final'] as const)(
     'rejects %s protected-read expiry while original Source-use remains valid',
     async (mode) => {

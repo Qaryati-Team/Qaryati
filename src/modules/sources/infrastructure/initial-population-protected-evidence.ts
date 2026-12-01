@@ -352,7 +352,33 @@ export class InitialPopulationProtectedEvidence implements PopulationProtectedEv
       (await content.recognize(state.record, tx, state.read)) !== true
     )
       return this.fail(tx);
+    // Recognition is an external asynchronous boundary. Validate the original
+    // retained content again, then recheck its original authorization decisions;
+    // pre-recognition approval cannot authorize a revocation during that await.
+    const recognized = capture(state.record, state.binding);
+    if (
+      recognized.fingerprint !== state.fingerprint ||
+      recognized.integrity !== state.integrity ||
+      recognized.custody !== state.custody
+    )
+      return this.fail(tx);
     if (state.request && candidate(state.request, state) !== state.candidate)
+      return this.fail(tx);
+    if (
+      authentication.actor(state.binding.principal)?.id !==
+        state.snapshot.actorId ||
+      authentication.actor(state.snapshot.assessor)?.id !==
+        state.read.request.actorId ||
+      (await assessor.recheck(state.snapshot.assessor, state.binding, tx)) !==
+        true ||
+      (await sourceUse.recheck(
+        state.source.decision,
+        state.source.binding,
+        tx,
+      )) !== true ||
+      (await readRights.recheck(state.read.request, state.read.decision)) !==
+        true
+    )
       return this.fail(tx);
     // Probe after ALL external callbacks, including swallowed SQL errors.
     await this.physical(state, tx);

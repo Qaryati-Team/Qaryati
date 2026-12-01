@@ -176,6 +176,7 @@ postgres('Protected Population evidence on isolated real PostgreSQL', () => {
       readAllowed: true,
       readValid: true,
       contentValid: true,
+      assessorValid: true,
       swallowSql: false,
       readSql: false,
     };
@@ -197,7 +198,10 @@ postgres('Protected Population evidence on isolated real PostgreSQL', () => {
       work,
       authentication: auth,
       policy,
-      assessor: { resolve: async () => assessor, recheck: async () => true },
+      assessor: {
+        resolve: async () => assessor,
+        recheck: async () => state.assessorValid,
+      },
       sourceUse: {
         evaluate: async (b, tx) => {
           await physical(tx);
@@ -317,6 +321,101 @@ postgres('Protected Population evidence on isolated real PostgreSQL', () => {
       final: () => finalPhase,
     };
   }
+  it.each(['assessorValid', 'sourceValid', 'readValid'] as const)(
+    'revocation of %s during recognition rolls back staged effects even after a caught recheck',
+    async (mode) => {
+      for (const phase of ['caught', 'final'] as const) {
+        const f = await fixture();
+        const recognize = f.options.content!.recognize;
+        const assessor = jest.spyOn(f.options.assessor!, 'recheck');
+        const source = jest.spyOn(f.options.sourceUse!, 'recheck');
+        const rights = jest.spyOn(f.options.readRights!, 'recheck');
+        const resolve = jest.spyOn(f.options.assessor!, 'resolve');
+        const evaluateSource = jest.spyOn(f.options.sourceUse!, 'evaluate');
+        const evaluateRead = jest.spyOn(f.options.readRights!, 'evaluate');
+        let armed = false,
+          prepared = false,
+          inspected = false,
+          staged = false,
+          revoked = false,
+          acceptedRecognition = false,
+          revokedInFinal = false;
+        let caughtResult: boolean | undefined;
+        let boundaryCalls: number[] = [];
+        f.options.content!.recognize = async (...args) => {
+          const accepted = await recognize(...args);
+          if (armed && !revoked) {
+            revoked = true;
+            revokedInFinal = f.final();
+            acceptedRecognition = accepted;
+            boundaryCalls = [
+              assessor.mock.calls.length,
+              source.mock.calls.length,
+              rights.mock.calls.length,
+            ];
+            f.state[mode] = false;
+          }
+          return accepted;
+        };
+        const operation = f.work.run(async (tx) => {
+          const evidence = await f.provider.prepare(
+            f.binding,
+            tx,
+            'synthetic:planned',
+          );
+          if (!evidence) return;
+          prepared = true;
+          inspected =
+            (await f.provider.inspect(tx, f.request(evidence)))?.status ===
+            'available';
+          await f.stage(tx);
+          staged = true;
+          armed = true;
+          // This API sanitizes the required failure as false, so the caller can
+          // ignore it. The owning transaction must still refuse to commit.
+          if (phase === 'caught')
+            caughtResult = await f.provider.recheckPrepared(tx, evidence);
+        });
+        await expect(operation).rejects.toThrow();
+        // Assertions outside the rejected operation prevent false-positive
+        // success if setup, staging or a test assertion failed for another reason.
+        expect(prepared).toBe(true);
+        expect(inspected).toBe(true);
+        expect(staged).toBe(true);
+        expect(revoked).toBe(true);
+        expect(acceptedRecognition).toBe(true);
+        expect(revokedInFinal).toBe(phase === 'final');
+        if (phase === 'caught') expect(caughtResult).toBe(false);
+        const checks = {
+          assessorValid: assessor,
+          sourceValid: source,
+          readValid: rights,
+        };
+        const index = { assessorValid: 0, sourceValid: 1, readValid: 2 }[mode];
+        expect(checks[mode].mock.calls.length).toBeGreaterThan(
+          boundaryCalls[index],
+        );
+        expect(resolve).toHaveBeenCalledTimes(1);
+        expect(evaluateSource).toHaveBeenCalledTimes(1);
+        expect(evaluateRead).toHaveBeenCalledTimes(1);
+        expect(
+          source.mock.calls.every(
+            (call) =>
+              call[0] === source.mock.calls[0][0] &&
+              call[1] === source.mock.calls[0][1],
+          ),
+        ).toBe(true);
+        expect(
+          rights.mock.calls.every(
+            (call) =>
+              call[0] === rights.mock.calls[0][0] &&
+              call[1] === rights.mock.calls[0][1],
+          ),
+        ).toBe(true);
+        expect(await f.durable()).toEqual([]);
+      }
+    },
+  );
   it('captures and revalidates original evidence on the same physical owner without new locks or final registrations', async () => {
     const f = await fixture(),
       register = jest.spyOn(f.work, 'register'),

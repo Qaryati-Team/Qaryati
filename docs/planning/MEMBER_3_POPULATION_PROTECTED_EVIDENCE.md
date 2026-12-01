@@ -820,7 +820,7 @@ Keep Issues #71 and #27 OPEN.
 Recommended commit message:
 feat(sources): add bounded Population protected evidence provider
 
-## Evidence record and current synchronization checkpoint
+## Historical evidence record before the final-authorization correction
 
 This record separates historical checkpoints, latest verified published CI,
 current local synchronization and future hosted verification. Earlier pending
@@ -924,3 +924,137 @@ Only this document changed; stashes and recovery branches remain untouched.
 
 Verdict: READY FOR COMMIT of this documentation correction only. Fresh exact-head
 hosted CI and reviewer re-review remain required before merge; no activation.
+
+## Final authorization correction — December 1, 2026
+
+This section supersedes the current-status statements in earlier historical
+checkpoints. Reviewed implementation base and published head:
+`c24b22e5273a7bd9494385eb17d56e4e29e221fb`, containing main
+`e16266b6b720fc1bd42ddbcbe07a7301eb97ccb8`. Ahmad's November 30 re-review
+requires post-recognition authorization checks and regression coverage. No new
+operational authority or host integration is authorized by this repair.
+
+### Latest completed hosted evidence (before this code correction)
+
+Read-only job metadata and logs for
+[Backend run 46178124766](https://github.com/Qaryati-Team/Qaryati/actions/runs/46178124766)
+and [Village run 46178124940](https://github.com/Qaryati-Team/Qaryati/actions/runs/46178124940)
+confirm all four jobs succeeded for published head `c24b22e...`:
+
+- Dedicated exact-head PostgreSQL: SEC-02 139/139, including Protected Evidence
+  17/17; Reservation 54/54; Initial Admission 16/16; Village Read 7/7.
+  Total 216/216, zero dedicated failures/skips.
+- Quality: 1974/1974 Jest tests, 54 suites, on the associated synthetic merge
+  tree (checkout log `ddd5f7d`, merging c24b22e into e16266b), not a claim of
+  exact-head quality checkout.
+
+These successful historical runs did not exercise revocation during recognition
+and do not validate this uncommitted correction or any future publication.
+
+### Root cause, correction and preserved contracts
+
+`InitialPopulationProtectedEvidence.check()` previously sampled assessor,
+Source-use and protected-read authorization before awaiting content recognition.
+A revocation during that callback could therefore escape the final check.
+The method now retains those initial checks and, after recognition succeeds:
+
+1. Recaptures the original record and validates its fingerprint, integrity and
+   custody identities, then validates the original candidate fingerprint.
+2. Rechecks trusted actor attribution, the same assessor/principal/binding,
+   original Source-use decision/binding and original protected-read
+   request/decision. It issues no replacement decisions.
+3. Performs physical manager/runner/connection/backend/transaction and database
+   expiry probes after all external callbacks.
+
+False, unavailable, thrown or invalid rechecks reject the operation. Public
+recheck APIs retain sanitized failure and poison the verified invoking owner;
+finalization rejects and rolls back. Cross-owner isolation remains unchanged.
+No new locks, lock upgrades, transactions or callback registrations are added.
+The existing IAM-first lock protocol and closed-registration SEC-02 behavior
+are preserved. The provider remains **UNREGISTERED / SYNTHETIC-ONLY**.
+
+### Regression and local execution evidence
+
+Three new unit cases and three new PostgreSQL cases independently revoke
+assessor, Source-use and protected-read authority during successful recognition.
+Each case exercises two separate owner invocations: a sanitized recheck failure
+ignored by the caller, and revocation during the actual final authorization
+phase. They verify successful preparation/inspection, recognition and the
+intended post-recognition recheck; original issuers/decisions are retained.
+PostgreSQL cases stage a visible in-transaction marker and inspect durable
+absence after rejection. Assertions outside the rejected operation prevent setup
+or assertion failures from masquerading as the intended rejection. Decisions
+are synthetic; database ownership, staging and rollback use the actual owner.
+All previous 17 PostgreSQL cases are retained.
+
+| Check on corrected working tree                           | Actual result                                                        |
+| --------------------------------------------------------- | -------------------------------------------------------------------- |
+| Focused Jest                                              | 66/66 PASS, 1 suite                                                  |
+| Full Jest                                                 | 1977/1977 PASS, 54 suites; zero failures/skips; 44.955 seconds       |
+| Typecheck, build, ESLint                                  | PASS                                                                 |
+| Workflow YAML / Bash / embedded JavaScript                | PASS: 9 Bash scripts, 2 JavaScript scripts                           |
+| Strict CI verifier                                        | 1 positive + 35 rejection fixtures PASS; prior jobs/titles preserved |
+| Original-defect mutation check                            | All three new unit regressions reject the original implementation    |
+| Focused PostgreSQL (operator-executed local working tree) | 20/20 PASS, 1/1 suite; zero failed/skipped; 12.287 seconds           |
+
+The mutation check supplies the original committed provider through a temporary
+Jest transformer without changing repository source. Skips in the deliberately
+filtered mutation run are not passing tests. The agent's earlier PostgreSQL
+discovery skipped all 20 cases because credentials/opt-in were unavailable in
+that session; this is historical discovery, not executed database evidence.
+The operator subsequently reported actual isolated PostgreSQL execution of
+`test/initial-population-protected-evidence.integration.ts`: **20/20 PASS,
+1/1 suite PASS, zero failures or skips, 12.287 seconds total**. All three new
+TOCTOU authorization revocation and rollback regressions passed, together with
+the previous 17 scenarios. This is operator-reported local working-tree evidence,
+not an agent rerun, committed-HEAD verification or independent hosted CI.
+No execution-time content fingerprint was supplied. Implementation, regression
+tests and workflow were left unchanged during this evidence-only finalization.
+Fresh exact-head hosted CI remains pending. Existing 17-case local/hosted results
+remain historical only.
+
+### Updated CI inventory and coordination
+
+Standalone #135 now requires **20** Protected Evidence cases and **142 SEC-02**
+cases across the same seven suites. Together with Reservation 54, Initial
+Admission 16 and Village Read 7, the dedicated target is **219**. The strict
+verifier requires each new regression title exactly once and passing, retaining
+all prior titles, paths, zero-failure/skip/pending/todo checks, exact-head
+verification, loopback PostgreSQL 18, restricted roles, masking and cleanup.
+Other jobs and isolation/provisioning steps are unchanged.
+
+PR #131 remains unmerged at this checkpoint. Do not import its implementation
+or workflow. After its merge, human synchronization and explicit reconciliation
+must retain its actual 27 Initial Citation cases: 149 + 20 = 169 SEC-02 and
+246 dedicated. Conditional inclusion of unchanged #138's 38 cases gives
+207 SEC-02 and **284** dedicated. The previous 281 projection and 17-case provider
+are historical baselines, not fixed targets. Recount actual suites and titles
+at integration; successful hosted evidence must identify its tested head.
+
+### Consolidated secure operator rerun
+
+Use only the already configured local `127.0.0.1:5432/qaryati_src02_test` database
+and restricted `qaryati_test_user`; this sequence creates no databases or grants.
+
+```powershell
+$testCredential = Get-Credential -UserName 'qaryati_test_user' -Message 'Existing isolated PostgreSQL test role'
+try {
+  $env:CITATION_TEST_ALLOW_SCHEMA = 'true'
+  $env:CITATION_TEST_DB_USER = 'qaryati_test_user'
+  $env:CITATION_TEST_DB_PASSWORD = $testCredential.GetNetworkCredential().Password
+  npm.cmd run test:integration -- --runTestsByPath test/initial-population-protected-evidence.integration.ts --verbose
+} finally {
+  Remove-Item Env:CITATION_TEST_DB_PASSWORD -ErrorAction SilentlyContinue
+  Remove-Item Env:CITATION_TEST_ALLOW_SCHEMA -ErrorAction SilentlyContinue
+  Remove-Item Env:CITATION_TEST_DB_USER -ErrorAction SilentlyContinue
+  $testCredential = $null
+}
+```
+
+No runtime activation, real U04 rights, PA-08 assessor authority, durable
+Citation/artifact linkage, Member 1/4 lifecycle composition or issue closure is
+implied. Member 2 consumes the separate U01/D14-appointed assessor's verdict.
+Corrected focused local PostgreSQL verification is now complete as reported by
+the operator. Remaining delivery gates are post-#131 synchronization, shared CI
+reconciliation, fresh exact-head hosted CI and human re-review. The correction
+is locally ready for publication review, **not yet ready for merge**.
