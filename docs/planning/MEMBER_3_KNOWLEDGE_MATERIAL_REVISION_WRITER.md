@@ -707,7 +707,7 @@ whitespace and local links passed at that checkpoint. The local validation did
 not include PostgreSQL execution. The hosted runs below verify the subsequent
 published head.
 
-### Final published evidence checkpoint
+### Historical published evidence checkpoint at ae034aa
 
 PR #138 published head **`ae034aaeb7e7f454db1eb78aa8e652b57686074b`** was
 independently verified against reviewed `main`
@@ -755,12 +755,15 @@ Standalone #138 remains **160 SEC-02 + 54 Reservation + 16 Initial Admission +
 | -------------------------------------- | ------------- | -------------------------------------- |
 | Existing main                          | 122           | 199                                    |
 | Then #131: 27 Initial Citation cases   | 149           | 226                                    |
-| Then #135: 17 Protected Evidence cases | 166           | 243                                    |
-| Then #138: 38 Writer cases             | 204           | 281                                    |
+| Then #135: 20 Protected Evidence cases | 169           | 246                                    |
+| Then #138: 38 Writer cases             | 207           | 284                                    |
 
-Final conditional SEC-02: **122 + 27 + 17 + 38 = 204**; dedicated total:
-**204 + 54 + 16 + 7 = 281**. The earlier 280 estimate predates #131's additional
-exact SourceId mismatch/rollback regression, which raised its suite from 26 to 27. Recount actual suites, mandatory titles and counts at integration; never
+Final conditional SEC-02: **122 + 27 + 20 + 38 = 207**; dedicated total:
+**207 + 54 + 16 + 7 = 284**. The earlier 280 estimate predates #131's additional
+exact SourceId mismatch/rollback regression, which raised its suite from 26 to 27.
+The subsequent 281 estimate also predates #135's three recognition-time TOCTOU
+regressions, raising that suite from 17 to 20. These are conditional inventories,
+not executed combined-tree results. Recount actual suites, mandatory titles and counts at integration; never
 overwrite another branch's gate. No unmerged branches are imported and no
 workflow is modified in this correction.
 
@@ -771,3 +774,70 @@ expected-evidence policy, historical Citation eligibility, operational
 lifecycle/D16/U04, Member 4 coordination and runtime activation gates remain.
 No production activation or operational grants are in scope. Issue #28 remains
 open.
+
+## Bounded transition compliance review — December 1, 2026
+
+Review base and unchanged implementation: published HEAD
+`26df7bec1eae100c73f00b71e12af55810b70941`, containing reviewed main
+`e16266b6b720fc1bd42ddbcbe07a7301eb97ccb8`. The
+[Project Lead's authoritative disposition](https://github.com/Qaryati-Team/Qaryati/issues/28#issuecomment-7286951530)
+accepts the five transition decisions **WITH CONDITIONS**, only for this
+unregistered, synthetic-only boundary. Earlier descriptions of the bounded
+allocation/evidence choices as entirely undecided are historical. Their
+operational providers, system-wide enforcement and activation remain separate.
+
+| Decision                               | Disposition                                    | Source and regression evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Monotonic allocation                | COMPLIANT in bounded application               | `knowledge-admission.ts:252` selects 1 for creation or expected-current + 1 for revision. `knowledge-material-revision-integration.ts:516` verifies the locked original snapshot, safe integer and exact successor. `typeorm-knowledge-material-revision-content.ts:34` retains insert-only history and pointer CAS. Unit regression at `knowledge-material-revision-integration.spec.ts:260`; PostgreSQL replay/stale, explicit-pointer and overflow cases at integration test lines 826, 833 and 847.                                                                                                                                                                                                                                                                                                                                                                                     |
+| 2. Global ABA prevention               | PARTIAL; not a global guarantee                | Writer advance uses the shared `TypeOrmKnowledgeCurrentMeaning` and claim lock. All source pointer INSERT/UPDATE operations are in `typeorm-current-meaning.ts:113`; its initialize/advance guard at line 155 uses the same lock. Retirement locks the claim and reads the pointer; Verification is a reader, not another pointer writer. PostgreSQL opposing retirement orderings at writer integration test line 900 and competing writers at 1018 prove bounded serialization. `current-meaning-provider.integration.ts:688` deliberately demonstrates synthetic 7→2→7 restoration: the low-level unregistered foundation still allows it. Joint governance of every future initialization/restoration/write seam remains required; no extra lock or protocol is introduced here.                                                                                                        |
+| 3. Authoritative watermark             | COMPLIANT in bounded Writer                    | Preparation selects the explicit current revision, verifies the single Village association and locks `knowledge_citation_head` at `knowledge-material-revision-preparation.ts:199`. Its transaction-bound immutable snapshot carries the separate evidenceVersion. Writer `sameSnapshot()` at line 70 checks claim/revision/Village/evidence/provenance; original policy bindings persist through final rechecks. Evidence baseline at line 510 is the retained snapshot, never caller-supplied meaning or evidence authority. Real head CAS and the database stream checks reject changes; PostgreSQL watermark conflict case at line 878. No client expected-evidence field exists in this revision command; a future field would require an exact concurrency precondition without replacing recognition.                                                                                |
+| 4. Historical Citation preservation    | COMPLIANT in bounded Writer                    | `knowledge-material-revision-evidence.ts:31` uses the locked claim-wide baseline, exact next-revision Citation target and sequential evidence CAS, never resetting the head or moving old events. PostgreSQL success/history at line 525 and competing historical-source continuation at 852 inspect retained state. Immutable revision/event constraints remain unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 5. Lifecycle/final authorization/Audit | COMPLIANT within trusted participant contracts | Writer establishes independent Knowledge W and Attribution W before claim locking, checks original Source-use decisions at lines 191/243, original transition/lifecycle decisions at 479 and D10/D16 review at 551. These final authorization checks run after deferred constraints via the unchanged SEC-02 owner. Retirement's fresh locked lifecycle/pointer read is enforced at lines 363–383. Real `PostgresKnowledgeD11Audit` and pointer advancement share the owner at lines 562–567. PostgreSQL final authorization cases at 577, actual typed Audit SQL failures at 740, deferred rejection at 781 and both retirement races at 900 inspect durable rollback. No demonstrated new TOCTOU violation was established; trusted callbacks must remain pure, original-decision-bound and physically participating, not operational external authority inferred from synthetic doubles. |
+
+References in the table use actual filenames under `src/modules/knowledge/`
+and `test/`; line numbers describe this unchanged implementation checkpoint.
+This review found no concrete violation warranting a Writer or test change.
+The raw pointer foundation does not become a production allocation/restoration
+policy simply because the bounded Writer enforces monotonic successors.
+The authoritative initialization seam, all future pointer writers and global ABA
+enforcement need coordinated integration before activation. Any change to the
+lock protocol requires the Project Lead's specified joint agreement among
+Members 1, 2 and 3. Member 4 separately owns typed Audit and its integration;
+that ownership does not replace the required lock-protocol agreement.
+
+### Verified published CI at 26df7be
+
+Independently inspected read-only job metadata and logs:
+
+- [Backend run 46182568981](https://github.com/Qaryati-Team/Qaryati/actions/runs/46182568981)
+- [Village Read run 46182568925](https://github.com/Qaryati-Team/Qaryati/actions/runs/46182568925)
+
+All four pull_request jobs succeeded. Dedicated jobs checked out and verified
+exact head `26df7bec1eae100c73f00b71e12af55810b70941`: SEC-02 **160/160**,
+including Writer **38/38**; Reservation **54/54**; Initial Admission **16/16**;
+Village Read **7/7**; total **237/237**, zero dedicated failures/skips. The
+associated quality merge tree (checkout log `cb14615`, merging 26df7be with
+e16266b) passed **1940/1940 Jest tests across 54 suites**. This is not an
+exact-head checkout claim for quality; general-profile skips are not passes.
+
+These results verify the published implementation. This local review changes
+only the evidence document; the old runs do not validate its future commit SHA.
+Verify subsequent publication through GitHub checks and the PR description;
+no reviewer acceptance of that evidence-record convention is implied.
+
+Fresh agent checks during this review: focused Writer/Preparation **61/61 PASS**
+in two suites; full Jest **1940/1940 PASS** in 54 suites, zero failures/skips,
+35.011 seconds; typecheck, build and ESLint PASS. No implementation or
+PostgreSQL regression changed, so the real PostgreSQL suites were not rerun.
+Standalone CI stays **237**, with no workflow changes; conditional shared total
+is **284**, requiring actual reconciliation after #131/#135 integration.
+
+The Knowledge D11 SourceId equality concern remains separately owned by Member 4
+under #28/#29: provider-level hardening is missing, but no reachable mismatch was
+demonstrated in this bounded repository-controlled Writer path. Population #136
+does not fix Knowledge Audit. No Audit code was changed or duplicated.
+
+The Writer remains **UNREGISTERED / SYNTHETIC-ONLY**. Real U01/U02/U04, D16,
+lifecycle/Audit provider composition, global pointer protocol, cross-member
+integration, fresh published checks and reviewer approval remain delivery or
+activation gates. Issue #28 stays open. No commit, push, merge or remote action.
