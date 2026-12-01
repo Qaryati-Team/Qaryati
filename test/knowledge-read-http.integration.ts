@@ -18,6 +18,31 @@ import {
   knowledgeReadToken,
 } from './support/knowledge-read-http';
 
+jest.setTimeout(15000);
+function readBarrier() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+async function readBounded<T>(promise: Promise<T>) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('Synthetic read barrier timeout')),
+          4000,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 (knowledgeDatabaseEnabled(process.env) ? describe : describe.skip)(
   'Knowledge HTTP on isolated PostgreSQL',
   () => {
@@ -29,6 +54,11 @@ import {
       lifecycle: true,
     };
     const root = '/api/v1/villages/synthetic:v1/knowledge-claims';
+    const authoritySamples: {
+      phase: string;
+      allowed: boolean;
+      version: number;
+    }[] = [];
     beforeAll(async () => {
       db = new KnowledgeProductionDatabase(process.env);
       try {
@@ -51,6 +81,12 @@ import {
           await new KnowledgeRetirement1795530000000().up(manager.queryRunner!);
         });
         await seedKnowledgeParents(db.source);
+        await db.source.query(
+          'CREATE TABLE synthetic_read_authority(id text PRIMARY KEY,allowed boolean NOT NULL,version integer NOT NULL)',
+        );
+        await db.source.query(
+          "INSERT INTO synthetic_read_authority VALUES('synthetic:read',true,0)",
+        );
         await db.source.transaction(async (manager) => {
           for (const id of [
             'claim:a',
@@ -97,6 +133,7 @@ import {
             context: unknown;
             village: unknown;
             claim: unknown;
+            version: number;
           }
         >();
         const authority: KnowledgeReadAuthority = {
@@ -109,6 +146,14 @@ import {
               !availability.lifecycle
             )
               return { status: 'unavailable' };
+            const [grant] = await manager.query<
+              { allowed: boolean; version: number }[]
+            >(
+              "SELECT allowed,version FROM synthetic_read_authority WHERE id='synthetic:read'",
+            );
+            if (!grant) return { status: 'unavailable' };
+            authoritySamples.push({ phase: 'resolve', ...grant });
+            if (!grant.allowed) return { status: 'denied' };
             const candidates = claim
               ? [claim.value]
               : [
@@ -154,6 +199,7 @@ import {
               context: _context,
               village: _village,
               claim,
+              version: grant.version,
             });
             return decision;
           },
@@ -169,11 +215,23 @@ import {
               denied
             )
               return false;
-            const retired = await manager.query<{ claim_id: string }[]>(
-              'SELECT claim_id FROM knowledge_retirement WHERE claim_id=ANY($1::text[])',
+            const [current] = await manager.query<
+              { allowed: boolean; version: number; retired: boolean }[]
+            >(
+              "SELECT a.allowed,a.version,EXISTS(SELECT 1 FROM knowledge_retirement WHERE claim_id=ANY($1::text[])) retired FROM synthetic_read_authority a WHERE a.id='synthetic:read'",
               [decision.records.map((record) => record.claimId.value)],
             );
-            return retired.length === 0;
+            if (!current) return false;
+            authoritySamples.push({
+              phase: 'recheck',
+              allowed: current.allowed,
+              version: current.version,
+            });
+            return (
+              current.allowed &&
+              current.version === issued.version &&
+              !current.retired
+            );
           },
         };
         app = await knowledgeReadApp(
@@ -191,12 +249,19 @@ import {
         await db?.close();
       }
     });
-    beforeEach(() => {
+    beforeEach(async () => {
       denied = false;
       statements = true;
       availability.classification = true;
       availability.rights = true;
       availability.lifecycle = true;
+      authoritySamples.length = 0;
+      await db.source.query(
+        "UPDATE synthetic_read_authority SET allowed=true,version=0 WHERE id='synthetic:read'",
+      );
+      await db.source.query(
+        "UPDATE knowledge_current_meaning SET meaning_revision=3 WHERE claim_id IN ('claim:a','claim:b') AND meaning_revision<>3",
+      );
     });
     it('retrieves current pointer instead of highest retained revision with pagination', async () => {
       const first = await request(app.getHttpServer())
@@ -355,6 +420,152 @@ import {
         .auth(knowledgeReadToken, { type: 'bearer' })
         .expect(200);
       expect(r.body.items).toEqual([]);
+    });
+    async function readAcrossCommit(
+      path: string,
+      change: 'revoke' | 'pointers',
+    ) {
+      const writer = db.source.createQueryRunner();
+      const selected = readBarrier(),
+        resume = readBarrier();
+      const original = db.source.driver.createQueryRunner.bind(
+        db.source.driver,
+      );
+      let captured = false,
+        readerPid: number | undefined;
+      const spy = jest.spyOn(db.source.driver, 'createQueryRunner');
+      spy.mockImplementation((kind) => {
+        const runner = original(kind),
+          query = runner.query.bind(runner);
+        runner.query = async (...args: Parameters<typeof runner.query>) => {
+          const result = await query(...args);
+          if (
+            !captured &&
+            String(args[0]).includes('FROM knowledge_current_meaning') &&
+            String(args[0]).includes('r.statement')
+          ) {
+            captured = true;
+            const [identity] = await query('SELECT pg_backend_pid() pid');
+            readerPid = identity.pid;
+            selected.resolve();
+            await readBounded(resume.promise);
+          }
+          return result;
+        };
+        return runner;
+      });
+      const pending = request(app.getHttpServer())
+        .get(path)
+        .auth(knowledgeReadToken, { type: 'bearer' })
+        .then((response) => response);
+      void pending.catch(() => undefined);
+      try {
+        await readBounded(selected.promise);
+        expect(captured).toBe(true);
+        expect(authoritySamples.length).toBeGreaterThanOrEqual(2);
+        expect(
+          authoritySamples.every(
+            (sample) => sample.allowed && sample.version === 0,
+          ),
+        ).toBe(true);
+        await writer.connect();
+        await writer.startTransaction('READ COMMITTED');
+        const [identity] = await writer.query('SELECT pg_backend_pid() pid');
+        expect(identity.pid).not.toBe(readerPid);
+        if (change === 'revoke')
+          await writer.query(
+            "UPDATE synthetic_read_authority SET allowed=false,version=version+1 WHERE id='synthetic:read'",
+          );
+        else
+          await writer.query(
+            "UPDATE knowledge_current_meaning SET meaning_revision=9 WHERE claim_id IN ('claim:a','claim:b')",
+          );
+        await writer.commitTransaction();
+        // B has actually committed before A can perform its final authority SQL.
+        if (change === 'revoke')
+          expect(
+            await writer.query(
+              "SELECT allowed,version FROM synthetic_read_authority WHERE id='synthetic:read'",
+            ),
+          ).toEqual([{ allowed: false, version: 1 }]);
+        resume.resolve();
+        return await readBounded(pending);
+      } finally {
+        resume.resolve();
+        spy.mockRestore();
+        if (writer.isTransactionActive) await writer.rollbackTransaction();
+        await writer.release();
+        await readBounded(pending).catch(() => undefined);
+      }
+    }
+    it.each(['collection', 'detail'] as const)(
+      'fresh final authority rejects a separately committed revocation before %s disclosure',
+      async (kind) => {
+        const path =
+          kind === 'collection' ? root + '?limit=1' : root + '/claim:a';
+        // Negative control: force only the old isolation on this HTTP read.
+        // The real second connection commits revocation, but RR still sees
+        // version 0 and wrongly releases the synthetic protected response.
+        const transaction = db.source.transaction.bind(db.source);
+        const oldIsolation = jest.spyOn(db.source, 'transaction');
+        oldIsolation.mockImplementation((_isolation, callback) =>
+          transaction('REPEATABLE READ', callback),
+        );
+        try {
+          const reference = await readAcrossCommit(path, 'revoke');
+          expect(reference.status).toBe(200);
+          expect(authoritySamples.at(-1)).toEqual({
+            phase: 'recheck',
+            allowed: true,
+            version: 0,
+          });
+        } finally {
+          oldIsolation.mockRestore();
+        }
+        await db.source.query(
+          "UPDATE synthetic_read_authority SET allowed=true,version=0 WHERE id='synthetic:read'",
+        );
+        authoritySamples.length = 0;
+        const response = await readAcrossCommit(path, 'revoke');
+        expect(response.status).toBe(403);
+        expect(response.headers['cache-control']).toBe('no-store');
+        expect(response.body).not.toHaveProperty('items');
+        expect(response.body).not.toHaveProperty('page');
+        expect(response.body).not.toHaveProperty('claimId');
+        expect(response.body).not.toHaveProperty('statement');
+        expect(JSON.stringify(response.body)).not.toContain('Selected meaning');
+        expect(authoritySamples.at(-1)).toEqual({
+          phase: 'recheck',
+          allowed: false,
+          version: 1,
+        });
+      },
+    );
+    it('returns one captured page snapshot while final authority sees fresh state after concurrent pointer changes', async () => {
+      const response = await readAcrossCommit(root + '?limit=2', 'pointers');
+      expect(response.status).toBe(200);
+      expect(response.body.items).toEqual(
+        ['claim:a', 'claim:b'].map((claimId) => ({
+          claimId,
+          meaningRevision: 3,
+          statement: 'Selected meaning',
+        })),
+      );
+      expect(response.body.page).toEqual({ nextCursor: null, hasMore: false });
+      expect(authoritySamples.at(-1)).toEqual({
+        phase: 'recheck',
+        allowed: true,
+        version: 0,
+      });
+      const next = await request(app.getHttpServer())
+        .get(root + '?limit=2')
+        .auth(knowledgeReadToken, { type: 'bearer' })
+        .expect(200);
+      expect(
+        next.body.items.map(
+          (item: { meaningRevision: number }) => item.meaningRevision,
+        ),
+      ).toEqual([9, 9]);
     });
   },
 );

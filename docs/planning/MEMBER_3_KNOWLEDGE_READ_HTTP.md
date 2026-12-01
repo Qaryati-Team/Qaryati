@@ -126,7 +126,7 @@ npm.cmd run test:integration -- --runTestsByPath test/knowledge-read-http.integr
 
 Skipped suites are not executed evidence. No CI workflow was modified.
 
-## Restored-WIP review and final bounded evidence
+## Historical restored-WIP review and bounded evidence
 
 The seven files were preserved from restored stash
 `4c947d25ea6293d6ae4161495d765b57d72dbeda`; no stash was applied or modified
@@ -147,13 +147,13 @@ Confirmed corrections stayed inside those files:
   a PostgreSQL text-encoding failure. No UUID-only or new business-ID rule is
   imposed.
 
-| Requirement | Bounded implementation / remaining authority                                                                                                                                                                                                                                                                   |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D09         | Real AuthenticationService/Guard and trusted request registry; synthetic exact-token session store only in tests. Read scope must come from the injected trusted provider; no production permission mapping invented.                                                                                          |
-| D15         | Eligible identity relation restricts Village, exact pointer/revision and fields before statement selection. Original eligibility is rechecked before response release; hidden records do not contribute totals, cursors or hasMore. Repeatable-read gives one database snapshot per request, not across pages. |
-| U02         | All three projected fields require the provider's affirmative complete-projection eligibility. Unknown/private fixture records are excluded; no public field classification is approved by this implementation.                                                                                                |
-| U04         | Source-use/disclosure eligibility is an independent provider prerequisite, not inferred from Citation, Verification, authentication or current meaning. Test decisions are synthetic; operational rights/provider remain blocked.                                                                              |
-| Lifecycle   | Actual merged Retirement records are exercised by the test-only authority. Production lifecycle authority and accepted freshness/consistency composition are still required. No cross-module infrastructure implementation was duplicated.                                                                     |
+| Requirement | Bounded implementation / remaining authority                                                                                                                                                                                                                                                                                                   |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D09         | Real AuthenticationService/Guard and trusted request registry; synthetic exact-token session store only in tests. Read scope must come from the injected trusted provider; no production permission mapping invented.                                                                                                                          |
+| D15         | Eligible identity relation restricts Village, exact pointer/revision and fields before statement selection. Original eligibility is rechecked before response release; hidden records do not contribute totals, cursors or hasMore. One joined protected SELECT gives a coherent page/detail snapshot; final authority SQL sees fresh commits. |
+| U02         | All three projected fields require the provider's affirmative complete-projection eligibility. Unknown/private fixture records are excluded; no public field classification is approved by this implementation.                                                                                                                                |
+| U04         | Source-use/disclosure eligibility is an independent provider prerequisite, not inferred from Citation, Verification, authentication or current meaning. Test decisions are synthetic; operational rights/provider remain blocked.                                                                                                              |
+| Lifecycle   | Actual merged Retirement records are exercised by the test-only authority. Production lifecycle authority and accepted freshness/consistency composition are still required. No cross-module infrastructure implementation was duplicated.                                                                                                     |
 
 Final agent-executed checks on the baseline plus this uncommitted working tree:
 
@@ -183,7 +183,7 @@ it was not a failed or passing database execution. Earlier agent skips likewise
 remain historical. All four original stashes and recovery branches remain
 intact. No hosted CI success for this slice is claimed.
 
-### CI inventory and acceptance
+### Historical ten-case CI inventory and acceptance
 
 The actual main baseline requires SEC-02 **122**, Reservation **54**, Initial
 Admission **16** and separate Village Read **7**, totaling **199**. This local
@@ -264,7 +264,7 @@ runtime registration, migration, grant, write endpoint or Source CRUD was added.
 - [Read ports](../../src/modules/knowledge/application/knowledge-read.ports.ts)
 - [Village HTTP pattern](../../src/modules/village/interface/http/village-read.controller.ts)
 
-## CI finalization scope
+## Historical CI finalization scope
 
 This follow-up changes only the CI workflow and this evidence document. The
 three implementation files, unit/integration tests and shared HTTP fixture
@@ -278,3 +278,53 @@ Fresh CI-finalization checks: focused Jest **25/25 PASS**, full Jest
 typecheck, build, ESLint, changed-file Prettier, tracked/untracked whitespace
 and local documentation links PASS. No database suite was rerun by the agent;
 the successful 10/10 PostgreSQL result above is operator-executed evidence.
+
+## PR #144 authorization freshness correction
+
+Ahmad's [review](https://github.com/Qaryati-Team/Qaryati/pull/144#pullrequestreview-6138083662)
+identified that REPEATABLE READ hid a separately committed revocation from the
+final authority recheck. The correction uses READ COMMITTED on the same read-only
+transaction and manager. All protected page/detail fields, Village association
+and explicit current revision are materialized by one joined SELECT, eliminating
+per-item database reads that could otherwise mix content snapshots. KnowledgeReader
+projects only these captured rows. Initial and final checks retain the exact
+original request, scope and decision; no replacement authority or locks are added.
+
+The trusted provider must revalidate original bindings and versions in a coherent
+SQL statement. A revocation committed before that final statement starts is
+visible. This does not serialize revocations committed after the final check starts
+against response delivery. Production disclosure/lifecycle/rights providers and
+runtime activation remain unresolved; synthetic authority is not operational approval.
+
+Three new PostgreSQL cases cover separately committed revocation before collection
+and detail disclosure, and coherent page data despite concurrent pointer updates.
+The revocation cases first force the old REPEATABLE READ isolation as a negative
+control (stale acceptance), then require READ COMMITTED denial without items,
+detail or pagination metadata. Two independent backend PIDs, explicit commit-before-
+resume barriers, bounded waits and finally cleanup enforce ordering without sleeps.
+Authority state is PostgreSQL-backed; the provider remains a test fixture.
+
+Current agent checks: focused Jest **26/26 PASS**; full Jest **1937/1937 PASS**,
+**54 suites**, zero failures/skips; typecheck, build and ESLint PASS.
+The initial agent discovery of the corrected suite reported **13 SKIPPED, zero
+executed** because credentials/opt-in were unavailable. That historical discovery
+is now superseded by operator-reported isolated PostgreSQL execution:
+**13/13 PASS, 1/1 suite PASS, zero failures or skips**, suite duration **7.807
+seconds**, total duration **8.148 seconds**. All three concurrent regressions
+passed, including the old REPEATABLE READ negative controls and corrected
+collection/detail denial, plus coherent captured content during pointer changes.
+This is operator-executed local working-tree evidence, not an agent database
+rerun or independent hosted CI. No execution-time file fingerprint was supplied;
+implementation and test files are unchanged during this evidence-only update.
+
+The strict gate now requires all **13 exact titles once**, one passing suite,
+zero failures/skips/pending/todo, successful Jest exit and matching checkout SHA.
+Existing gates remain SEC-02 **122**, Reservation **54**, Initial Admission **16**
+and Village Read **7**. Standalone dedicated target: **212** (199 + 13).
+YAML, 9 Bash scripts, 2 embedded JavaScript scripts and verifier fixtures
+(**1 positive / 56 negative**) PASS; prior verifier functions, other jobs and
+isolation/security provisioning are unchanged. Independent hosted execution is
+pending. No new endpoint, registration, migration, rights, lock protocol or
+unmerged dependency is introduced. Local bounded publication review is complete;
+independent hosted verification remains pending. Earlier skipped discovery and
+ten-case operator results are historical, not evidence for the corrected suite.

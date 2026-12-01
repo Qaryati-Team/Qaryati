@@ -17,6 +17,12 @@ import type {
   KnowledgeReadSummary,
 } from '../../application/knowledge-read.ports';
 
+interface ReadRow {
+  claim_id: string;
+  meaning_revision: string;
+  statement: string | null;
+}
+
 /** Trusted server composition only. Authenticate context and resolve exact
  * record/field eligibility, lifecycle and applicable rights in this snapshot
  * BEFORE protected retrieval. No production permission/classification provider
@@ -37,8 +43,10 @@ export interface KnowledgeReadAuthority {
       }
     | { readonly status: 'denied' | 'unavailable' }
   >;
-  /** Pure revalidation of the SAME decision/context/scope on the same read
-   * manager, including original classification, lifecycle and rights. No
+  /** Pure revalidation of the SAME decision/context/scope on the same READ
+   * COMMITTED manager, including original classification, lifecycle and rights.
+   * Use one coherent SQL statement to recognize current authority; reject
+   * changed original bindings/versions. Do not cache a prior database snapshot. No
    * replacement decision, new transaction or implicit operational authority. */
   recheck(
     manager: EntityManager,
@@ -80,10 +88,12 @@ export class TypeOrmKnowledgeRead extends KnowledgeReadApi {
       village,
       context,
       query.claimId,
-      async (manager, allowed, reader) => {
-        const rows = await manager.query<{ claim_id: string }[]>(
-          `SELECT v.claim_id FROM knowledge_claim_village v
-         JOIN knowledge_current_meaning m ON m.claim_id=v.claim_id
+      async (manager, allowed, reader, retained) => {
+        const rows = await manager.query<ReadRow[]>(
+          `SELECT v.claim_id, m.meaning_revision, r.statement
+         FROM knowledge_current_meaning m
+         JOIN knowledge_claim_village v ON m.claim_id=v.claim_id
+         JOIN knowledge_revision r ON (r.claim_id,r.meaning_revision)=(m.claim_id,m.meaning_revision)
          WHERE v.village_id=$1 AND v.claim_id=ANY($2::text[])
          AND ($3::text IS NULL OR v.claim_id COLLATE "C" > $3 COLLATE "C")
          AND ($4::text IS NULL OR v.claim_id=$4)
@@ -96,6 +106,7 @@ export class TypeOrmKnowledgeRead extends KnowledgeReadApi {
             query.limit + 1,
           ],
         );
+        for (const row of rows) retained.set(row.claim_id, row);
         const items: KnowledgeReadSummary[] = [];
         for (const row of rows.slice(0, query.limit)) {
           const result = await reader.read(
@@ -130,10 +141,18 @@ export class TypeOrmKnowledgeRead extends KnowledgeReadApi {
       village,
       context,
       claim,
-      async (_manager, _allowed, reader) => {
+      async (manager, allowed, reader, retained) => {
         // Request-level authority is established, but absent/ineligible records
         // share one concealed outcome without looking up their protected data.
-        if (!_allowed.has(claim.value)) return undefined;
+        if (!allowed.has(claim.value)) return undefined;
+        const [row] = await manager.query<ReadRow[]>(
+          `SELECT m.claim_id, m.meaning_revision, r.statement
+           FROM knowledge_current_meaning m JOIN knowledge_claim_village v ON v.claim_id=m.claim_id
+           JOIN knowledge_revision r ON (r.claim_id,r.meaning_revision)=(m.claim_id,m.meaning_revision)
+           WHERE m.claim_id=$1 AND v.village_id=$2 AND $3::boolean`,
+          [claim.value, village.value, allowed.get(claim.value)],
+        );
+        if (row) retained.set(claim.value, row);
         const result = await reader.read(
           { villageId: village, claimId: claim },
           context,
@@ -154,6 +173,7 @@ export class TypeOrmKnowledgeRead extends KnowledgeReadApi {
       manager: EntityManager,
       allowed: Map<string, boolean>,
       reader: KnowledgeReader,
+      retained: Map<string, ReadRow>,
     ) => Promise<T>,
   ): Promise<T> {
     if (!VillageId.isFactoryCreated(village))
@@ -167,7 +187,7 @@ export class TypeOrmKnowledgeRead extends KnowledgeReadApi {
     )
       throw new KnowledgeReadApiError('unavailable');
     try {
-      return await source.transaction('REPEATABLE READ', async (manager) => {
+      return await source.transaction('READ COMMITTED', async (manager) => {
         await manager.query('SET TRANSACTION READ ONLY');
         const decision = await authority.resolve(
           manager,
@@ -206,11 +226,15 @@ export class TypeOrmKnowledgeRead extends KnowledgeReadApi {
             throw new KnowledgeReadApiError('denied');
         };
         await recheck();
+        // One protected SELECT materializes the entire page/detail, including
+        // exact pointer/revision and association, in one statement snapshot.
+        // Later authority statements see fresh commits without re-reading or
+        // mixing protected meaning rows from different snapshots.
+        const retained = new Map<string, ReadRow>();
         const scope = Object.freeze({}) as KnowledgeReadScope;
         const reader = new KnowledgeReader(
           {
             authorize: async (intent) => {
-              await recheck();
               return intent.villageId.equals(village) &&
                 allowed.has(intent.claimId.value)
                 ? { status: 'allowed', scope }
@@ -235,19 +259,7 @@ export class TypeOrmKnowledgeRead extends KnowledgeReadApi {
             findInVillage: async (intent, supplied) => {
               if (supplied !== scope || !allowed.has(intent.claimId.value))
                 return { status: 'denied' };
-              const [row] = await manager.query<
-                { meaning_revision: string; statement: string | null }[]
-              >(
-                `SELECT m.meaning_revision, CASE WHEN $3::boolean THEN r.statement ELSE NULL END AS statement
-           FROM knowledge_current_meaning m JOIN knowledge_claim_village v ON v.claim_id=m.claim_id
-           JOIN knowledge_revision r ON (r.claim_id,r.meaning_revision)=(m.claim_id,m.meaning_revision)
-           WHERE m.claim_id=$1 AND v.village_id=$2`,
-                [
-                  intent.claimId.value,
-                  village.value,
-                  allowed.get(intent.claimId.value),
-                ],
-              );
+              const row = retained.get(intent.claimId.value);
               if (!row) return { status: 'missing' };
               if (row.statement === null)
                 throw new KnowledgeReadApiError('unavailable');
@@ -263,7 +275,7 @@ export class TypeOrmKnowledgeRead extends KnowledgeReadApi {
             },
           },
         );
-        const result = await work(manager, allowed, reader);
+        const result = await work(manager, allowed, reader, retained);
         // Do not release records, cursors or hasMore based on eligibility that
         // became invalid while an awaited database/provider operation ran.
         await recheck();

@@ -183,7 +183,11 @@ describe('Knowledge PostgreSQL adapter boundaries (unit doubles, not database ev
     );
     expect(sql).not.toMatch(/MAX\s*\(/i);
     expect(params).toEqual(['c', 'v', true]);
-    expect(recheck).toHaveBeenCalledTimes(3);
+    expect(recheck).toHaveBeenCalledTimes(2);
+    expect(f.source.transaction).toHaveBeenCalledWith(
+      'READ COMMITTED',
+      expect.any(Function),
+    );
     expect(recheck.mock.calls[1]).toEqual(recheck.mock.calls[0]);
   });
   it('performs no protected lookup after a denied decision', async () => {
@@ -237,7 +241,7 @@ describe('Knowledge PostgreSQL adapter boundaries (unit doubles, not database ev
       await expect(reads.detail(village, claim, context)).rejects.toMatchObject(
         { outcome: 'denied' },
       );
-      expect(recheck).toHaveBeenCalledTimes(3);
+      expect(recheck).toHaveBeenCalledTimes(2);
       expect(recheck.mock.calls[0]).toEqual([
         f.manager,
         context,
@@ -246,7 +250,6 @@ describe('Knowledge PostgreSQL adapter boundaries (unit doubles, not database ev
         decision,
       ]);
       expect(recheck.mock.calls[1]).toEqual(recheck.mock.calls[0]);
-      expect(recheck.mock.calls[2]).toEqual(recheck.mock.calls[0]);
     },
   );
   it('conceals ineligible detail without a protected record query', async () => {
@@ -274,5 +277,33 @@ describe('Knowledge PostgreSQL adapter boundaries (unit doubles, not database ev
       outcome: 'unavailable',
     });
     expect(f.query.mock.calls).toEqual([['SET TRANSACTION READ ONLY']]);
+  });
+  it('materializes the ordered page and exact revision fields in one protected statement', async () => {
+    const f = fixture();
+    f.query.mockImplementation(async (sql) =>
+      sql.includes('FROM knowledge_current_meaning')
+        ? [
+            { claim_id: 'c', meaning_revision: '3', statement: 'Captured C' },
+            { claim_id: 'd', meaning_revision: '3', statement: 'Captured D' },
+          ]
+        : [],
+    );
+    const reads = new TypeOrmKnowledgeRead(f.source, {
+      resolve: async () => ({
+        status: 'allowed',
+        records: [
+          { claimId: claim, statement: true },
+          { claimId: KnowledgeClaimId.from('d'), statement: true },
+        ],
+      }),
+      recheck: async () => true,
+    });
+    expect(await reads.list(village, { limit: 1 }, context)).toMatchObject({
+      items: [{ meaningRevision: 3, statement: { text: 'Captured C' } }],
+      nextCursor: 'c',
+    });
+    expect(f.query.mock.calls).toHaveLength(2);
+    expect(f.query.mock.calls[1][0]).toContain('r.statement');
+    expect(f.query.mock.calls[1][1]).toEqual(['v', ['c', 'd'], null, null, 2]);
   });
 });
