@@ -201,6 +201,13 @@ jobs:
             npm run test:integration -- --runTestsByPath test/population-reservation.integration.ts \
             --verbose --json --outputFile="$RESERVATION_JEST_REPORT" || reservation_status=$?
           export RESERVATION_JEST_STATUS="$reservation_status"
+          KNOWLEDGE_READ_JEST_REPORT="$(mktemp "$RUNNER_TEMP/knowledge-read-jest.XXXXXX.json")"
+          export KNOWLEDGE_READ_JEST_REPORT
+          knowledge_read_status=0
+          KNOWLEDGE_TEST_ALLOW_SCHEMA=true \
+            npm run test:integration -- --runTestsByPath test/knowledge-read-http.integration.ts \
+            --verbose --json --outputFile="$KNOWLEDGE_READ_JEST_REPORT" || knowledge_read_status=$?
+          export KNOWLEDGE_READ_JEST_STATUS="$knowledge_read_status"
           # Independently reject disabled opt-in, missing tests, partial runs,
           # skips/todos and a wrong file, even if Jest's exit code is zero.
           node <<'NODE'
@@ -347,6 +354,22 @@ jobs:
           ]);
           const reservationEvidence = 'Population reservation PostgreSQL: 54/54 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(reservationEvidence);
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n`);
+          const knowledgeRead = verifyReport('Knowledge read HTTP', process.env.KNOWLEDGE_READ_JEST_REPORT,
+            process.env.KNOWLEDGE_READ_JEST_STATUS, 1, 10);
+          verifySuite(knowledgeRead, 'test/knowledge-read-http.integration.ts', 10, [
+            'retrieves current pointer instead of highest retained revision with pagination',
+            'filters and retrieves detail with exact Village association',
+            'does not fall back when the authoritative pointer is absent',
+            'conceals retired private unknown and rights-denied records from detail filters and pagination',
+            'unavailable classification fails closed before protected selection',
+            'unavailable rights fails closed before protected selection',
+            'rejects classification loss during actual retrieval without releasing data or cursors',
+            'rejects rights loss during actual retrieval without releasing data or cursors',
+            'rejects lifecycle loss during actual retrieval without releasing data or cursors',
+            'denies before any Knowledge retrieval and excludes unclassified statement records',
+          ]);
+          const knowledgeReadEvidence = 'Knowledge read HTTP PostgreSQL: 10/10 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 209.';
+          console.log(knowledgeReadEvidence);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n${knowledgeReadEvidence}\n`);
           NODE
           exit "$population_status"
