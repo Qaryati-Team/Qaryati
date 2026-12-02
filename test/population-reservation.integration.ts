@@ -1179,6 +1179,156 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     },
   );
 
+  it('rejects absent independent revocation proof and rolls back both state transitions', async () => {
+    const f = await fixture({
+      realD11Audit: true,
+      skipRevocationProof: true,
+    });
+    const reserved = await f.issue();
+    const before = await state(reserved);
+    await expect(
+      f.issuer.revoke(
+        f.executor.principal,
+        reserved.reservationId,
+        'Missing independent authorization proof',
+      ),
+    ).rejects.toThrow('Required Population reservation lifecycle D11 failed.');
+    expect(await state(reserved)).toEqual(before);
+    expect(
+      await source.query(
+        'SELECT reservation_id FROM population_reservation_d11_revocation_approval WHERE reservation_id=$1',
+        [reserved.reservationId],
+      ),
+    ).toEqual([]);
+    expect(
+      await source.query(
+        'SELECT action FROM population_reservation_d11_audit_event WHERE reservation_id=$1 ORDER BY action',
+        [reserved.reservationId],
+      ),
+    ).toEqual([
+      { action: 'PopulationReservationGrantAssigned' },
+      { action: 'PopulationReservationIssued' },
+    ]);
+  });
+
+  it('rejects forged revocation approver, reference, delegation and expiry via direct SQL guard', async () => {
+    const outsider = await principal();
+    let rejected = 0;
+    const f = await fixture({
+      realD11Audit: true,
+      beforeRealAudit: async (event, tx) => {
+        if (event.operation !== 'revocation') return;
+        const approval = event.approval;
+        const original = event.assignmentProvenance;
+        const actor = authentication.actor(event.actor);
+        if (!actor) throw new Error('Missing actor.');
+        const variants = [
+          {
+            approver: outsider.id,
+            reference: approval.approvalReference,
+            delegation: approval.delegationReference,
+            expiresAt: approval.expiresAt,
+          },
+          {
+            approver: approval.approverId,
+            reference: 'forged-fresh-reference',
+            delegation: approval.delegationReference,
+            expiresAt: approval.expiresAt,
+          },
+          {
+            approver: approval.approverId,
+            reference: approval.approvalReference,
+            delegation: 'forged-fresh-delegation',
+            expiresAt: approval.expiresAt,
+          },
+          {
+            approver: approval.approverId,
+            reference: approval.approvalReference,
+            delegation: approval.delegationReference,
+            expiresAt: approval.expiresAt - 1000,
+          },
+        ];
+        const sql = `INSERT INTO population_reservation_d11_audit_event (
+            id,action,reservation_id,original_grant_id,recipient_id,actor_id,
+            original_executor_id,original_approver_id,original_approval_ref,
+            original_delegation_ref,original_approval_expires_at,
+            operation_approver_id,operation_approval_ref,
+            operation_delegation_ref,operation_approval_expires_at,reason
+          ) VALUES (
+            $1,'PopulationReservationRevoked',$2,$3,$4,$5,$6,$7,$8,
+            $9,$10,$11,$12,$13,$14,$15
+          )`;
+        const manager = work.manager(tx);
+        for (const variant of variants) {
+          await manager.query('SAVEPOINT check_forged_revocation');
+          try {
+            await expect(
+              manager.query(sql, [
+                randomUUID(),
+                event.reservationId,
+                event.originalGrantId,
+                event.recipientId,
+                actor.id,
+                original.executorId,
+                original.approverId,
+                original.approvalReference,
+                original.delegationReference,
+                new Date(original.expiresAt),
+                variant.approver,
+                variant.reference,
+                variant.delegation,
+                new Date(variant.expiresAt),
+                'Forged SQL revocation evidence',
+              ]),
+            ).rejects.toMatchObject({ driverError: { code: '23503' } });
+            rejected++;
+          } finally {
+            await manager.query('ROLLBACK TO SAVEPOINT check_forged_revocation');
+            await manager.query('RELEASE SAVEPOINT check_forged_revocation');
+          }
+        }
+      },
+    });
+    const reserved = await f.issue();
+    await f.issuer.revoke(
+      f.executor.principal,
+      reserved.reservationId,
+      'Authorized revocation after forged SQL probes',
+    );
+    expect(rejected).toBe(4);
+    const proof = await source.query(
+      `SELECT executor_id,approver_id,approval_ref,delegation_ref,
+         approval_expires_at FROM population_reservation_d11_revocation_approval
+       WHERE reservation_id=$1`,
+      [reserved.reservationId],
+    );
+    const auditRows = await source.query(
+      `SELECT actor_id,operation_approver_id,operation_approval_ref,
+         operation_delegation_ref,operation_approval_expires_at
+       FROM population_reservation_d11_audit_event
+       WHERE reservation_id=$1 AND action='PopulationReservationRevoked'`,
+      [reserved.reservationId],
+    );
+    expect(proof).toHaveLength(1);
+    expect(auditRows).toHaveLength(1);
+    expect(auditRows[0]).toMatchObject({
+      actor_id: proof[0].executor_id,
+      operation_approver_id: proof[0].approver_id,
+      operation_approval_ref: proof[0].approval_ref,
+      operation_delegation_ref: proof[0].delegation_ref,
+      operation_approval_expires_at: proof[0].approval_expires_at,
+    });
+    for (const sql of [
+      "UPDATE population_reservation_d11_revocation_approval SET approval_ref='tamper'",
+      'DELETE FROM population_reservation_d11_revocation_approval',
+      'TRUNCATE population_reservation_d11_revocation_approval',
+    ]) {
+      await expect(source.query(sql)).rejects.toMatchObject({
+        driverError: { code: '55000' },
+      });
+    }
+  });
+
   it('rolls back reservation revocation when its required Audit fails', async () => {
     const f = await fixture({
       realD11Audit: true,
