@@ -62,13 +62,14 @@ export class PostgresVerificationD11Audit implements VerificationAssessmentAudit
         `SELECT id FROM verification_assessment
          WHERE id = $1 AND claim_id = $2
            AND meaning_revision = $3 AND evidence_version = $4
-           AND verifier_principal_id = $5`,
+           AND verifier_principal_id = $5 AND reason = $6`,
         [
           assessment.assessmentId,
           candidate.claimId.value,
           candidate.meaningRevision,
           candidate.assessedEvidenceVersion,
           resolved.id,
+          reason.trim(),
         ],
       );
       if (rows.length !== 1)
