@@ -1,0 +1,45 @@
+name: Member4 temporary formatting preview
+on:
+  push:
+    branches:
+      - feature/member4-knowledge-retirement-d11-nov30
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Print temporary branch exact formatted file payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in test/retirement-persistence.integration.ts src/modules/audit/infrastructure/postgres-knowledge-retirement-d11-audit.ts src/modules/audit/infrastructure/knowledge-retirement-d11-audit.migration.ts; do
+            npx prettier --write "$file" >/dev/null
+            printf 'FORMAT_BEGIN:%s\n' "$file"
+            base64 -w0 "$file"
+            printf '\nFORMAT_END:%s\n' "$file"
+          done
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: feature/member4-reservation-lifecycle-d11-nov28
+          persist-credentials: false
+          clean: true
+      - name: Print reservation branch exact formatted file payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in test/population-reservation.integration.ts src/modules/audit/infrastructure/postgres-population-reservation-d11-audit.ts src/modules/audit/infrastructure/population-reservation-d11-audit.migration.ts; do
+            npx prettier --write "$file" >/dev/null
+            printf 'FORMAT_BEGIN:%s\n' "$file"
+            base64 -w0 "$file"
+            printf '\nFORMAT_END:%s\n' "$file"
+          done
