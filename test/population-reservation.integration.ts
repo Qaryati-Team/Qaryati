@@ -269,6 +269,10 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         event: PopulationReservationAuditEvidence,
         tx: TransactionContext,
       ) => Promise<void>;
+      readonly beforeRealAudit?: (
+        event: PopulationReservationAuditEvidence,
+        tx: TransactionContext,
+      ) => Promise<void>;
     } = {},
   ) {
     const executor = await principal();
@@ -322,7 +326,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       });
     }
     const assignments: PopulationReservationAssignmentAuthority = {
-      async authorize(request) {
+      async authorize(request, tx) {
         approvalRequests.push(request.operation);
         if (
           options.denyAssignment ||
@@ -354,7 +358,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
           options.wrongRevokeApproval === 'different grant'
         )
           approvedRequest = { ...request, originalGrantId: randomUUID() };
-        return Object.freeze({
+        const approved = Object.freeze({
           request: approvedRequest,
           approverId: approver.id,
           approvalReference:
@@ -366,6 +370,27 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
           expiresAt:
             options.approvalExpiry?.(request.operation) ?? until.getTime(),
         });
+        if (request.operation === 'revoke' && options.realD11Audit) {
+          // The independent assignment decision participant, not the Audit
+          // adapter, persists the fresh operation-specific authorization.
+          await work.manager(tx).query(
+            `INSERT INTO population_reservation_d11_revocation_approval
+              (reservation_id,original_grant_id,recipient_id,executor_id,
+               approver_id,approval_ref,delegation_ref,approval_expires_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+            [
+              request.reservationId,
+              request.originalGrantId,
+              request.recipientId,
+              request.executorId,
+              approved.approverId,
+              approved.approvalReference,
+              approved.delegationReference,
+              new Date(approved.expiresAt),
+            ],
+          );
+        }
+        return approved;
       },
       async recheck(approval) {
         return (
@@ -393,6 +418,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
               actor.id,
             ],
           );
+        await options.beforeRealAudit?.(event, tx);
         if (options.realD11Audit) await realD11.append(event, tx);
         await options.auditHook?.(event, tx);
         return true;
