@@ -488,102 +488,72 @@
         }
       ],
       "get": {
-        "tags": [
-          "Population"
-        ],
+        "tags": ["Population"],
         "summary": "List eligible historical population observations",
         "operationId": "listPopulationObservations",
-        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "description": "Approved for isolated synthetic fixtures only. No runtime registration, public ordering guarantee, or real-data disclosure approval. Unsupported query parameters are rejected.",
         "parameters": [
           {
-            "in": "query",
-            "name": "referenceYear",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            },
-            "description": "Optional selected known reference year"
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 25
-            },
-            "description": "Candidate page size limit, subject to NFR verification"
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
+            "in": "path",
+            "name": "villageId",
+            "required": true,
             "schema": {
               "type": "string"
             },
-            "description": "Opaque cursor bound to normalized authorized query; no protected metadata"
+            "description": "Opaque Village identity."
           }
         ],
         "security": [],
         "responses": {
           "200": {
-            "description": "Hypothetical eligible projection after authorized U02 review",
+            "description": "Eligible history, including an empty collection.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PopulationPage"
+                  "$ref": "#/components/schemas/PopulationHistoryCollection"
                 }
               }
             }
           },
           "400": {
-            "description": "Standardized problem response; safe details only",
+            "description": "Invalid Village identifier or unsupported query parameters.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           },
           "404": {
-            "description": "Standardized problem response; safe details only",
+            "description": "The Village is absent or concealed.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           },
-          "429": {
-            "description": "Throttled request; safe retry guidance only, no private metadata.",
+          "503": {
+            "description": "Eligibility, rights or retrieval are unavailable.",
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Standardized problem response; safe details only",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
           }
-        },
-        "x-policy-guard": "D08 uncertainty/independent reports; D15 per-record+field public eligibility prior to count/page",
-        "x-unresolved-gates": [
-          "U02"
-        ],
-        "x-public-projection": "Public R is conditional on signed U02 record+field allowlist and U04 rights; apply selection before search/filter/sort/count/cursor. Never expose evidenceVersion by default."
+        }
       },
       "post": {
         "tags": [
@@ -3030,23 +3000,56 @@
         "additionalProperties": false,
         "description": "PROPOSED future U02-approved public field projection only. No privileged evidenceVersion/actor/source contact is in this public response schema. U02 signoff and applicable U04 source rights are required before any real public data is returned."
       },
-      "PopulationPage": {
+      "PopulationHistoryCollection": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PopulationView"
+              "type": "object",
+              "properties": {
+                "populationCount": {
+                  "type": "string",
+                  "pattern": "^[0-9]+$"
+                },
+                "referencePeriod": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "const": "known"
+                        },
+                        "value": {
+                          "type": "string"
+                        },
+                        "precision": {
+                          "type": "string",
+                          "enum": ["year", "month", "day"]
+                        }
+                      },
+                      "required": ["state", "value", "precision"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "const": "unknown"
+                        }
+                      },
+                      "required": ["state"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": ["populationCount", "referencePeriod"],
+              "additionalProperties": false
             }
-          },
-          "page": {
-            "$ref": "#/components/schemas/PageInfo"
           }
         },
-        "required": [
-          "items",
-          "page"
-        ],
+        "required": ["items"],
         "additionalProperties": false
       },
       "KnowledgeWrite": {
