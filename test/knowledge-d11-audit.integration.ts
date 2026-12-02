@@ -18,6 +18,7 @@ import {
 } from '../src/modules/knowledge/domain';
 import { KNOWLEDGE_ENTITIES } from '../src/modules/knowledge/infrastructure/persistence/knowledge.entities';
 import { KnowledgeStorage1795160000000 } from '../src/modules/knowledge/infrastructure/persistence/knowledge.migration';
+import { KnowledgeCurrentMeaning1795700000000 } from '../src/modules/knowledge/infrastructure/persistence/current-meaning.migration';
 import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
 import { CitationEvidence1795340000000 } from '../src/modules/sources/infrastructure/persistence/citation-evidence.migration';
 import { SourceId } from '../src/modules/sources/domain';
@@ -76,6 +77,7 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
         ProtectedSources1795110000000,
         KnowledgeStorage1795160000000,
         CitationEvidence1795340000000,
+        KnowledgeCurrentMeaning1795700000000,
         KnowledgeD11Audit1795830000000,
       ],
       extra: {
@@ -85,7 +87,7 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
       },
     }).initialize();
     expect(await source.runMigrations()).toHaveLength(
-      DATABASE_MIGRATIONS.length + 4,
+      DATABASE_MIGRATIONS.length + 5,
     );
     expect(await source.runMigrations()).toHaveLength(0);
     await seedKnowledgeParents(source);
@@ -161,6 +163,17 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
     await insertRevision(manager, claim, 1, SYNTHETIC_AUTHOR);
   }
 
+  async function initializePointer(
+    manager: ReturnType<IdentityUnitOfWork['manager']>,
+    claim: KnowledgeClaimId,
+    meaningRevision = 1,
+  ) {
+    await manager.query(
+      'INSERT INTO knowledge_current_meaning(claim_id,meaning_revision) VALUES($1,$2)',
+      [claim.value, meaningRevision],
+    );
+  }
+
   async function insertRevision(
     manager: ReturnType<IdentityUnitOfWork['manager']>,
     claim: KnowledgeClaimId,
@@ -220,6 +233,7 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
         'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
       );
       await insertClaim(manager, claimId);
+      await initializePointer(manager, claimId);
       await audit.append(
         target(claimId, 'create'),
         revision(claimId, 1),
@@ -270,6 +284,126 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
       );
     }
     expect(rows[0].citation_event_id).toBe(eventId);
+    expect(
+      await source.query(
+        'SELECT meaning_revision FROM knowledge_current_meaning WHERE claim_id=$1',
+        [claimId.value],
+      ),
+    ).toEqual([{ meaning_revision: '1' }]);
+  });
+
+  it.each(['missing', 'wrong-revision', 'other-claim'] as const)(
+    'rolls back Claim, revision, pointer, Citation/head and D11 on caught %s creation pointer failure',
+    async (mode) => {
+      const claim = KnowledgeClaimId.from(
+        `synthetic:pointer:${mode}:${randomUUID()}`,
+      );
+      const other = KnowledgeClaimId.from(`synthetic:o:${randomUUID()}`);
+      const citationId = `synthetic:d11:missing-pointer:${randomUUID()}`;
+      let caught = false;
+      await expect(
+        work.run(async (tx) => {
+          const manager = work.manager(tx);
+          await insertClaim(manager, claim);
+          if (mode === 'wrong-revision') {
+            await insertRevision(manager, claim, 2, SYNTHETIC_AUTHOR);
+            await initializePointer(manager, claim, 2);
+          }
+          if (mode === 'other-claim') {
+            await insertClaim(manager, other);
+            await initializePointer(manager, other);
+          }
+          await insertCitation(manager, claim, citationId, SYNTHETIC_AUTHOR);
+          audit.bindCitationActor(tx, author);
+          await audit.appendKnowledge(
+            {
+              kind: 'knowledge',
+              claimId: claim,
+              meaningRevision: 1,
+              villageId: village,
+            },
+            evidence(citationId, SYNTHETIC_AUTHOR),
+            tx,
+          );
+          try {
+            await audit.append(
+              target(claim, 'create'),
+              revision(claim, 1),
+              actor(author, SYNTHETIC_AUTHOR),
+              'Required creation pointer',
+              tx,
+            );
+          } catch {
+            caught = true;
+          }
+          // A swallowed mandatory failure must never commit staged writes.
+        }),
+      ).rejects.toThrow();
+      expect(caught).toBe(true);
+      for (const id of [claim.value, other.value]) {
+        for (const table of [
+          'knowledge_claim',
+          'knowledge_revision',
+          'knowledge_current_meaning',
+          'knowledge_citation_head',
+          'knowledge_citation_event',
+          'knowledge_d11_audit_event',
+        ]) {
+          const field = table === 'knowledge_claim' ? 'id' : 'claim_id';
+          const remaining = await source.query(
+            `SELECT 1 FROM ${table} WHERE ${field}=$1`,
+            [id],
+          );
+          expect(remaining).toEqual([]);
+        }
+      }
+    },
+  );
+
+  it('caught duplicate pointer aborts all creation writes', async () => {
+    const claim = KnowledgeClaimId.from(`synthetic:pdup:${randomUUID()}`);
+    const eventId = `synthetic:d11:pointer-event:${randomUUID()}`;
+    let caught = false;
+    await expect(
+      work.run(async (tx) => {
+        const manager = work.manager(tx);
+        await insertClaim(manager, claim);
+        await initializePointer(manager, claim);
+        await insertCitation(manager, claim, eventId, SYNTHETIC_AUTHOR);
+        audit.bindCitationActor(tx, author);
+        await audit.appendKnowledge(
+          {
+            kind: 'knowledge',
+            claimId: claim,
+            meaningRevision: 1,
+            villageId: village,
+          },
+          evidence(eventId, SYNTHETIC_AUTHOR),
+          tx,
+        );
+        try {
+          await initializePointer(manager, claim);
+        } catch {
+          caught = true;
+        }
+      }),
+    ).rejects.toThrow();
+    expect(caught).toBe(true);
+    for (const table of [
+      'knowledge_claim',
+      'knowledge_revision',
+      'knowledge_current_meaning',
+      'knowledge_citation_head',
+      'knowledge_citation_event',
+      'knowledge_d11_audit_event',
+    ]) {
+      const field = table === 'knowledge_claim' ? 'id' : 'claim_id';
+      const remaining = await source.query(
+        `SELECT count(*)::int AS count FROM ${table} WHERE ${field}=$1`,
+        [claim.value],
+      );
+      expect(remaining).toEqual([{ count: 0 }]);
+    }
   });
 
   it.each(['admission-first', 'citation-binding-first'] as const)(
@@ -283,6 +417,7 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
         work.run(async (tx) => {
           const manager = work.manager(tx);
           await insertClaim(manager, claim);
+          await initializePointer(manager, claim);
           await insertCitation(manager, claim, eventId, SYNTHETIC_EDITOR);
           if (order === 'admission-first') {
             await audit.append(
@@ -344,6 +479,7 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
     await expect(
       work.run(async (tx) => {
         await insertClaim(work.manager(tx), claim);
+        await initializePointer(work.manager(tx), claim);
         try {
           await audit.append(
             target(claim, 'create'),
