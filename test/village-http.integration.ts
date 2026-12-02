@@ -22,6 +22,10 @@ import {
   OwnedTestSchema,
   VILLAGE_HTTP_TEST_SCHEMA,
 } from './support/owned-test-schema';
+import {
+  addVillageHttpFixturePrincipal,
+  issueVillageHttpContributorFixture,
+} from './support/village-http-contributor-fixture';
 
 @Module({})
 class IsolatedDatabaseModule {}
@@ -95,15 +99,6 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
     return call.send(payload as object);
   };
 
-  async function addPrincipal(): Promise<string> {
-    const id = randomUUID();
-    await source.query(
-      'INSERT INTO iam_principal(id, kind, disabled) VALUES ($1, $2, false)',
-      [id, 'human'],
-    );
-    return id;
-  }
-
   beforeAll(async () => {
     if (existsSync('.env')) process.loadEnvFile('.env');
     if (
@@ -136,30 +131,17 @@ describe('Village protected HTTP on real PostgreSQL (synthetic identities)', () 
       DATABASE_MIGRATIONS.length - 2,
     );
 
-    grantedId = await addPrincipal();
-    const ungrantedId = await addPrincipal();
-    await source.query(
-      `INSERT INTO iam_authority
-        (id, "principalId", responsibility, operation, permission, "informationType",
-          scope, "validFrom", "expiresAt", revoked)
-       VALUES ($1, $2, 'Contributor', 'Create Village Information', 'W',
-         'Village Information', $3::jsonb, $4, $5, false)`,
-      [
-        randomUUID(),
-        grantedId,
-        JSON.stringify({
-          kind: 'creation',
-          authorityScope: 'synthetic-http-scope',
-        }),
-        new Date(Date.now() - 1000),
-        new Date(Date.now() + 300000),
-      ],
+    const contributor = await issueVillageHttpContributorFixture(
+      source,
+      300000,
     );
+    grantedId = contributor.principalId;
+    grantedToken = contributor.token;
+    const ungrantedId = await addVillageHttpFixturePrincipal(source);
     const issuer = new SessionIssuer(
       new IdentityStore(source, new IdentityUnitOfWork(source)),
       () => true,
     );
-    grantedToken = (await issuer.issue(grantedId, 300000)).token;
     ungrantedToken = (await issuer.issue(ungrantedId, 300000)).token;
 
     const compiled = await Test.createTestingModule({
