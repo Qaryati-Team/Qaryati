@@ -292,6 +292,55 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
     ).toEqual([{ meaning_revision: '1' }]);
   });
 
+  it('rejects a substituted Knowledge Citation SourceId and rolls back all staged rows even if caught', async () => {
+    const claim = KnowledgeClaimId.from(`synthetic:d11:source-mismatch:${randomUUID()}`);
+    const eventId = `synthetic:d11:source-mismatch:${randomUUID()}`;
+    let caught = false;
+    await expect(
+      work.run(async (tx) => {
+        const manager = work.manager(tx);
+        await insertClaim(manager, claim);
+        await initializePointer(manager, claim);
+        await insertCitation(manager, claim, eventId, SYNTHETIC_AUTHOR);
+        audit.bindCitationActor(tx, author);
+        try {
+          await audit.appendKnowledge(
+            {
+              kind: 'knowledge',
+              claimId: claim,
+              meaningRevision: 1,
+              villageId: village,
+            },
+            {
+              ...evidence(eventId, SYNTHETIC_AUTHOR),
+              sourceId: SourceId.from('synthetic:d11:substituted-source'),
+            },
+            tx,
+          );
+        } catch {
+          caught = true;
+        }
+      }),
+    ).rejects.toThrow();
+    expect(caught).toBe(true);
+    for (const table of [
+      'knowledge_claim',
+      'knowledge_revision',
+      'knowledge_current_meaning',
+      'knowledge_citation_head',
+      'knowledge_citation_event',
+      'knowledge_d11_audit_event',
+    ]) {
+      const field = table === 'knowledge_claim' ? 'id' : 'claim_id';
+      expect(
+        await source.query(
+          `SELECT count(*)::int AS count FROM ${table} WHERE ${field}=$1`,
+          [claim.value],
+        ),
+      ).toEqual([{ count: 0 }]);
+    }
+  });
+
   it.each(['missing', 'wrong-revision', 'other-claim'] as const)(
     'rolls back Claim, revision, pointer, Citation/head and D11 on caught %s creation pointer failure',
     async (mode) => {
