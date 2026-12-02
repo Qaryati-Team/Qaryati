@@ -805,7 +805,7 @@ lock protocol requires the Project Lead's specified joint agreement among
 Members 1, 2 and 3. Member 4 separately owns typed Audit and its integration;
 that ownership does not replace the required lock-protocol agreement.
 
-### Verified published CI at 26df7be
+### Historical verified published CI at 26df7be
 
 Independently inspected read-only job metadata and logs:
 
@@ -841,3 +841,88 @@ The Writer remains **UNREGISTERED / SYNTHETIC-ONLY**. Real U01/U02/U04, D16,
 lifecycle/Audit provider composition, global pointer protocol, cross-member
 integration, fresh published checks and reviewer approval remain delivery or
 activation gates. Issue #28 stays open. No commit, push, merge or remote action.
+
+## Post-#131/#135 integration checkpoint - December 2, 2026
+
+Evidence captured during the human-started synchronization of published head
+**70435dd1c1dfc67f26db88e48b8b7221f67a86f3** with reviewed main
+**4fd80a78026c81dd0079b935d7867930c8c03352**. This records the resolved
+working tree, not a fabricated resulting commit SHA or a continuously updated
+PR status. It supersedes earlier current-status statements for this checkpoint.
+[Ahmad's synchronization request](https://github.com/Qaryati-Team/Qaryati/pull/138#issuecomment-7339177198)
+and [evidence review](https://github.com/Qaryati-Team/Qaryati/pull/138#pullrequestreview-6145692112)
+require preservation/recounting of the combined gates and exact-head validation.
+No human approval or operational readiness is claimed.
+
+### Historical hosted evidence at the previous published head
+
+[Backend run 46669027768](https://github.com/Qaryati-Team/Qaryati/actions/runs/46669027768)
+and [Village run 46669028431](https://github.com/Qaryati-Team/Qaryati/actions/runs/46669028431)
+independently report completed/successful for
+**70435dd1c1dfc67f26db88e48b8b7221f67a86f3**. The reviewer confirms **4/4
+successful jobs**, **1940/1940 Jest across 54 suites**, **237/237 dedicated
+PostgreSQL**, including **38/38 Writer** (SEC-02 160, Reservation 54,
+Initial Admission 16, Village Read 7). Dedicated jobs verify the exact head;
+quality uses its associated merge tree. These historical results do not validate
+the resolved synchronized tree or a subsequent documentation commit.
+
+### CI reconciliation and source verification
+
+The workflow resolution combines both sides rather than choosing one: all
+main suite paths/titles and Writer's complete 38-title gate are retained.
+SEC-02 requires **9 suites / 207 passing tests**:
+17 Knowledge Creation + 34 Population Authorization + 22 Population Citation +
+5 cross-component + 34 Current Meaning + 10 Revision Preparation +
+27 Initial Citation + 20 Protected Evidence + 38 Material Revision Writer.
+Add **54 Reservation**, **16 Initial Admission**, **7 Village Read**:
+**284 dedicated PostgreSQL tests**. Member 4's general Population D11 Audit
+profile remains separate. All suite counts and required titles were compared
+against actual Jest discovery; both pre-merge verifier title inventories were
+preserved. Existing exact-head verification, process/report status validation,
+zero-failure/skip/pending/todo enforcement, restricted-role isolation, masked
+credentials, cleanup and other jobs remain intact. No #144/#145 code is imported.
+
+### Preserved bounded implementation
+
+Writer code/tests are unchanged from the previous published head. The Writer
+retains original authority decisions and the same owning IdentityUnitOfWork,
+shared claim locking, fresh locked lifecycle/current-pointer validation,
+expected-current CAS and safe monotonic successor allocation. The claim-wide
+locked evidence watermark is separate from meaning revision/assessment snapshot;
+Citation events keep exact retained revision membership and sequential head CAS.
+Typed Knowledge/Citation Audit and pointer advancement share the transaction;
+SEC-02 final checks and caught-failure poisoning preserve atomic rollback.
+No new lock protocol is introduced. Merged #131/#135, Audit and Member 2
+Population History files match main. The five-decision matrix above is retained;
+global ABA remains **PARTIAL**, not a system-wide guarantee.
+
+The separate Knowledge D11 provider-level SourceId equality concern remains
+Member 4/#28/#29 coordination; no reachable mismatch was demonstrated in this
+bounded Writer path. Population Audit hardening does not fix Knowledge Audit.
+No Audit provider or other member's implementation was modified here.
+
+### Validation captured for the resolved working tree
+
+Full Jest: **2081/2081 PASS across 57 suites**, zero failures/skips,
+**117.257 seconds**. Typecheck, build and ESLint: **PASS**. Workflow YAML, **9 Bash / 2 embedded
+JavaScript blocks: PASS**. Strict verifier **1 positive / 17 negative fixtures
+PASS**: missing suites/reports, incorrect counts, failed status, missing/duplicate
+titles, SHA mismatch and regression gates are enforced. No production providers
+or authorities are supplied by these synthetic verifier fixtures.
+
+Focused PostgreSQL discovery found **38 SKIPPED, zero executed**, one skipped
+suite, **29.817 seconds**, because authorized credentials/opt-in were unavailable.
+Fresh PostgreSQL behavior is **NOT EXECUTED** here; historical 38/38 results are
+not a rerun of this synchronized tree. The operator can execute the unchanged
+suite with CITATION_TEST_ALLOW_SCHEMA=true, CITATION_TEST_DB_USER=qaryati_test_user
+and securely supplied CITATION_TEST_DB_PASSWORD against the existing isolated
+127.0.0.1:5432/qaryati_src02_test database only.
+
+The committed document records this implementation checkpoint. Exact resulting
+published-head hosted results belong in the PR description and GitHub Actions;
+they are not inferred from older checks and do not require recursive document
+updates solely to chase its own SHA. Human approval is a separate decision.
+Keep the Writer **UNREGISTERED / SYNTHETIC-ONLY**; real U01/U02/U04, trusted D16,
+full lifecycle/Audit composition, global pointer/ABA protocol and cross-member
+activation conditions remain unchanged. No runtime registration, migration,
+operational grants or Issue #28 closure. Four stashes remain preserved.

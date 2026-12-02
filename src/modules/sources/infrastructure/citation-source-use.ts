@@ -14,6 +14,7 @@ import {
   CitationSourceUse,
   CitationSourceUseBinding,
   CitationSourceUseDecisionProvider,
+  CitationSourceUseParticipation,
   citationData,
   citationTarget,
 } from '../application/citation-source-use.ports';
@@ -38,6 +39,24 @@ export class TransactionalCitationSourceUse implements CitationSourceUse {
     principal: TrustedPrincipal,
     tx: TransactionContext,
   ): Promise<boolean> {
+    try {
+      const prepared = await this.participate(sourceId, raw, principal, tx);
+      if (!prepared) return false;
+      this.work.registerAuthorization(tx, prepared.recheck);
+      return true;
+    } catch {
+      this.poison(tx);
+      return false;
+    }
+  }
+  /** Business-phase only. Reuses #106 checks; registration belongs to the host,
+   * avoiding a duplicate final callback when Population consumes the recheck. */
+  async participate(
+    sourceId: SourceId,
+    raw: EvidenceTarget,
+    principal: TrustedPrincipal,
+    tx: TransactionContext,
+  ): Promise<CitationSourceUseParticipation | undefined> {
     try {
       const manager = this.work.manager(tx);
       const runner = manager.queryRunner;
@@ -123,11 +142,10 @@ export class TransactionalCitationSourceUse implements CitationSourceUse {
         }
       };
       await check();
-      this.work.registerAuthorization(tx, check);
-      return true;
+      return Object.freeze({ binding, recheck: check });
     } catch {
       this.poison(tx);
-      return false;
+      return undefined;
     }
   }
   private poison(tx: TransactionContext) {
