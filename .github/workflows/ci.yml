@@ -185,6 +185,9 @@ jobs:
             test/knowledge-citation-cross-component.integration.ts \
             test/current-meaning-provider.integration.ts \
             test/knowledge-material-revision-preparation.integration.ts \
+            test/initial-population-citation-participation.integration.ts \
+            test/initial-population-protected-evidence.integration.ts \
+            test/knowledge-material-revision-integration.integration.ts \
             --verbose --json --outputFile="$SEC02_JEST_REPORT" || jest_status=$?
           export SEC02_JEST_STATUS="$jest_status"
           POP_INITIAL_JEST_REPORT="$(mktemp "$RUNNER_TEMP/pop-initial-jest.XXXXXX.json")"
@@ -201,6 +204,20 @@ jobs:
             npm run test:integration -- --runTestsByPath test/population-reservation.integration.ts \
             --verbose --json --outputFile="$RESERVATION_JEST_REPORT" || reservation_status=$?
           export RESERVATION_JEST_STATUS="$reservation_status"
+          KNOWLEDGE_READ_JEST_REPORT="$(mktemp "$RUNNER_TEMP/knowledge-read-jest.XXXXXX.json")"
+          export KNOWLEDGE_READ_JEST_REPORT
+          knowledge_read_status=0
+          KNOWLEDGE_TEST_ALLOW_SCHEMA=true \
+            npm run test:integration -- --runTestsByPath test/knowledge-read-http.integration.ts \
+            --verbose --json --outputFile="$KNOWLEDGE_READ_JEST_REPORT" || knowledge_read_status=$?
+          export KNOWLEDGE_READ_JEST_STATUS="$knowledge_read_status"
+          KNOWLEDGE_CREATE_HTTP_JEST_REPORT="$(mktemp "$RUNNER_TEMP/knowledge-create-http-jest.XXXXXX.json")"
+          export KNOWLEDGE_CREATE_HTTP_JEST_REPORT
+          knowledge_create_http_status=0
+          CITATION_TEST_ALLOW_SCHEMA=true \
+            npm run test:integration -- --runTestsByPath test/knowledge-create-http.integration.ts \
+            --verbose --json --outputFile="$KNOWLEDGE_CREATE_HTTP_JEST_REPORT" || knowledge_create_http_status=$?
+          export KNOWLEDGE_CREATE_HTTP_JEST_STATUS="$knowledge_create_http_status"
           # Independently reject disabled opt-in, missing tests, partial runs,
           # skips/todos and a wrong file, even if Jest's exit code is zero.
           node <<'NODE'
@@ -235,7 +252,7 @@ jobs:
               assert.equal(matches[0].status, 'passed', title);
             }
           }
-          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 6, 122);
+          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 9, 215);
           verifySuite(sec02, 'test/knowledge-creation-integration.integration.ts', 17, [
             'SEC-02 rolls back all integrated writes when Knowledge W expires before final authorization',
             'SEC-02 rolls back all integrated writes when Source Attribution W expires before final authorization',
@@ -287,6 +304,105 @@ jobs:
             'SEC-02 current-revocation rejects after preparation and rolls back staged test effects',
             'serializes two preparation owners through the actual claim row with observed PostgreSQL blockers',
           ]);
+          verifySuite(sec02, 'test/initial-population-citation-participation.integration.ts', 27, [
+            'rejects a different valid SourceId after real Citation and Audit staging and rolls back despite a caught Audit failure',
+            'commits native initial Citation and separate real typed Audits with staged rows invisible outside the physical owner',
+            'missing actor-binding capability denies before reservation and protected Source reads with durable state unchanged',
+            'real Audit rejects forged actor binding through the application port after observation staging and rolls back',
+            'real Audit rejects substituted actor binding through the application port after observation staging and rolls back',
+            'commits with an equivalent distinct reservation binding and canonical initial Source-use ownership',
+            'rolls back observation Citation head and typed Audit on source-denied',
+            'rolls back observation Citation head and typed Audit on source-revoked',
+            'rolls back observation Citation head and typed Audit on source-expired',
+            'rolls back observation Citation head and typed Audit on final-source-sql',
+            'rolls back observation Citation head and typed Audit on citation-audit',
+            'rolls back observation Citation head and typed Audit on admission-audit',
+            'rolls back observation Citation head and typed Audit on caught-sql',
+            'rolls back observation Citation head and typed Audit on missing-assessment',
+            'denies village-only Source Attribution authority before protected Source-use',
+            'denies population-only Source Attribution authority before protected Source-use',
+            'SEC-02 revocation after staged real Audits rejects and rolls back the IAM mutation',
+            'replay conflicts without changing the committed immutable observation Citation or Audits',
+            'rejects initial zero-version CAS against a real staged event and head and rolls back both streams',
+            'PA-08 retains the exact trusted evidence snapshot through assessment and actual stored receipt',
+            'rejects append before the exact prepared observation exists without creating evidence or Audit',
+            'independent connections block on the native observation and reject the losing initial writer without leaking partial effects',
+            'PA-08 substituted evidence recognition rejects after staged writes and rolls back',
+            'PA-08 rejects a substituted receipt after real initial Citation and typed Audits are staged',
+            'rejects copied-preparation and rolls back participant failure',
+            'rejects wrong-village and rolls back participant failure',
+            'rejects duplicate-append and rolls back participant failure',
+          ]);
+          verifySuite(sec02, 'test/initial-population-protected-evidence.integration.ts', 20, [
+            "revocation of assessorValid during recognition rolls back staged effects even after a caught recheck",
+            "revocation of sourceValid during recognition rolls back staged effects even after a caught recheck",
+            "revocation of readValid during recognition rolls back staged effects even after a caught recheck",
+            "captures and revalidates original evidence on the same physical owner without new locks or final registrations",
+            "denied sourceAllowed prevents protected content access and rolls back staged marker",
+            "denied readAllowed prevents protected content access and rolls back staged marker",
+            "rejects copy evidence after capture and rolls back durable staged effects",
+            "rejects version evidence after capture and rolls back durable staged effects",
+            "rejects integrity evidence after capture and rolls back durable staged effects",
+            "rejects custody evidence after capture and rolls back durable staged effects",
+            "final sourceValid revocation rejects after successful capture and rolls back marker",
+            "final readValid revocation rejects after successful capture and rolls back marker",
+            "final contentValid revocation rejects after successful capture and rolls back marker",
+            "detects a swallowed SQL error in final content recognition after deferred constraints and rolls back",
+            "a required content SQL error is sanitized and poisons the owner despite a caught preparation result",
+            "rejects cross-transaction reuse and rolls back only the independently verified invoking owner",
+            "final recognition rejects internal integrityProof invalidation without replacing its reference and rolls back",
+            "final recognition rejects internal custodyProof invalidation without replacing its reference and rolls back",
+            "closed owner cannot reuse a committed protected snapshot",
+            "known source period surfaces clarification for an unknown candidate and prevents marker commit",
+          ]);
+          verifySuite(sec02, 'test/knowledge-material-revision-integration.integration.ts', 46, [
+            "revision HTTP rejects stale and retains the complete committed snapshot",
+            "revision HTTP rejects wrong-village and retains the complete committed snapshot",
+            "revision HTTP rejects wrong-claim and retains the complete committed snapshot",
+            "revision HTTP rejects knowledge-denied and retains the complete committed snapshot",
+            "revision HTTP rejects source-denied and retains the complete committed snapshot",
+            "revision HTTP rejects audit-failed and retains the complete committed snapshot",
+            "revision HTTP withholds success until the actual PostgreSQL commit completes",
+            'revises through authenticated HTTP with the existing writer and retained citation history',
+            "commits exact new revision evidence real typed Audits and pointer in one physical transaction preserving all retained history",
+            "missing transition prevents the writer from committing",
+            "missing lifecycle prevents the writer from committing",
+            "missing admission prevents the writer from committing",
+            "missing sourceUse prevents the writer from committing",
+            "missing currentAuthority prevents the writer from committing",
+            "denied sourceAllowed preserves committed history",
+            "denied transitionAllowed preserves committed history",
+            "denied lifecycleAllowed preserves committed history",
+            "denied reviewAllowed preserves committed history",
+            "missing independent IAM grant 0 prevents revision writes",
+            "missing independent IAM grant 1 prevents revision writes",
+            "final authorization rolls back all actual staged writes on source-revoked",
+            "final authorization rolls back all actual staged writes on source-expired",
+            "final authorization rolls back all actual staged writes on D16",
+            "final authorization rolls back all actual staged writes on transition",
+            "final authorization rolls back all actual staged writes on lifecycle",
+            "final authorization rolls back all actual staged writes on grant-expired",
+            "final authorization rolls back all actual staged writes on caught-sql",
+            "final authorization rolls back all actual staged writes on caught-review-sql",
+            "rejects invalid claim state without changing committed records",
+            "rejects invalid village state without changing committed records",
+            "rejects invalid shared state without changing committed records",
+            "rejects invalid pointer state without changing committed records",
+            "rejects invalid stale state without changing committed records",
+            "rejects invalid collision state without changing committed records",
+            "rejects invalid substitution state without changing committed records",
+            "actual required KnowledgeMeaningRevised Audit SQL failure rolls back revision head event and pointer",
+            "actual required KnowledgeCitationEvidenceAppended Audit SQL failure rolls back revision head event and pointer",
+            "deferred stream inconsistency rejects before final authority and rolls back staged typed Audits",
+            "replay and stale expected-current do not append a second revision",
+            "selects the explicit pointer rather than highest retained revision and preserves later retained history",
+            "rejects safe-integer revision exhaustion without allocation or retry",
+            "retains competing historical sources and continues sequential new-revision CAS without resetting the head",
+            "rejects a locked evidence snapshot CAS conflict and rolls back synthetic conflicting stream effects",
+            "serializes retirement-first with actual Retirement persistence and explicit current reentry",
+            "serializes revision-first with actual Retirement persistence and explicit current reentry",
+            "two connections serialize revision writers on the claim with observed blocker PIDs and retain only the winner",
+          ]);
           const initial = verifyReport('Population initial admission', process.env.POP_INITIAL_JEST_REPORT,
             process.env.POP_INITIAL_JEST_STATUS, 1, 16);
           verifySuite(initial, 'test/population-initial-admission.integration.ts', 16, [
@@ -307,17 +423,19 @@ jobs:
             'rolls back PA-08 when the final assessment participant catches a SQL failure',
             'serializes two attempts on one reservation and returns success only after commit',
           ]);
-          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10 passed; total 122/122; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10, Initial Population Citation participation 27/27, Protected Population Evidence 20/20, Material Revision Writer 46/46 passed; total 215/215; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
           const initialEvidence = 'Population initial admission PostgreSQL: 16/16 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(initialEvidence);
           const reservation = verifyReport('Population reservation', process.env.RESERVATION_JEST_REPORT,
-            process.env.RESERVATION_JEST_STATUS, 1, 54);
-          verifySuite(reservation, 'test/population-reservation.integration.ts', 54, [
+            process.env.RESERVATION_JEST_STATUS, 1, 58);
+          verifySuite(reservation, 'test/population-reservation.integration.ts', 58, [
             'commits the original grant, observation, heads, distinct real D11 events and exact consumption once',
             'protects the reserved ObservationId from insertion without owning consumption',
             'rolls back grant and reservation on required issuance Audit failure',
             'revokes the exact original grant and preserves unrelated authority and Audit provenance',
+            'rejects absent independent revocation proof and rolls back both state transitions',
+            'rejects forged revocation approver, reference, delegation and expiry via direct SQL guard',
             'rolls back reservation revocation when its required Audit fails',
             'rolls back reservation, original grant and Audit when final revocation authorization fails',
             'rejects direct SQL reservation revocation while the exact original grant is active',
@@ -345,8 +463,48 @@ jobs:
             'rejects direct SQL insertion with mismatched or invalid approval expiry',
             'rejects direct SQL consumption with an independently revoked original grant',
           ]);
-          const reservationEvidence = 'Population reservation PostgreSQL: 54/54 passed in exactly one suite; 0 failed/skipped/pending/todo.';
+          const reservationEvidence = 'Population reservation PostgreSQL: 58/58 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(reservationEvidence);
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n`);
+          const knowledgeRead = verifyReport('Knowledge read HTTP', process.env.KNOWLEDGE_READ_JEST_REPORT,
+            process.env.KNOWLEDGE_READ_JEST_STATUS, 1, 13);
+          verifySuite(knowledgeRead, 'test/knowledge-read-http.integration.ts', 13, [
+            'retrieves current pointer instead of highest retained revision with pagination',
+            'filters and retrieves detail with exact Village association',
+            'does not fall back when the authoritative pointer is absent',
+            'conceals retired private unknown and rights-denied records from detail filters and pagination',
+            'unavailable classification fails closed before protected selection',
+            'unavailable rights fails closed before protected selection',
+            'rejects classification loss during actual retrieval without releasing data or cursors',
+            'rejects rights loss during actual retrieval without releasing data or cursors',
+            'rejects lifecycle loss during actual retrieval without releasing data or cursors',
+            'denies before any Knowledge retrieval and excludes unclassified statement records',
+            'fresh final authority rejects a separately committed revocation before collection disclosure',
+            'fresh final authority rejects a separately committed revocation before detail disclosure',
+            'returns one captured page snapshot while final authority sees fresh state after concurrent pointer changes',
+          ]);
+          const knowledgeReadEvidence = 'Knowledge read HTTP PostgreSQL: 13/13 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 324.';
+          console.log(knowledgeReadEvidence);
+          const knowledgeCreateHttp = verifyReport('Knowledge creation HTTP', process.env.KNOWLEDGE_CREATE_HTTP_JEST_REPORT,
+            process.env.KNOWLEDGE_CREATE_HTTP_JEST_STATUS, 1, 15);
+          verifySuite(knowledgeCreateHttp, 'test/knowledge-create-http.integration.ts', 15, [
+            'commits native claim revision Village initial Citations head and real typed Audits through HTTP',
+            'rejects knowledge without any partial HTTP creation',
+            'rejects attribution without any partial HTTP creation',
+            'rejects village without any partial HTTP creation',
+            'rejects source-use without any partial HTTP creation',
+            'rejects admission without any partial HTTP creation',
+            'rejects missing-audit without any partial HTTP creation',
+            'rejects audit without any partial HTTP creation',
+            'rejects sql without any partial HTTP creation',
+            'rejects expiry without any partial HTTP creation',
+            'rejects final-admission without any partial HTTP creation',
+            'rejects revocation without any partial HTTP creation',
+            'rejects pointer-sql without any partial HTTP creation',
+            'rejects pointer-duplicate without any partial HTTP creation',
+            'withholds the HTTP success receipt until actual PostgreSQL commit completes',
+          ]);
+          const knowledgeCreateHttpEvidence = 'Knowledge creation HTTP PostgreSQL: 15/15 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 324.';
+          console.log(knowledgeCreateHttpEvidence);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n${knowledgeReadEvidence}\n${knowledgeCreateHttpEvidence}\n`);
           NODE
           exit "$population_status"

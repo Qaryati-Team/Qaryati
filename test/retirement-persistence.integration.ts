@@ -5,6 +5,8 @@ import type {
   TrustedPrincipal,
 } from '../src/common/application/security-context';
 import { DATABASE_MIGRATIONS } from '../src/database/database-options';
+import { KnowledgeRetirementD11Audit1795930000000 } from '../src/modules/audit/infrastructure/knowledge-retirement-d11-audit.migration';
+import { PostgresKnowledgeRetirementD11Audit } from '../src/modules/audit/infrastructure/postgres-knowledge-retirement-d11-audit';
 import {
   AuthenticationService,
   SessionIssuer,
@@ -69,6 +71,7 @@ integration(
     let work: IdentityUnitOfWork;
     let auth: AuthenticationService;
     let store: PostgresRetirementStore;
+    let audit: PostgresKnowledgeRetirementD11Audit;
     let principal: TrustedPrincipal;
     let claim: KnowledgeClaimId;
 
@@ -111,6 +114,7 @@ integration(
           KnowledgeStorage1795160000000,
           KnowledgeRetirement1795530000000,
           KnowledgeCurrentMeaning1795700000000,
+          KnowledgeRetirementD11Audit1795930000000,
         ],
         extra: {
           options: `-c search_path=${schema}`,
@@ -119,7 +123,7 @@ integration(
         },
       }).initialize();
       expect(await source.runMigrations()).toHaveLength(
-        DATABASE_MIGRATIONS.length + 3,
+        DATABASE_MIGRATIONS.length + 4,
       );
       expect(await source.runMigrations()).toHaveLength(0);
       work = new IdentityUnitOfWork(source);
@@ -157,6 +161,7 @@ integration(
       });
       const identity = new IdentityStore(source, work);
       auth = new AuthenticationService(identity);
+      audit = new PostgresKnowledgeRetirementD11Audit(auth, work);
       const session = await new SessionIssuer(identity, () => true).issue(
         actorId,
         300000,
@@ -314,6 +319,145 @@ integration(
       ]);
     });
 
+    it('persists one real typed KnowledgeRetired event in the same transaction', async () => {
+      await work.run(async (tx) => {
+        const loaded = await store.loadLocked(village, claim, tx);
+        if (loaded.status !== 'current') throw new Error('Missing claim.');
+        const reason = 'Synthetic required retirement D11';
+        await store.markRetired(loaded.target, reason, principal, tx);
+        await audit.append(loaded.target, reason, principal, tx);
+      });
+      expect(await rows()).toHaveLength(1);
+      expect(
+        await source.query(
+          `SELECT action, retired_claim_id, village_id, meaning_revision,
+               actor_id, reason, occurred_at
+             FROM knowledge_retirement_d11_audit_event WHERE retired_claim_id=$1`,
+          [claim.value],
+        ),
+      ).toMatchObject([
+        {
+          action: 'KnowledgeRetired',
+          retired_claim_id: claim.value,
+          village_id: village.value,
+          meaning_revision: '1',
+          actor_id: actorId,
+          reason: 'Synthetic required retirement D11',
+          occurred_at: expect.any(Date),
+        },
+      ]);
+      expect(
+        await source.query(
+          'SELECT count(*) FROM knowledge_revision WHERE claim_id=$1',
+          [claim.value],
+        ),
+      ).toEqual([{ count: '1' }]);
+    });
+
+    it.each(['wrong actor', 'wrong reason', 'duplicate append'] as const)(
+      'rolls back caught real KnowledgeRetired D11 %s denial and the retirement row',
+      async (kind) => {
+        await expect(
+          work.run(async (tx) => {
+            const loaded = await store.loadLocked(village, claim, tx);
+            if (loaded.status !== 'current') throw new Error('Missing claim.');
+            const reason = 'Synthetic atomic retirement';
+            await store.markRetired(loaded.target, reason, principal, tx);
+            if (kind === 'duplicate append')
+              await audit.append(loaded.target, reason, principal, tx);
+            try {
+              await audit.append(
+                loaded.target,
+                kind === 'wrong reason' ? 'Forged different reason' : reason,
+                kind === 'wrong actor'
+                  ? (Object.freeze({}) as TrustedPrincipal)
+                  : principal,
+                tx,
+              );
+            } catch {
+              // Required Audit failure must poison the owning transaction.
+            }
+          }),
+        ).rejects.toThrow();
+        expect(await rows()).toEqual([]);
+        expect(
+          await source.query(
+            'SELECT id FROM knowledge_retirement_d11_audit_event WHERE retired_claim_id=$1',
+            [claim.value],
+          ),
+        ).toEqual([]);
+      },
+    );
+
+    it.each(['UPDATE', 'DELETE', 'TRUNCATE'] as const)(
+      'rejects %s of actual retirement D11 Audit and retains history',
+      async (operation) => {
+        await work.run(async (tx) => {
+          const loaded = await store.loadLocked(village, claim, tx);
+          if (loaded.status !== 'current') throw new Error('Missing claim.');
+          await store.markRetired(
+            loaded.target,
+            'Synthetic D11 retention',
+            principal,
+            tx,
+          );
+          await audit.append(
+            loaded.target,
+            'Synthetic D11 retention',
+            principal,
+            tx,
+          );
+        });
+        const sql =
+          operation === 'UPDATE'
+            ? "UPDATE knowledge_retirement_d11_audit_event SET reason='tampered'"
+            : operation === 'DELETE'
+              ? 'DELETE FROM knowledge_retirement_d11_audit_event'
+              : 'TRUNCATE knowledge_retirement_d11_audit_event';
+        await expect(source.query(sql)).rejects.toMatchObject({
+          driverError: { code: '55000' },
+        });
+        expect(await rows()).toHaveLength(1);
+        expect(
+          await source.query(
+            'SELECT action FROM knowledge_retirement_d11_audit_event WHERE retired_claim_id=$1',
+            [claim.value],
+          ),
+        ).toEqual([{ action: 'KnowledgeRetired' }]);
+      },
+    );
+
+    it('refuses late Audit append after retirement commit', async () => {
+      const reason = 'Synthetic already committed retirement';
+      await retire(reason);
+      await expect(
+        work.run(async (tx) => {
+          const loaded = await store.loadLocked(village, claim, tx);
+          if (loaded.status !== 'current') throw new Error('Missing claim.');
+          await audit.append(loaded.target, reason, principal, tx);
+        }),
+      ).rejects.toThrow('Required KnowledgeRetired D11 Audit failed.');
+      expect(await rows()).toHaveLength(1);
+      expect(
+        await source.query(
+          'SELECT id FROM knowledge_retirement_d11_audit_event WHERE retired_claim_id=$1',
+          [claim.value],
+        ),
+      ).toEqual([]);
+    });
+
+    it('rejects direct SQL Audit without persisted retirement', async () => {
+      await expect(
+        source.query(
+          `INSERT INTO knowledge_retirement_d11_audit_event
+           (id,action,retired_claim_id,village_id,meaning_revision,actor_id,reason)
+           VALUES ($1,'KnowledgeRetired',$2,$3,1,$4,'Forged event')`,
+          [randomUUID(), claim.value, village.value, actorId],
+        ),
+      ).rejects.toMatchObject({ driverError: { code: '23503' } });
+      expect(await rows()).toEqual([]);
+    });
+
     it.each(['UPDATE', 'DELETE', 'TRUNCATE'])(
       'rejects %s of immutable retirement evidence',
       async (operation) => {
@@ -325,7 +469,7 @@ integration(
               ? 'DELETE FROM knowledge_retirement'
               : 'TRUNCATE knowledge_retirement';
         await expect(source.query(sql)).rejects.toMatchObject({
-          driverError: { code: '55000' },
+          driverError: { code: operation === 'TRUNCATE' ? '0A000' : '55000' },
         });
         expect(await rows()).toHaveLength(1);
       },
