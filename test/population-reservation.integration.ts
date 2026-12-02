@@ -8,6 +8,8 @@ import type {
 import { DATABASE_MIGRATIONS } from '../src/database/database-options';
 import { PopulationD11Audit1795820000000 } from '../src/modules/audit/infrastructure/population-d11-audit.migration';
 import { PostgresPopulationD11Audit } from '../src/modules/audit/infrastructure/postgres-population-d11-audit';
+import { PopulationReservationD11Audit1795920000000 } from '../src/modules/audit/infrastructure/population-reservation-d11-audit.migration';
+import { PostgresPopulationReservationD11Audit } from '../src/modules/audit/infrastructure/postgres-population-reservation-d11-audit';
 import {
   AuthenticationService,
   SessionIssuer,
@@ -174,6 +176,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         CitationEvidence1795340000000,
         PopulationD11Audit1795820000000,
         PopulationReservation1795900000000,
+        PopulationReservationD11Audit1795920000000,
       ],
       extra: {
         options: `-c search_path=${schema}`,
@@ -259,9 +262,15 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         operation: PopulationReservationAssignmentOperation,
       ) => number;
       readonly missingAudit?: boolean;
+      readonly realD11Audit?: boolean;
+      readonly skipRevocationProof?: boolean;
       readonly recheckAssignment?: () => boolean;
       readonly finalSourceUse?: () => boolean;
       readonly auditHook?: (
+        event: PopulationReservationAuditEvidence,
+        tx: TransactionContext,
+      ) => Promise<void>;
+      readonly beforeRealAudit?: (
         event: PopulationReservationAuditEvidence,
         tx: TransactionContext,
       ) => Promise<void>;
@@ -318,7 +327,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       });
     }
     const assignments: PopulationReservationAssignmentAuthority = {
-      async authorize(request) {
+      async authorize(request, tx) {
         approvalRequests.push(request.operation);
         if (
           options.denyAssignment ||
@@ -350,7 +359,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
           options.wrongRevokeApproval === 'different grant'
         )
           approvedRequest = { ...request, originalGrantId: randomUUID() };
-        return Object.freeze({
+        const approved = Object.freeze({
           request: approvedRequest,
           approverId: approver.id,
           approvalReference:
@@ -362,6 +371,31 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
           expiresAt:
             options.approvalExpiry?.(request.operation) ?? until.getTime(),
         });
+        if (
+          request.operation === 'revoke' &&
+          options.realD11Audit &&
+          !options.skipRevocationProof
+        ) {
+          // The independent assignment decision participant, not the Audit
+          // adapter, persists the fresh operation-specific authorization.
+          await work.manager(tx).query(
+            `INSERT INTO population_reservation_d11_revocation_approval
+              (reservation_id,original_grant_id,recipient_id,executor_id,
+               approver_id,approval_ref,delegation_ref,approval_expires_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+            [
+              request.reservationId,
+              request.originalGrantId,
+              request.recipientId,
+              request.executorId,
+              approved.approverId,
+              approved.approvalReference,
+              approved.delegationReference,
+              new Date(approved.expiresAt),
+            ],
+          );
+        }
+        return approved;
       },
       async recheck(approval) {
         return (
@@ -370,6 +404,10 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         );
       },
     };
+    const realD11 = new PostgresPopulationReservationD11Audit(
+      authentication,
+      work,
+    );
     const lifecycleAudit: PopulationReservationAudit = {
       async append(event, tx) {
         const actor = authentication.actor(event.actor);
@@ -385,6 +423,8 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
               actor.id,
             ],
           );
+        await options.beforeRealAudit?.(event, tx);
+        if (options.realD11Audit) await realD11.append(event, tx);
         await options.auditHook?.(event, tx);
         return true;
       },
@@ -636,7 +676,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
   }
 
   it('commits the original grant, observation, heads, distinct real D11 events and exact consumption once', async () => {
-    const f = await fixture();
+    const f = await fixture({ realD11Audit: true });
     const reserved = await f.issue();
     const original = await state(reserved);
     expect(original).toMatchObject(available);
@@ -651,9 +691,45 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       audit: 2,
       lifecycle: ['assignment', 'consumption', 'issuance'],
     });
+    const lifecycle = await source.query(
+      `SELECT action, original_grant_id, recipient_id, actor_id,
+        consumed_observation_id, occurred_at
+       FROM population_reservation_d11_audit_event
+       WHERE reservation_id=$1 ORDER BY action`,
+      [reserved.reservationId],
+    );
+    expect(lifecycle).toHaveLength(3);
+    expect(lifecycle.map((row: { action: string }) => row.action)).toEqual([
+      'PopulationReservationConsumed',
+      'PopulationReservationGrantAssigned',
+      'PopulationReservationIssued',
+    ]);
+    expect(
+      lifecycle.every(
+        (row: { original_grant_id: string }) =>
+          row.original_grant_id === original.grant,
+      ),
+    ).toBe(true);
+    expect(
+      lifecycle.every(
+        (row: { recipient_id: string }) => row.recipient_id === f.recipient.id,
+      ),
+    ).toBe(true);
+    expect(lifecycle[0]).toMatchObject({
+      actor_id: f.recipient.id,
+      consumed_observation_id: reserved.observationId.value,
+    });
+    expect(lifecycle[1].actor_id).toBe(f.executor.id);
+    expect(lifecycle[2].actor_id).toBe(f.executor.id);
     await expect(f.admit(reserved)).rejects.toMatchObject({
       outcome: 'not-authorized',
     });
+    expect(
+      await source.query(
+        'SELECT count(*) AS count FROM population_reservation_d11_audit_event WHERE reservation_id=$1',
+        [reserved.reservationId],
+      ),
+    ).toEqual([{ count: '3' }]);
   });
 
   it('persists the exact approval expiry separately from a shorter reservation lifetime', async () => {
@@ -934,7 +1010,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
   );
 
   it('revokes the exact original grant and preserves unrelated authority and Audit provenance', async () => {
-    const f = await fixture();
+    const f = await fixture({ realD11Audit: true });
     const reserved = await f.issue();
     const before = await state(reserved);
     const repository = source.getRepository(AuthorityEntity);
@@ -995,6 +1071,36 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         [reserved.reservationId],
       ),
     ).toEqual([{ grant_id: original.id, actor_id: f.executor.id }]);
+    const retained = await source.query(
+      `SELECT action, original_grant_id, actor_id, original_approver_id,
+         operation_approver_id, consumed_observation_id
+         FROM population_reservation_d11_audit_event
+         WHERE reservation_id=$1 ORDER BY action`,
+      [reserved.reservationId],
+    );
+    expect(retained).toHaveLength(3);
+    expect(retained.map((row: { action: string }) => row.action)).toEqual([
+      'PopulationReservationGrantAssigned',
+      'PopulationReservationIssued',
+      'PopulationReservationRevoked',
+    ]);
+    expect(retained[2]).toMatchObject({
+      action: 'PopulationReservationRevoked',
+      original_grant_id: original.id,
+      actor_id: f.executor.id,
+      original_approver_id: f.approver.id,
+      operation_approver_id: f.approver.id,
+      consumed_observation_id: null,
+    });
+    for (const sql of [
+      "UPDATE population_reservation_d11_audit_event SET reason='tamper'",
+      'DELETE FROM population_reservation_d11_audit_event',
+      'TRUNCATE population_reservation_d11_audit_event',
+    ]) {
+      await expect(source.query(sql)).rejects.toMatchObject({
+        driverError: { code: '55000' },
+      });
+    }
     await expect(evaluate()).rejects.toThrow('Authorization denied.');
     await expect(evaluateOriginalGrant()).rejects.toThrow(
       'Authorization denied.',
@@ -1022,8 +1128,212 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     });
   });
 
+  it.each(['mismatched grant', 'duplicate append'] as const)(
+    'rolls back a caught real D11 %s failure in the issuing transaction',
+    async (caseName) => {
+      let caught = false;
+      const f = await fixture({
+        realD11Audit: true,
+        auditHook: async (event, tx) => {
+          if (event.operation !== 'issuance') return;
+          const real = new PostgresPopulationReservationD11Audit(
+            authentication,
+            work,
+          );
+          try {
+            await real.append(
+              caseName === 'mismatched grant'
+                ? { ...event, originalGrantId: randomUUID() }
+                : event,
+              tx,
+            );
+          } catch {
+            caught = true;
+          }
+        },
+      });
+      const [auditBefore] = await source.query(
+        'SELECT count(*)::int AS count FROM population_reservation_d11_audit_event',
+      );
+      await expect(f.issue()).rejects.toThrow('Authorization denied.');
+      expect(caught).toBe(true);
+      expect(
+        await source.query(
+          'SELECT id FROM iam_population_reservation WHERE observation_id=$1',
+          [f.target.observationId.value],
+        ),
+      ).toEqual([]);
+      expect(
+        await source.query(
+          `SELECT id FROM iam_authority
+           WHERE "principalId"=$1 AND scope->>'objectId'=$2
+             AND operation='Maintain Source Attribution'`,
+          [f.recipient.id, f.target.observationId.value],
+        ),
+      ).toEqual([]);
+      expect(
+        await source.query(
+          'SELECT count(*)::int AS count FROM population_reservation_d11_audit_event',
+        ),
+      ).toEqual([auditBefore]);
+    },
+  );
+
+  it('rejects absent independent revocation proof and rolls back both state transitions', async () => {
+    const f = await fixture({
+      realD11Audit: true,
+      skipRevocationProof: true,
+    });
+    const reserved = await f.issue();
+    const before = await state(reserved);
+    await expect(
+      f.issuer.revoke(
+        f.executor.principal,
+        reserved.reservationId,
+        'Missing independent authorization proof',
+      ),
+    ).rejects.toThrow('Required Population reservation lifecycle D11 failed.');
+    expect(await state(reserved)).toEqual(before);
+    expect(
+      await source.query(
+        'SELECT reservation_id FROM population_reservation_d11_revocation_approval WHERE reservation_id=$1',
+        [reserved.reservationId],
+      ),
+    ).toEqual([]);
+    expect(
+      await source.query(
+        'SELECT action FROM population_reservation_d11_audit_event WHERE reservation_id=$1 ORDER BY action',
+        [reserved.reservationId],
+      ),
+    ).toEqual([
+      { action: 'PopulationReservationGrantAssigned' },
+      { action: 'PopulationReservationIssued' },
+    ]);
+  });
+
+  it('rejects forged revocation approver, reference, delegation and expiry via direct SQL guard', async () => {
+    const outsider = await principal();
+    let rejected = 0;
+    const f = await fixture({
+      realD11Audit: true,
+      beforeRealAudit: async (event, tx) => {
+        if (event.operation !== 'revocation') return;
+        const approval = event.approval;
+        const original = event.assignmentProvenance;
+        const actor = authentication.actor(event.actor);
+        if (!actor) throw new Error('Missing actor.');
+        const variants = [
+          {
+            approver: outsider.id,
+            reference: approval.approvalReference,
+            delegation: approval.delegationReference,
+            expiresAt: approval.expiresAt,
+          },
+          {
+            approver: approval.approverId,
+            reference: 'forged-fresh-reference',
+            delegation: approval.delegationReference,
+            expiresAt: approval.expiresAt,
+          },
+          {
+            approver: approval.approverId,
+            reference: approval.approvalReference,
+            delegation: 'forged-fresh-delegation',
+            expiresAt: approval.expiresAt,
+          },
+          {
+            approver: approval.approverId,
+            reference: approval.approvalReference,
+            delegation: approval.delegationReference,
+            expiresAt: approval.expiresAt - 1000,
+          },
+        ];
+        const sql = `INSERT INTO population_reservation_d11_audit_event (
+            id,action,reservation_id,original_grant_id,recipient_id,actor_id,
+            original_executor_id,original_approver_id,original_approval_ref,
+            original_delegation_ref,original_approval_expires_at,
+            operation_approver_id,operation_approval_ref,
+            operation_delegation_ref,operation_approval_expires_at,reason
+          ) VALUES (
+            $1,'PopulationReservationRevoked',$2,$3,$4,$5,$6,$7,$8,
+            $9,$10,$11,$12,$13,$14,$15
+          )`;
+        const manager = work.manager(tx);
+        for (const variant of variants) {
+          await manager.query('SAVEPOINT check_forged_revocation');
+          try {
+            await expect(
+              manager.query(sql, [
+                randomUUID(),
+                event.reservationId,
+                event.originalGrantId,
+                event.recipientId,
+                actor.id,
+                original.executorId,
+                original.approverId,
+                original.approvalReference,
+                original.delegationReference,
+                new Date(original.expiresAt),
+                variant.approver,
+                variant.reference,
+                variant.delegation,
+                new Date(variant.expiresAt),
+                'Forged SQL revocation evidence',
+              ]),
+            ).rejects.toMatchObject({ driverError: { code: '23503' } });
+            rejected++;
+          } finally {
+            await manager.query(
+              'ROLLBACK TO SAVEPOINT check_forged_revocation',
+            );
+            await manager.query('RELEASE SAVEPOINT check_forged_revocation');
+          }
+        }
+      },
+    });
+    const reserved = await f.issue();
+    await f.issuer.revoke(
+      f.executor.principal,
+      reserved.reservationId,
+      'Authorized revocation after forged SQL probes',
+    );
+    expect(rejected).toBe(4);
+    const proof = await source.query(
+      `SELECT executor_id,approver_id,approval_ref,delegation_ref,
+         approval_expires_at FROM population_reservation_d11_revocation_approval
+       WHERE reservation_id=$1`,
+      [reserved.reservationId],
+    );
+    const auditRows = await source.query(
+      `SELECT actor_id,operation_approver_id,operation_approval_ref,
+         operation_delegation_ref,operation_approval_expires_at
+       FROM population_reservation_d11_audit_event
+       WHERE reservation_id=$1 AND action='PopulationReservationRevoked'`,
+      [reserved.reservationId],
+    );
+    expect(proof).toHaveLength(1);
+    expect(auditRows).toHaveLength(1);
+    expect(auditRows[0]).toMatchObject({
+      actor_id: proof[0].executor_id,
+      operation_approver_id: proof[0].approver_id,
+      operation_approval_ref: proof[0].approval_ref,
+      operation_delegation_ref: proof[0].delegation_ref,
+      operation_approval_expires_at: proof[0].approval_expires_at,
+    });
+    for (const sql of [
+      "UPDATE population_reservation_d11_revocation_approval SET approval_ref='tamper'",
+      'DELETE FROM population_reservation_d11_revocation_approval',
+      'TRUNCATE population_reservation_d11_revocation_approval',
+    ]) {
+      await expect(source.query(sql)).rejects.toMatchObject({
+        driverError: { code: '55000' },
+      });
+    }
+  });
+
   it('rolls back reservation revocation when its required Audit fails', async () => {
     const f = await fixture({
+      realD11Audit: true,
       auditHook: async (event, tx) => {
         if (event.operation === 'revocation') {
           expect(await state(event, work.manager(tx))).toMatchObject({
@@ -1045,6 +1355,15 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       ),
     ).rejects.toThrow('Revocation Audit failure.');
     expect(await state(reserved)).toEqual(before);
+    expect(
+      await source.query(
+        'SELECT action FROM population_reservation_d11_audit_event WHERE reservation_id=$1 ORDER BY action',
+        [reserved.reservationId],
+      ),
+    ).toEqual([
+      { action: 'PopulationReservationGrantAssigned' },
+      { action: 'PopulationReservationIssued' },
+    ]);
   });
 
   it('rolls back reservation, original grant and Audit when final revocation authorization fails', async () => {
@@ -1272,7 +1591,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       source.query(
         'TRUNCATE iam_population_reservation, fixture_reservation_audit',
       ),
-    ).rejects.toMatchObject({ code: '55000' });
+    ).rejects.toMatchObject({ code: '0A000' });
     await f.issuer.revoke(
       f.executor.principal,
       reserved.reservationId,
@@ -1517,7 +1836,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
 
   it('serializes simultaneous issuance and rejects the fresh-snapshot loser', async () => {
     const h = hold('issuance');
-    const f = await fixture({ auditHook: h.auditHook });
+    const f = await fixture({ realD11Audit: true, auditHook: h.auditHook });
     const first = f.issue();
     void first.catch(() => undefined);
     let second: ReturnType<typeof f.issue> | undefined;
@@ -1537,7 +1856,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
 
   it('observes reservation row blocking for concurrent double consumption', async () => {
     const h = hold('consumption');
-    const f = await fixture({ auditHook: h.auditHook });
+    const f = await fixture({ realD11Audit: true, auditHook: h.auditHook });
     const reserved = await f.issue();
     const first = f.admit(reserved);
     void first.catch(() => undefined);
@@ -1562,7 +1881,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
 
   it('denies a waiting admission after reservation revocation commits first', async () => {
     const h = hold('revocation');
-    const f = await fixture({ auditHook: h.auditHook });
+    const f = await fixture({ realD11Audit: true, auditHook: h.auditHook });
     const reserved = await f.issue();
     const first = f.issuer.revoke(
       f.executor.principal,
@@ -1597,6 +1916,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     async (outcome) => {
       const h = hold('consumption');
       const f = await fixture({
+        realD11Audit: true,
         auditHook: async (event, tx) => {
           await h.auditHook(event, tx);
           if (event.operation === 'consumption' && outcome === 'rollback')
