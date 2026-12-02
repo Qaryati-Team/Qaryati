@@ -168,6 +168,36 @@ export class PostgresPopulationReservationD11Audit implements PopulationReservat
         };
       }
 
+      if (op === 'revocation' && approvalData) {
+        // The independently authorized revocation proof is persisted by the
+        // operation authority, not by this Audit writer. Require exact binding
+        // before appending, in addition to the DB-enforced INSERT trigger.
+        const proofs: { reservation_id: string }[] = await manager.query(
+          `SELECT reservation_id
+             FROM population_reservation_d11_revocation_approval
+            WHERE reservation_id=$1 AND original_grant_id=$2
+              AND recipient_id=$3 AND executor_id=$4
+              AND approver_id=$5 AND approval_ref=$6
+              AND delegation_ref=$7 AND approval_expires_at=$8
+              AND authorized_xact=pg_current_xact_id()`,
+          [
+            evidence.reservationId,
+            evidence.originalGrantId,
+            evidence.recipientId,
+            actor,
+            approvalData.approver,
+            approvalData.reference,
+            approvalData.delegation,
+            new Date(approvalData.expiresAt),
+          ],
+        );
+        if (
+          proofs.length !== 1 ||
+          proofs[0].reservation_id !== evidence.reservationId
+        )
+          throw new Error('Missing persisted fresh revocation approval');
+      }
+
       await manager.query(
         `INSERT INTO population_reservation_d11_audit_event (
            id, action, reservation_id, original_grant_id, recipient_id,
