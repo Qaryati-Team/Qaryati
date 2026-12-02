@@ -223,7 +223,7 @@ review remain pending. Current-pointer initialization and operational provider
 composition remain separate coordinated work. No new database run is required
 for this document-only finalization.
 
-## Synchronization and remaining lifecycle integration checkpoint - December 2, 2026
+## Historical synchronization and lifecycle integration checkpoint - December 2, 2026
 
 Evidence captured while reconciling the human-started merge of main
 **ad9b9124457af2d7a2484aee6ed1e7fd4f4dd6f0** into published head
@@ -338,3 +338,122 @@ Member 4 pointer-integrity contract and coordinated implementation keep this
 PR **BLOCKED for lifecycle completion and merge**, independently of static/CI
 success. Real D16, U01/U02/U04, rights and runtime activation remain separate.
 All four stashes are preserved. Issue #28 remains open.
+
+## Bounded creation/current-meaning implementation checkpoint
+
+Implementation baseline: **0097c520d3cdbdef997af3d2288382537c2c27ec**, containing
+main **ad9b9124457af2d7a2484aee6ed1e7fd4f4dd6f0**. The starting tree was clean.
+This section supersedes the earlier statement that no creation-side pointer
+integration exists. It records local implementation evidence, not human approval,
+future exact-head CI or operational readiness.
+
+### Accepted mapping and implemented sequence
+
+The [Member 1 creation mapping](https://github.com/Qaryati-Team/Qaryati/issues/28#issuecomment-7338685481),
+[Lead Audit coverage decision](https://github.com/Qaryati-Team/Qaryati/issues/28#issuecomment-7339076232)
+and [Member 4 implementation confirmation](https://github.com/Qaryati-Team/Qaryati/issues/28#issuecomment-7343648845)
+permit the bounded creation-side work. No duplicate Audit event is introduced.
+
+TypeOrmKnowledgeCreationContent now initializes revision **1** through the existing
+TypeOrmKnowledgeCurrentMeaning.initialize(), after immutable claim/revision/Village
+persistence and the existing claim lock, before evidence-head/Citation persistence
+and KnowledgeClaimCreated Audit. The same IdentityUnitOfWork owns all steps and
+HTTP still awaits its physical commit before returning 201. No nested transaction,
+MAX inference, historical backfill, pointer overwrite, new grant or migration.
+
+The CurrentMeaningAuthority object and provider are private to one creation call.
+Authorization recognizes the original prepared target, factory-created claim and
+Village identities, trusted actor/principal and revision-1 fields via the existing
+private creation record. It pins manager, QueryRunner, DataSource, backend PID and
+physical transaction identity, probing before/after awaits. The new mapping does
+not evaluate PolicyDecision or acquire an additional IAM lock. Original Knowledge W
+and its final authority checks remain authoritative; independent Attribution W,
+Source-use, D16, Village eligibility and mandatory Audit are preserved.
+
+Order remains **IAM -> claim -> current pointer -> evidence head -> typed Audit**.
+The initializer's original request is retained; its final recheck is pure and
+registers nothing. Copies/substitutions, foreign/closed owners, other revisions,
+duplicate initialization and advance/resolve use fail closed. Required failures
+poison the owning unit even when caught. Claim/revision history remains immutable.
+Equivalent immutable revision reconstruction used by the existing evidence adapter
+is preserved; it does not replace the original target, actor or pointer request.
+
+### Focused regression delta and actual local checks
+
+The unit suite adds **11 cases**, including revision-1-before-evidence ordering,
+closed-owner reuse, wrong/copied identities and actor/target participation,
+foreign transaction, duplicate initialization, revision mismatch and forbidden
+advance/resolve. Focused Creation integration/HTTP unit suites: **59/59 PASS**
+(35 integration unit cases plus 24 transport cases), **7.146 seconds**.
+
+The existing HTTP PostgreSQL success test now checks exact persisted revision-1
+pointer and create-then-read through the merged protected collection/detail HTTP
+adapter, using eligible synthetic disclosure authority. Mandatory Audit is real
+merged D11 persistence, with a test assertion that its owner sees the staged pointer
+before append; this assertion is not Member 4's production integrity check.
+Durable snapshots, Audit/SQL failure and actual COMMIT-barrier tests now include
+pointer state. Existing expiry and D16-final-rejection cases prove staged pointer
+presence before rollback. Three added PostgreSQL cases cover:
+
+- Original IAM grant revocation after pointer, Citation/head and typed Audit staging,
+  with grant mutation and all creation effects rolled back.
+- A caught SQL error at pointer INSERT, with no durable creation effects or receipt.
+- A caught duplicate pointer INSERT SQL failure, with no overwrite or partial commit.
+
+The existing 17-case creation integration suite now applies the real opt-in
+Current Meaning migration and includes pointers in committed/staged/rollback
+assertions, including original SEC-02 expiry tests. It retains all test titles.
+
+Fresh agent checks on this working tree: **Full Jest 2142/2142 PASS across 59
+suites**, zero failures/skips, **36.477 seconds**; typecheck, build and ESLint
+**PASS**. Focused PostgreSQL discovery: **32 SKIPPED, zero executed**, two skipped
+suites (HTTP **15**, creation integration **17**), **13.93 seconds**. Approved
+credentials/opt-in are unavailable; new real database behavior is **NOT EXECUTED**.
+Historical operator 12/12, earlier hosted results and the 2131-test synchronization
+checkpoint do not verify these modified implementations/tests. A fresh isolated
+PostgreSQL run is required; skipped discovery is not PASS.
+
+### CI and remaining Audit integration dependency
+
+All previous **309** dedicated cases/titles remain; the HTTP gate grows from
+12 to **15**, adding the three exact regression titles. Current target:
+**207 SEC-02 + 54 Reservation + 16 Initial Admission + 7 Village Read +
+13 Knowledge Read HTTP + 15 Knowledge Create HTTP = 312**.
+Separate report/process status, exact suite path and all 15 titles once, zero
+failure/skip/pending/todo, exact-head checkout, restricted-role isolation, masking
+and cleanup are preserved. Workflow YAML, **9 Bash scripts / 2 embedded JavaScript
+scripts**, and strict verifier **1 positive / 83 negative fixtures PASS**.
+Targets and synthetic verifier fixtures are not actual hosted PostgreSQL execution.
+
+The request identified #148 as unmerged. During this review GitHub subsequently
+reported it **merged**, merge commit **1d5251b3d7506d30b30c0574f6f77058395916df**,
+published PR head **a5f7732a7c6e8e5ac648e45a1fb368ab94ba5f74**. This local
+implementation stays on the original baseline; no #148 code was imported,
+cherry-picked or duplicated and Audit infrastructure is unchanged. Therefore
+Member 4's persisted-pointer integrity condition is **not verified in this local
+combined tree**. Human synchronization with that merged dependency and fresh
+combined quality/PostgreSQL evidence are required before merge readiness; recount
+any affected suite totals at that point rather than assuming 312 applies unchanged.
+The existing KnowledgeClaimCreated event remains the only creation event.
+
+Run only against the established restricted local database, with no provisioning:
+
+```powershell
+$credential = [pscredential]::new('qaryati_test_user', (Read-Host 'Local test-role password' -AsSecureString))
+try {
+  $env:CITATION_TEST_ALLOW_SCHEMA = 'true'
+  $env:CITATION_TEST_DB_USER = 'qaryati_test_user'
+  $env:CITATION_TEST_DB_PASSWORD = $credential.GetNetworkCredential().Password
+  npm.cmd run test:integration -- --runTestsByPath test/knowledge-create-http.integration.ts test/knowledge-creation-integration.integration.ts --verbose
+} finally {
+  Remove-Item Env:CITATION_TEST_ALLOW_SCHEMA, Env:CITATION_TEST_DB_USER, Env:CITATION_TEST_DB_PASSWORD -ErrorAction SilentlyContinue
+  $credential = $null
+}
+```
+
+The helper fixes 127.0.0.1:5432/qaryati_src02_test, qaryati_test_user and validated
+owned schemas; synchronize=false and migrationsRun=false remain unchanged.
+Four stashes are preserved. No runtime provider/migration registration, real
+U01/U02/U04/D16 authority, public disclosure, new branch or Issue #28 closure.
+The route and composition remain **UNREGISTERED / SYNTHETIC-ONLY**. This is a
+bounded implementation checkpoint, not approval or complete lifecycle acceptance.

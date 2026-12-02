@@ -1,3 +1,9 @@
+import { TypeOrmKnowledgeRead } from '../src/modules/knowledge/infrastructure/persistence/typeorm-knowledge-read';
+import {
+  knowledgeReadApp,
+  knowledgeReadToken,
+} from './support/knowledge-read-http';
+import { KnowledgeCurrentMeaning1795700000000 } from '../src/modules/knowledge/infrastructure/persistence/current-meaning.migration';
 /** Real merged creation composition and typed D11 persistence. D16, Source-use
  * and Village eligibility below are SYNTHETIC TEST PROVIDERS, not authority. */
 import { randomUUID } from 'node:crypto';
@@ -84,11 +90,17 @@ async function bounded<T>(promise: Promise<T>) {
       ]);
       await db.seed();
       await db.source.transaction(async (manager) => {
+        await new KnowledgeCurrentMeaning1795700000000().up(
+          manager.queryRunner!,
+        );
+      });
+      await db.source.transaction(async (manager) => {
         await new KnowledgeD11Audit1795830000000().up(manager.queryRunner!);
       });
     }, 30000);
     afterEach(async () => {
       try {
+        jest.restoreAllMocks();
         await app?.close();
         app = undefined;
       } finally {
@@ -108,22 +120,24 @@ async function bounded<T>(promise: Promise<T>) {
             this.registerAuthorization(tx, async () => {
               if (mode === 'final-admission') {
                 const [row] = await this.manager(tx).query(
-                  'SELECT count(*)::int n FROM knowledge_d11_audit_event WHERE claim_id=$1',
+                  'SELECT (SELECT count(*)::int FROM knowledge_d11_audit_event WHERE claim_id=$1) n, (SELECT count(*)::int FROM knowledge_current_meaning WHERE claim_id=$1 AND meaning_revision=1) pointers',
                   [claim.value],
                 );
-                stagedAtFinal = row.n === 3;
+                stagedAtFinal = row.n === 3 && row.pointers === 1;
                 reviewValid = false;
               }
             });
             this.register(tx, async () => {
-              if (mode === 'expiry') {
+              if (mode === 'expiry' || mode === 'revocation') {
                 const [row] = await this.manager(tx).query(
-                  'SELECT count(*)::int n FROM knowledge_d11_audit_event WHERE claim_id=$1',
+                  'SELECT (SELECT count(*)::int FROM knowledge_d11_audit_event WHERE claim_id=$1) n, (SELECT count(*)::int FROM knowledge_current_meaning WHERE claim_id=$1 AND meaning_revision=1) pointers',
                   [claim.value],
                 );
-                stagedAtFinal = row.n === 3;
+                stagedAtFinal = row.n === 3 && row.pointers === 1;
                 await this.manager(tx).query(
-                  'UPDATE iam_authority SET "expiresAt"=clock_timestamp()-interval \'1 second\' WHERE id=$1',
+                  mode === 'revocation'
+                    ? 'UPDATE iam_authority SET revoked=true WHERE id=$1'
+                    : 'UPDATE iam_authority SET "expiresAt"=clock_timestamp()-interval \'1 second\' WHERE id=$1',
                   [grantIds[0]],
                 );
               }
@@ -132,6 +146,49 @@ async function bounded<T>(promise: Promise<T>) {
           });
         }
       }
+      let pointerFailure = false;
+      const originalRunner = db.source.driver.createQueryRunner.bind(
+        db.source.driver,
+      );
+      const pointerSpy = ['pointer-sql', 'pointer-duplicate'].includes(mode)
+        ? jest
+            .spyOn(db.source.driver, 'createQueryRunner')
+            .mockImplementation((kind) => {
+              const runner = originalRunner(kind),
+                query = runner.query.bind(runner);
+              runner.query = async (
+                ...args: Parameters<typeof runner.query>
+              ) => {
+                if (
+                  String(args[0]).startsWith(
+                    'INSERT INTO knowledge_current_meaning',
+                  )
+                ) {
+                  if (mode === 'pointer-duplicate') {
+                    const result = await query(...args);
+                    try {
+                      await query(...args);
+                    } catch (error) {
+                      pointerFailure =
+                        error instanceof QueryFailedError &&
+                        error.driverError.code === '23505';
+                    }
+                    return result;
+                  }
+                  try {
+                    await query('SELECT 1/0');
+                  } catch (error) {
+                    pointerFailure =
+                      error instanceof QueryFailedError &&
+                      error.driverError.code === '22012';
+                  }
+                  return [];
+                }
+                return query(...args);
+              };
+              return runner;
+            })
+        : undefined;
       const work = new Owner(db.source),
         store = new IdentityStore(db.source, work),
         auth = new AuthenticationService(store),
@@ -234,6 +291,14 @@ async function bounded<T>(promise: Promise<T>) {
                     append: async (...args) => {
                       const tx = args[4];
                       await observe(tx);
+                      expect(
+                        await work
+                          .manager(tx)
+                          .query(
+                            'SELECT meaning_revision FROM knowledge_current_meaning WHERE claim_id=$1',
+                            [claim.value],
+                          ),
+                      ).toEqual([{ meaning_revision: '1' }]);
                       await realAudit.append(...args);
                       auditReached = true;
                       if (mode === 'audit') throw new Error('PRIVATE AUDIT');
@@ -271,6 +336,7 @@ async function bounded<T>(promise: Promise<T>) {
         const [row] = await db.source.query(
           `SELECT
        (SELECT count(*)::int FROM knowledge_claim WHERE id=$1) claims,
+       (SELECT count(*)::int FROM knowledge_current_meaning WHERE claim_id=$1) pointers,
        (SELECT count(*)::int FROM knowledge_revision WHERE claim_id=$1) revisions,
        (SELECT count(*)::int FROM knowledge_claim_village WHERE claim_id=$1) villages,
        (SELECT count(*)::int FROM knowledge_citation_event WHERE claim_id=$1) events,
@@ -300,6 +366,8 @@ async function bounded<T>(promise: Promise<T>) {
         staged: () => stagedAtFinal,
         sqlError: () => sqlError,
         auditReached: () => auditReached,
+        pointerFailure: () => pointerFailure,
+        restorePointer: () => pointerSpy?.mockRestore(),
       };
     }
     it('commits native claim revision Village initial Citations head and real typed Audits through HTTP', async () => {
@@ -309,6 +377,7 @@ async function bounded<T>(promise: Promise<T>) {
       expect(r.headers['cache-control']).toBe('no-store');
       expect(await f.snapshot()).toEqual({
         claims: 1,
+        pointers: 1,
         revisions: 1,
         villages: 1,
         events: 2,
@@ -343,6 +412,59 @@ async function bounded<T>(promise: Promise<T>) {
         { action: 'KnowledgeCitationEvidenceAppended' },
         { action: 'KnowledgeClaimCreated' },
       ]);
+      expect(
+        await db.source.query(
+          'SELECT claim_id,meaning_revision FROM knowledge_current_meaning WHERE claim_id=$1',
+          [f.claim.value],
+        ),
+      ).toEqual([{ claim_id: f.claim.value, meaning_revision: '1' }]);
+      // Eligible synthetic disclosure only; no operational read authority.
+      const issued = new WeakMap<
+        object,
+        { manager: unknown; context: unknown; village: unknown; claim: unknown }
+      >();
+      const reads = new TypeOrmKnowledgeRead(db.source, {
+        resolve: async (manager, context, village, claim) => {
+          const decision = {
+            status: 'allowed' as const,
+            records: [{ claimId: f.claim, statement: true }],
+          };
+          expect(village.value).toBe('synthetic:v1');
+          if (claim) expect(claim.value).toBe(f.claim.value);
+          issued.set(decision, { manager, context, village, claim });
+          return decision;
+        },
+        recheck: async (manager, context, village, claim, decision) => {
+          const original = issued.get(decision);
+          return (
+            !!original &&
+            original.manager === manager &&
+            original.context === context &&
+            original.village === village &&
+            original.claim === claim
+          );
+        },
+      });
+      const readApp = await knowledgeReadApp(reads);
+      try {
+        const root = '/api/v1/villages/synthetic:v1/knowledge-claims';
+        const detail = await request(readApp.getHttpServer())
+          .get(root + '/' + encodeURIComponent(f.claim.value))
+          .auth(knowledgeReadToken, { type: 'bearer' })
+          .expect(200);
+        expect(detail.body).toEqual({
+          claimId: f.claim.value,
+          meaningRevision: 1,
+          statement: knowledgeCreateBody().statement,
+        });
+        const list = await request(readApp.getHttpServer())
+          .get(root)
+          .auth(knowledgeReadToken, { type: 'bearer' })
+          .expect(200);
+        expect(list.body.items).toEqual([detail.body]);
+      } finally {
+        await readApp.close();
+      }
       expect(f.managers.size).toBe(1);
       expect(f.physical.size).toBe(1);
       expect(JSON.stringify(r.body)).not.toMatch(
@@ -360,6 +482,9 @@ async function bounded<T>(promise: Promise<T>) {
       'sql',
       'expiry',
       'final-admission',
+      'revocation',
+      'pointer-sql',
+      'pointer-duplicate',
     ] as const)(
       'rejects %s without any partial HTTP creation',
       async (mode) => {
@@ -369,6 +494,7 @@ async function bounded<T>(promise: Promise<T>) {
           [f.grantIds[0]],
         );
         const r = await f.send();
+        f.restorePointer();
         expect(r.status).toBe(
           ['knowledge', 'village', 'admission'].includes(mode) ? 403 : 503,
         );
@@ -379,13 +505,14 @@ async function bounded<T>(promise: Promise<T>) {
         );
         expect(await f.snapshot()).toEqual({
           claims: 0,
+          pointers: 0,
           revisions: 0,
           villages: 0,
           events: 0,
           heads: 0,
           audit: 0,
         });
-        if (mode === 'expiry') {
+        if (mode === 'expiry' || mode === 'revocation') {
           expect(f.staged()).toBe(true);
           expect(
             await db.source.query('SELECT * FROM iam_authority WHERE id=$1', [
@@ -394,6 +521,10 @@ async function bounded<T>(promise: Promise<T>) {
           ).toEqual(grantBefore);
         }
         if (mode === 'sql') expect(f.sqlError()).toBe(true);
+        if (mode === 'pointer-sql' || mode === 'pointer-duplicate') {
+          expect(f.pointerFailure()).toBe(true);
+          expect(f.auditReached()).toBe(false);
+        }
         if (mode === 'final-admission') expect(f.staged()).toBe(true);
         if (mode === 'audit' || mode === 'sql')
           expect(f.auditReached()).toBe(true);
@@ -432,6 +563,7 @@ async function bounded<T>(promise: Promise<T>) {
         expect(settled).toBe(false);
         expect(await f.snapshot()).toEqual({
           claims: 0,
+          pointers: 0,
           revisions: 0,
           villages: 0,
           events: 0,

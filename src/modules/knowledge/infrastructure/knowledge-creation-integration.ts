@@ -32,7 +32,8 @@ import { KnowledgeInitialCitationEvidence } from './knowledge-initial-evidence';
 
 /** PROPOSED composition only; deliberately absent from runtime. Required external
  * implementations must be real reviewed authority/Audit adapters before activation.
- * No grants, D16 algorithm, current pointer or accepted numbering contract here.
+ * Creation-only revision-1 pointer mapping; no grants, D16 algorithm or revision
+ * allocation policy. Member 4's persisted-pointer Audit check is a separate dependency.
  */
 export interface KnowledgeCreationIntegrationOptions {
   readonly work: IdentityUnitOfWork;
@@ -114,9 +115,7 @@ export function createKnowledgeCreationIntegration(
       !!entry &&
       target.action === 'create' &&
       entry.target === target &&
-      (!actor ||
-        (actor.principal === entry.actor.principal &&
-          actor.actorId === entry.actor.actorId)) &&
+      (!actor || actor === entry.actor) &&
       (await authorization.authorize(target, entry.actor, tx)) &&
       (await participation.verify(tx)) &&
       (await villageEligibility.permits(target, entry.actor, tx)) === true;
