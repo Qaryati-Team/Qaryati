@@ -284,6 +284,134 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
       );
     }
     expect(rows[0].citation_event_id).toBe(eventId);
+    expect(
+      await source.query(
+        'SELECT meaning_revision FROM knowledge_current_meaning WHERE claim_id=$1',
+        [claimId.value],
+      ),
+    ).toEqual([{ meaning_revision: '1' }]);
+  });
+
+  it.each(['missing', 'wrong-revision', 'other-claim'] as const)(
+    'rolls back Claim, revision, pointer, Citation/head and D11 on caught %s creation pointer failure',
+    async (mode) => {
+      const claim = KnowledgeClaimId.from(
+        `synthetic:d11:pointer:${mode}:${randomUUID()}`,
+      );
+      const other = KnowledgeClaimId.from(
+        `synthetic:d11:other:${randomUUID()}`,
+      );
+      const citationId = `synthetic:d11:missing-pointer:${randomUUID()}`;
+      let caught = false;
+      await expect(
+        work.run(async (tx) => {
+          const manager = work.manager(tx);
+          await insertClaim(manager, claim);
+          if (mode === 'wrong-revision') {
+            await insertRevision(manager, claim, 2, SYNTHETIC_AUTHOR);
+            await initializePointer(manager, claim, 2);
+          }
+          if (mode === 'other-claim') {
+            await insertClaim(manager, other);
+            await initializePointer(manager, other);
+          }
+          await insertCitation(manager, claim, citationId, SYNTHETIC_AUTHOR);
+          audit.bindCitationActor(tx, author);
+          await audit.appendKnowledge(
+            {
+              kind: 'knowledge',
+              claimId: claim,
+              meaningRevision: 1,
+              villageId: village,
+            },
+            evidence(citationId, SYNTHETIC_AUTHOR),
+            tx,
+          );
+          try {
+            await audit.append(
+              target(claim, 'create'),
+              revision(claim, 1),
+              actor(author, SYNTHETIC_AUTHOR),
+              'Required creation pointer',
+              tx,
+            );
+          } catch {
+            caught = true;
+          }
+          // A swallowed mandatory failure must never commit staged writes.
+        }),
+      ).rejects.toThrow();
+      expect(caught).toBe(true);
+      for (const id of [claim.value, other.value]) {
+        for (const table of [
+          'knowledge_claim',
+          'knowledge_revision',
+          'knowledge_current_meaning',
+          'knowledge_citation_head',
+          'knowledge_citation_event',
+          'knowledge_d11_audit_event',
+        ]) {
+          const field =
+            table === 'knowledge_claim' ? 'id' : 'claim_id';
+          expect(
+            await source.query(
+              `SELECT 1 FROM ${table} WHERE ${field}=$1`,
+              [id],
+            ),
+          ).toEqual([]);
+        }
+      }
+    },
+  );
+
+  it('rolls back caught duplicate pointer INSERT after staging Citation and its D11 Audit', async () => {
+    const claim = KnowledgeClaimId.from(
+      `synthetic:d11:duplicate-pointer:${randomUUID()}`,
+    );
+    const eventId = `synthetic:d11:pointer-event:${randomUUID()}`;
+    let caught = false;
+    await expect(
+      work.run(async (tx) => {
+        const manager = work.manager(tx);
+        await insertClaim(manager, claim);
+        await initializePointer(manager, claim);
+        await insertCitation(manager, claim, eventId, SYNTHETIC_AUTHOR);
+        audit.bindCitationActor(tx, author);
+        await audit.appendKnowledge(
+          {
+            kind: 'knowledge',
+            claimId: claim,
+            meaningRevision: 1,
+            villageId: village,
+          },
+          evidence(eventId, SYNTHETIC_AUTHOR),
+          tx,
+        );
+        try {
+          await initializePointer(manager, claim);
+        } catch {
+          caught = true;
+        }
+      }),
+    ).rejects.toThrow();
+    expect(caught).toBe(true);
+    for (const table of [
+      'knowledge_claim',
+      'knowledge_revision',
+      'knowledge_current_meaning',
+      'knowledge_citation_head',
+      'knowledge_citation_event',
+      'knowledge_d11_audit_event',
+    ]) {
+      expect(
+        await source.query(
+          `SELECT count(*)::int AS count FROM ${table} WHERE ${
+            table === 'knowledge_claim' ? 'id' : 'claim_id'
+          }=$1`,
+          [claim.value],
+        ),
+      ).toEqual([{ count: 0 }]);
+    }
   });
 
   it.each(['admission-first', 'citation-binding-first'] as const)(
