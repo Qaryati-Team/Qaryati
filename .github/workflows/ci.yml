@@ -15,6 +15,35 @@ env:
   IDENTITY_TEST_ALLOW_SCHEMA: 'true'
   SOURCE_TEST_ALLOW_SCHEMA: 'true'
 jobs:
+
+  member4-format-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Show exact Prettier diff for retirement branch
+        shell: bash
+        run: |
+          npx prettier --write test/retirement-persistence.integration.ts >/dev/null
+          git diff -- test/retirement-persistence.integration.ts
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: feature/member4-reservation-lifecycle-d11-nov28
+          persist-credentials: false
+          clean: true
+      - name: Show exact Prettier diff for reservation branch
+        shell: bash
+        run: |
+          npx prettier --write src/modules/audit/infrastructure/postgres-population-reservation-d11-audit.ts test/population-reservation.integration.ts >/dev/null
+          git diff -- src/modules/audit/infrastructure/postgres-population-reservation-d11-audit.ts test/population-reservation.integration.ts
+
   quality:
     runs-on: ubuntu-latest
     timeout-minutes: 15
