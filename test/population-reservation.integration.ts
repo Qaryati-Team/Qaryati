@@ -263,6 +263,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       ) => number;
       readonly missingAudit?: boolean;
       readonly realD11Audit?: boolean;
+      readonly skipRevocationProof?: boolean;
       readonly recheckAssignment?: () => boolean;
       readonly finalSourceUse?: () => boolean;
       readonly auditHook?: (
@@ -370,7 +371,11 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
           expiresAt:
             options.approvalExpiry?.(request.operation) ?? until.getTime(),
         });
-        if (request.operation === 'revoke' && options.realD11Audit) {
+        if (
+          request.operation === 'revoke' &&
+          options.realD11Audit &&
+          !options.skipRevocationProof
+        ) {
           // The independent assignment decision participant, not the Audit
           // adapter, persists the fresh operation-specific authorization.
           await work.manager(tx).query(
