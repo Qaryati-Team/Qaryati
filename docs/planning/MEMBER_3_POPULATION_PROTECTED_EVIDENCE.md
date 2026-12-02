@@ -925,10 +925,10 @@ Only this document changed; stashes and recovery branches remain untouched.
 Verdict: READY FOR COMMIT of this documentation correction only. Fresh exact-head
 hosted CI and reviewer re-review remain required before merge; no activation.
 
-## Final authorization correction — December 1, 2026
+## Historical final authorization correction - December 1, 2026
 
-This section supersedes the current-status statements in earlier historical
-checkpoints. Reviewed implementation base and published head:
+This historical section superseded earlier checkpoints at that time; the
+completed synchronization and hosted evidence below now govern current status. Reviewed implementation base and published head:
 `c24b22e5273a7bd9494385eb17d56e4e29e221fb`, containing main
 `e16266b6b720fc1bd42ddbcbe07a7301eb97ccb8`. Ahmad's November 30 re-review
 requires post-recognition authorization checks and regression coverage. No new
@@ -1054,19 +1054,19 @@ try {
 No runtime activation, real U04 rights, PA-08 assessor authority, durable
 Citation/artifact linkage, Member 1/4 lifecycle composition or issue closure is
 implied. Member 2 consumes the separate U01/D14-appointed assessor's verdict.
-Corrected focused local PostgreSQL verification is now complete as reported by
-the operator. Remaining delivery gates are post-#131 synchronization, shared CI
-reconciliation, fresh exact-head hosted CI and human re-review. The correction
-is locally ready for publication review, **not yet ready for merge**.
+At this historical checkpoint, local PostgreSQL had passed, while synchronization
+and hosted verification remained outstanding. Those steps are now complete as
+recorded below; final human approval after this documentation correction and
+its applicable checks remains.
 
-## Post-#131 synchronization checkpoint ? December 2, 2026
+## Completed post-#131 synchronization checkpoint - December 2, 2026
 
-The human started merging main **57cd381b3b9d1bb80a9fe61defd667f9efa8041c**
-(including #131 and Member 2 #142) into published head
-**d162c591339510f1018a75faf048475dcf23e978**. This checkpoint resolves the
-workflow conflict; the merge remains pending for human completion. It is not a
-new committed synchronized HEAD. [Ahmad's requirement](https://github.com/Qaryati-Team/Qaryati/pull/135#issuecomment-7339155027)
-asks for preserved gates, synchronization, fresh exact-head CI and re-review.
+Human synchronization and publication are complete. Tested published HEAD
+**41b5ec199bd06a95b22a66d8dd02e05c4113a8a4** contains reviewed main
+**57cd381b3b9d1bb80a9fe61defd667f9efa8041c**, including #131 and Member 2 #142.
+The workflow conflict is resolved. [Ahmad's latest review](https://github.com/Qaryati-Team/Qaryati/pull/135#pullrequestreview-6147949977)
+confirms all three code/ownership threads resolved and all four hosted jobs
+successful; approval is withheld only for this documentation correction.
 
 ### Historical hosted verification
 
@@ -1075,7 +1075,7 @@ and [Village 46661284580](https://github.com/Qaryati-Team/Qaryati/actions/runs/4
 both independently report completed/success for **d162c591339510f1018a75faf048475dcf23e978**.
 Recorded results: **1977/1977 Jest, 54 suites; 219/219 dedicated PostgreSQL**,
 including **20/20 Protected Evidence**. This is pre-synchronization evidence,
-not verification of the pending merged tree. Earlier 17-case and 216-case
+not verification of the subsequently synchronized tree. Earlier 17-case and 216-case
 records remain historical. The committed document is an implementation checkpoint;
 subsequent published SHA and hosted results belong in the PR description and
 GitHub checks, without recursive documentation commits to update the document's
@@ -1099,7 +1099,7 @@ masked credentials and cleanup remain unchanged. Every report must still reject
 failures, skips, pending and todo cases; a zero Jest exit alone is insufficient.
 No unmerged #138/#144/#145 implementation or workflow is imported.
 
-### Fresh pending-tree validation and bounded review
+### Historical pre-publication local validation and bounded review
 
 - Full Jest: **2052/2052 PASS, 56 suites**, zero failures/skips, **101.88 seconds**.
 - Typecheck, build and ESLint: **PASS**.
@@ -1110,9 +1110,9 @@ No unmerged #138/#144/#145 implementation or workflow is imported.
   sides were compared and retained. All 20 Protected Evidence titles match Jest
   discovery exactly.
 - Focused PostgreSQL discovery: **20 SKIPPED, zero executed**, one skipped suite;
-  authorized credentials/opt-in unavailable. Fresh PostgreSQL execution is
-  **NOT EXECUTED**, not PASS. Historical operator 20/20 evidence is not a rerun
-  of the synchronized tree.
+  authorized credentials/opt-in were unavailable in that agent invocation. This
+  historical discovery is superseded by the operator-executed local 20/20 PASS
+  and hosted 20/20 PASS recorded below; skips were not counted as passes.
 
 Protected Evidence implementation/tests are unchanged from the published head.
 Original Source-use/read decisions and issuer identities remain retained. After
@@ -1125,8 +1125,42 @@ their owning transaction; no complete admission-host integration is claimed.
 Merged Population and Audit files match main, retaining SourceId correlation,
 the application-owned actor-binding port and #142 history collection behavior.
 
-Only workflow conflict resolution and this document were edited; automatically
-merged main changes remain staged. Four stashes remain unchanged. Keep the
-provider **UNREGISTERED / SYNTHETIC-ONLY**: no operational U04 rights, PA-08
-assessor appointment, runtime registration or issue closure. Next: human completes
-the existing merge and publication, then fresh exact-head CI and human re-review.
+Synchronization, workflow reconciliation and publication have completed. Four
+stashes remain unchanged. The provider remains **UNREGISTERED / SYNTHETIC-ONLY**:
+no operational U04 rights, PA-08 assessor appointment, runtime registration or
+issue closure. The remaining acceptance requirement is final human approval
+after this documentation correction and its applicable checks.
+
+### Verified synchronized implementation evidence
+
+Tested published implementation HEAD: **41b5ec199bd06a95b22a66d8dd02e05c4113a8a4**.
+Reviewed main: **57cd381b3b9d1bb80a9fe61defd667f9efa8041c**.
+[Backend run 46848686989](https://github.com/Qaryati-Team/Qaryati/actions/runs/46848686989)
+and [Village run 46848686817](https://github.com/Qaryati-Team/Qaryati/actions/runs/46848686817)
+are completed/successful for that published head. Ahmad's review confirms
+**4/4 hosted jobs successful** and the following executed evidence:
+
+| Hosted check                            | Passed               |
+| --------------------------------------- | -------------------- |
+| Full Jest                               | 2052/2052, 56 suites |
+| SEC-02 PostgreSQL                       | 169/169              |
+| Initial Citation (included in SEC-02)   | 27/27                |
+| Protected Evidence (included in SEC-02) | 20/20                |
+| Initial Admission                       | 16/16                |
+| Reservation                             | 54/54                |
+| Village Read                            | 7/7                  |
+| **Dedicated PostgreSQL total**          | **246/246**          |
+
+Dedicated execution reported **zero failures and zero skips**. Separately, the
+operator reports focused local PostgreSQL **20/20 PASS in 17.243 seconds**; this
+is local execution evidence, distinct from hosted verification and the earlier
+skipped discovery. No database or application tests were rerun for this
+documentation-only correction.
+
+These results validate the implementation at the exact published head above,
+not a subsequent documentation-only commit. This document records that
+implementation checkpoint; the PR description and GitHub checks identify the
+subsequent documentation commit and its applicable checks. No recursive SHA
+update or reviewer acceptance of this convention is implied. Completed
+synchronization, publication and hosted CI are no longer pending. Final human
+approval remains outstanding; implementation activation boundaries are unchanged.
