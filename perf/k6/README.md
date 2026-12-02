@@ -4,6 +4,8 @@ This harness covers the isolated health smoke and the approved synthetic Village
 
 See the [Project Lead decision](https://github.com/Qaryati-Team/Qaryati/issues/29#issuecomment-7286914146) and [Member 4 concurrence](https://github.com/Qaryati-Team/Qaryati/issues/29#issuecomment-7275167124).
 
+See the [business workload baseline](BASELINE.md) for measured results and the optimization review.
+
 ## Workloads and safety guards
 
 - **Smoke** sends `GET /api/v1/health`. It verifies that k6 can exercise the running backend and its database readiness check.
