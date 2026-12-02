@@ -37,6 +37,7 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
   let source: DataSource;
   let work: IdentityUnitOfWork;
   let audit: PostgresVerificationD11Audit;
+  let authentication: AuthenticationService;
   let principal: TrustedPrincipal;
   let author: TrustedPrincipal;
 
@@ -145,7 +146,7 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
     });
     work = new IdentityUnitOfWork(source);
     const store = new IdentityStore(source, work);
-    const authentication = new AuthenticationService(store);
+    authentication = new AuthenticationService(store);
     audit = new PostgresVerificationD11Audit(authentication, work);
     async function authenticate(id: string): Promise<TrustedPrincipal> {
       const session = await new SessionIssuer(store, () => true).issue(
@@ -245,7 +246,7 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
   it('persists real assessment and typed D11 in one transaction', async () => {
     const reason = 'Synthetic paired verification';
     const writer = new PostgresVerificationAssessment(
-      new AuthenticationService(new IdentityStore(source, work)),
+      authentication,
       work,
       {
         resolveLocked: async () => ({
@@ -323,7 +324,7 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
 
   it('rolls back real assessment on a foreign D11 actor', async () => {
     const writer = new PostgresVerificationAssessment(
-      new AuthenticationService(new IdentityStore(source, work)),
+      authentication,
       work,
       {
         resolveLocked: async () => ({
