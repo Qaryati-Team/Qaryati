@@ -415,7 +415,7 @@ integration(
               ? 'DELETE FROM knowledge_retirement_d11_audit_event'
               : 'TRUNCATE knowledge_retirement_d11_audit_event';
         await expect(source.query(sql)).rejects.toMatchObject({
-          driverError: { code: operation === 'TRUNCATE' ? '0A000' : '55000' },
+          driverError: { code: '55000' },
         });
         expect(await rows()).toHaveLength(1);
         expect(
@@ -469,7 +469,7 @@ integration(
               ? 'DELETE FROM knowledge_retirement'
               : 'TRUNCATE knowledge_retirement';
         await expect(source.query(sql)).rejects.toMatchObject({
-          driverError: { code: '55000' },
+          driverError: { code: operation === 'TRUNCATE' ? '0A000' : '55000' },
         });
         expect(await rows()).toHaveLength(1);
       },
