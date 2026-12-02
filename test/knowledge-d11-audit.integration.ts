@@ -296,11 +296,9 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
     'rolls back Claim, revision, pointer, Citation/head and D11 on caught %s creation pointer failure',
     async (mode) => {
       const claim = KnowledgeClaimId.from(
-        `synthetic:d11:pointer:${mode}:${randomUUID()}`,
+        `synthetic:pointer:${mode}:${randomUUID()}`,
       );
-      const other = KnowledgeClaimId.from(
-        `synthetic:d11:other:${randomUUID()}`,
-      );
+      const other = KnowledgeClaimId.from(`synthetic:o:${randomUUID()}`);
       const citationId = `synthetic:d11:missing-pointer:${randomUUID()}`;
       let caught = false;
       await expect(
@@ -352,21 +350,18 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
           'knowledge_d11_audit_event',
         ]) {
           const field = table === 'knowledge_claim' ? 'id' : 'claim_id';
-          expect(
-            await source.query(
-              `SELECT 1 FROM ${table} WHERE ${field}=$1`,
-              [id],
-            ),
-          ).toEqual([]);
+          const remaining = await source.query(
+            `SELECT 1 FROM ${table} WHERE ${field}=$1`,
+            [id],
+          );
+          expect(remaining).toEqual([]);
         }
       }
     },
   );
 
-  it('rolls back caught duplicate pointer INSERT after staging Citation and its D11 Audit', async () => {
-    const claim = KnowledgeClaimId.from(
-      `synthetic:d11:duplicate-pointer:${randomUUID()}`,
-    );
+  it('caught duplicate pointer aborts all creation writes', async () => {
+    const claim = KnowledgeClaimId.from(`synthetic:pdup:${randomUUID()}`);
     const eventId = `synthetic:d11:pointer-event:${randomUUID()}`;
     let caught = false;
     await expect(
@@ -402,14 +397,12 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
       'knowledge_citation_event',
       'knowledge_d11_audit_event',
     ]) {
-      expect(
-        await source.query(
-          `SELECT count(*)::int AS count FROM ${table} WHERE ${
-            table === 'knowledge_claim' ? 'id' : 'claim_id'
-          }=$1`,
-          [claim.value],
-        ),
-      ).toEqual([{ count: 0 }]);
+      const field = table === 'knowledge_claim' ? 'id' : 'claim_id';
+      const remaining = await source.query(
+        `SELECT count(*)::int AS count FROM ${table} WHERE ${field}=$1`,
+        [claim.value],
+      );
+      expect(remaining).toEqual([{ count: 0 }]);
     }
   });
 
