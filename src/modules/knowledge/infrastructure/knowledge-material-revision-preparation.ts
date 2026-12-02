@@ -12,8 +12,14 @@ import {
   KnowledgeRevision,
   KnowledgeStatement,
 } from '../domain';
-import type { CurrentMeaningAuthority } from '../application/current-meaning.ports';
-import type { KnowledgeMeaningSnapshot } from '../application/knowledge-admission.ports';
+import type {
+  CurrentMeaningAuthority,
+  KnowledgeCurrentMeaningReader,
+} from '../application/current-meaning.ports';
+import type {
+  KnowledgeMeaningSnapshot,
+  KnowledgeWriteAuthorization,
+} from '../application/knowledge-admission.ports';
 import { KnowledgeAuthorization } from './knowledge-authorization';
 import { TypeOrmKnowledgeCurrentMeaning } from './persistence/typeorm-current-meaning';
 
@@ -44,7 +50,7 @@ export type MaterialRevisionPreparationResult =
  * lifecycle, D16, source-use and typed Audit must be resolved before writes.
  */
 export class KnowledgeMaterialRevisionPreparation {
-  private readonly authorization: KnowledgeAuthorization;
+  private readonly authorization: KnowledgeWriteAuthorization;
   private readonly current: TypeOrmKnowledgeCurrentMeaning;
   private readonly attempted = new WeakSet<TransactionContext>();
   private readonly owners = new WeakMap<
@@ -63,12 +69,20 @@ export class KnowledgeMaterialRevisionPreparation {
     authentication: AuthenticationService,
     policy: PolicyDecision,
     private readonly currentAuthority?: CurrentMeaningAuthority,
+    private readonly composition?: {
+      /** Trusted private owner: reuse already-established W; never issue authority. */
+      authorization: KnowledgeWriteAuthorization;
+      afterCurrentLocked(
+        village: VillageId,
+        claim: KnowledgeClaimId,
+        tx: TransactionContext,
+        reader: KnowledgeCurrentMeaningReader,
+      ): Promise<boolean>;
+    },
   ) {
-    this.authorization = new KnowledgeAuthorization(
-      authentication,
-      policy,
-      work,
-    );
+    this.authorization =
+      composition?.authorization ??
+      new KnowledgeAuthorization(authentication, policy, work);
     this.current = new TypeOrmKnowledgeCurrentMeaning(work, currentAuthority);
   }
 
@@ -142,6 +156,16 @@ export class KnowledgeMaterialRevisionPreparation {
       if (selected.meaningRevision !== expectedRevision)
         throw new Error('Conflict');
       failure = 'unavailable';
+      if (
+        this.composition &&
+        (await this.composition.afterCurrentLocked(
+          villageId,
+          claimId,
+          tx,
+          this.current,
+        )) !== true
+      )
+        throw new Error('Unavailable');
       const manager = this.work.manager(tx);
       const villages: { village_id: string }[] = await manager.query(
         'SELECT village_id FROM knowledge_claim_village WHERE claim_id=$1 ORDER BY village_id',

@@ -46,6 +46,14 @@ export interface CitationSourceUseDecisionProvider {
     transaction: TransactionContext,
   ): Promise<boolean>;
 }
+/** Internal transaction participation, not transferable permission. A composing
+ * host MUST register recheck in the owning final authorization phase. The legacy
+ * permits() entry point performs that registration itself.
+ */
+export interface CitationSourceUseParticipation {
+  readonly binding: CitationSourceUseBinding;
+  readonly recheck: () => Promise<void>;
+}
 export interface CitationSourceUse {
   permits(
     sourceId: SourceId,
