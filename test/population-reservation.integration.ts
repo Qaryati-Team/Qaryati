@@ -681,8 +681,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     ).toBe(true);
     expect(
       lifecycle.every(
-        (row: { recipient_id: string }) =>
-          row.recipient_id === f.recipient.id,
+        (row: { recipient_id: string }) => row.recipient_id === f.recipient.id,
       ),
     ).toBe(true);
     expect(lifecycle[0]).toMatchObject({
@@ -1175,7 +1174,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     expect(await state(reserved)).toEqual(before);
     expect(
       await source.query(
-        "SELECT action FROM population_reservation_d11_audit_event WHERE reservation_id=$1 ORDER BY action",
+        'SELECT action FROM population_reservation_d11_audit_event WHERE reservation_id=$1 ORDER BY action',
         [reserved.reservationId],
       ),
     ).toEqual([
