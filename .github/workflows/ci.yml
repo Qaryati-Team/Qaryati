@@ -187,6 +187,7 @@ jobs:
             test/knowledge-material-revision-preparation.integration.ts \
             test/initial-population-citation-participation.integration.ts \
             test/initial-population-protected-evidence.integration.ts \
+            test/knowledge-material-revision-integration.integration.ts \
             --verbose --json --outputFile="$SEC02_JEST_REPORT" || jest_status=$?
           export SEC02_JEST_STATUS="$jest_status"
           POP_INITIAL_JEST_REPORT="$(mktemp "$RUNNER_TEMP/pop-initial-jest.XXXXXX.json")"
@@ -237,7 +238,7 @@ jobs:
               assert.equal(matches[0].status, 'passed', title);
             }
           }
-          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 8, 169);
+          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 9, 207);
           verifySuite(sec02, 'test/knowledge-creation-integration.integration.ts', 17, [
             'SEC-02 rolls back all integrated writes when Knowledge W expires before final authorization',
             'SEC-02 rolls back all integrated writes when Source Attribution W expires before final authorization',
@@ -340,6 +341,46 @@ jobs:
             "closed owner cannot reuse a committed protected snapshot",
             "known source period surfaces clarification for an unknown candidate and prevents marker commit",
           ]);
+          verifySuite(sec02, 'test/knowledge-material-revision-integration.integration.ts', 38, [
+            "commits exact new revision evidence real typed Audits and pointer in one physical transaction preserving all retained history",
+            "missing transition prevents the writer from committing",
+            "missing lifecycle prevents the writer from committing",
+            "missing admission prevents the writer from committing",
+            "missing sourceUse prevents the writer from committing",
+            "missing currentAuthority prevents the writer from committing",
+            "denied sourceAllowed preserves committed history",
+            "denied transitionAllowed preserves committed history",
+            "denied lifecycleAllowed preserves committed history",
+            "denied reviewAllowed preserves committed history",
+            "missing independent IAM grant 0 prevents revision writes",
+            "missing independent IAM grant 1 prevents revision writes",
+            "final authorization rolls back all actual staged writes on source-revoked",
+            "final authorization rolls back all actual staged writes on source-expired",
+            "final authorization rolls back all actual staged writes on D16",
+            "final authorization rolls back all actual staged writes on transition",
+            "final authorization rolls back all actual staged writes on lifecycle",
+            "final authorization rolls back all actual staged writes on grant-expired",
+            "final authorization rolls back all actual staged writes on caught-sql",
+            "final authorization rolls back all actual staged writes on caught-review-sql",
+            "rejects invalid claim state without changing committed records",
+            "rejects invalid village state without changing committed records",
+            "rejects invalid shared state without changing committed records",
+            "rejects invalid pointer state without changing committed records",
+            "rejects invalid stale state without changing committed records",
+            "rejects invalid collision state without changing committed records",
+            "rejects invalid substitution state without changing committed records",
+            "actual required KnowledgeMeaningRevised Audit SQL failure rolls back revision head event and pointer",
+            "actual required KnowledgeCitationEvidenceAppended Audit SQL failure rolls back revision head event and pointer",
+            "deferred stream inconsistency rejects before final authority and rolls back staged typed Audits",
+            "replay and stale expected-current do not append a second revision",
+            "selects the explicit pointer rather than highest retained revision and preserves later retained history",
+            "rejects safe-integer revision exhaustion without allocation or retry",
+            "retains competing historical sources and continues sequential new-revision CAS without resetting the head",
+            "rejects a locked evidence snapshot CAS conflict and rolls back synthetic conflicting stream effects",
+            "serializes retirement-first with actual Retirement persistence and explicit current reentry",
+            "serializes revision-first with actual Retirement persistence and explicit current reentry",
+            "two connections serialize revision writers on the claim with observed blocker PIDs and retain only the winner",
+          ]);
           const initial = verifyReport('Population initial admission', process.env.POP_INITIAL_JEST_REPORT,
             process.env.POP_INITIAL_JEST_STATUS, 1, 16);
           verifySuite(initial, 'test/population-initial-admission.integration.ts', 16, [
@@ -360,7 +401,7 @@ jobs:
             'rolls back PA-08 when the final assessment participant catches a SQL failure',
             'serializes two attempts on one reservation and returns success only after commit',
           ]);
-          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10, Initial Population Citation participation 27/27, Protected Population Evidence 20/20 passed; total 169/169; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10, Initial Population Citation participation 27/27, Protected Population Evidence 20/20, Material Revision Writer 38/38 passed; total 207/207; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
           const initialEvidence = 'Population initial admission PostgreSQL: 16/16 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(initialEvidence);
