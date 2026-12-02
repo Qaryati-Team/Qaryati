@@ -89,6 +89,32 @@ export class PostgresKnowledgeD11Audit
       );
       if (rows.length !== 1)
         throw new Error('Knowledge revision/Village/actor mismatch');
+      if (target.action === 'create') {
+        // One PK-bound current pointer must already select retained revision 1.
+        // Read through the original owning manager after the creation writer's
+        // initialization; never derive "current" from MAX or stage a new lock.
+        // The joins also bind the pointer to the exact Village and human author.
+        const pointers: { claim_id: string; meaning_revision: string }[] =
+          await manager.query(
+            `SELECT p.claim_id, p.meaning_revision
+               FROM knowledge_current_meaning p
+               JOIN knowledge_revision r
+                 ON r.claim_id=p.claim_id
+                AND r.meaning_revision=p.meaning_revision
+               JOIN knowledge_claim c ON c.id=p.claim_id
+               JOIN knowledge_claim_village v ON v.claim_id=p.claim_id
+              WHERE p.claim_id=$1 AND p.meaning_revision=1
+                AND v.village_id=$2 AND c.author_principal_id=$3
+                AND r.editor_principal_id=$3`,
+            [target.claimId.value, target.villageId.value, trustedActor],
+          );
+        if (
+          pointers.length !== 1 ||
+          pointers[0].claim_id !== target.claimId.value ||
+          pointers[0].meaning_revision !== '1'
+        )
+          throw new Error('Knowledge creation current-meaning pointer mismatch');
+      }
       await manager.query(
         `INSERT INTO knowledge_d11_audit_event
          (id,action,claim_id,meaning_revision,village_id,actor_id,reason)
