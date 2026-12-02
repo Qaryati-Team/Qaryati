@@ -1,3 +1,4 @@
+import { TransactionalCitationSourceUse } from '../src/modules/sources/infrastructure/citation-source-use';
 import { AuthorizationDeniedError } from '../src/modules/identity/domain/authorization';
 /** Synthetic authority/reservation and SQL doubles; not operational U04 proof. */
 import type { TransactionContext } from '../src/common/application/security-context';
@@ -129,6 +130,75 @@ async function fixture() {
 }
 
 describe('Initial Population Citation private participation', () => {
+  it('rejects a shared provider configured with a different Population authority', async () => {
+    const f = await fixture();
+    const otherAuthority = { ...f.options.sourceUse! };
+    const shared = new TransactionalCitationSourceUse(
+      f.auth,
+      f.policy,
+      f.work,
+      undefined,
+      otherAuthority,
+    );
+    const p = createInitialPopulationCitationParticipation({
+      ...f.options,
+      sharedSourceUse: shared,
+    });
+    let result: string | undefined;
+    await expect(
+      f.work.run(async (tx) => {
+        result = (await f.prepare(tx, p)).status;
+      }),
+    ).rejects.toThrow();
+    expect(result).toBe('unavailable');
+    expect(f.evaluate).not.toHaveBeenCalled();
+  });
+  it('uses the trusted shared Source-use instance for original Citation participation', async () => {
+    const f = await fixture();
+    const shared = new TransactionalCitationSourceUse(
+      f.auth,
+      f.policy,
+      f.work,
+      undefined,
+      f.options.sourceUse,
+    );
+    const participate = jest.spyOn(shared, 'participateInitialPopulation');
+    const p = createInitialPopulationCitationParticipation({
+      ...f.options,
+      sharedSourceUse: shared,
+    });
+    let completed = false;
+    await expect(
+      f.work.run(async (tx) => {
+        const prepared = await f.prepare(tx, p);
+        expect(prepared.status).toBe('prepared');
+        expect(participate).toHaveBeenCalledTimes(1);
+        expect(f.evaluate).toHaveBeenCalledTimes(1);
+        completed = true;
+      }),
+    ).rejects.toThrow(); // The fixture intentionally never appends or consumes.
+    expect(completed).toBe(true);
+  });
+  it('rejects a shared instance belonging to another owning transaction service', async () => {
+    const f = await fixture(),
+      other = await fixture();
+    const shared = new TransactionalCitationSourceUse(
+      other.auth,
+      other.policy,
+      other.work,
+    );
+    const p = createInitialPopulationCitationParticipation({
+      ...f.options,
+      sharedSourceUse: shared,
+    });
+    await expect(
+      f.work.run(async (tx) => {
+        expect(await f.prepare(tx, p)).toEqual({ status: 'unavailable' });
+      }),
+    ).rejects.toThrow();
+    expect(f.evaluate).not.toHaveBeenCalled();
+  });
+
   it.each([
     'missing-binding',
     'invalid-binding',
