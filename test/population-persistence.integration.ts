@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import { ConnectionIsNotSetError, DataSource } from 'typeorm';
 import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
 import {
@@ -23,6 +24,7 @@ import {
   TypeOrmPopulationObservationRepository,
 } from '../src/modules/population/infrastructure/persistence';
 import { TypeOrmPopulationQueryRepository } from '../src/modules/population/infrastructure/persistence/query/typeorm-population-query.repository';
+import { TypeOrmPopulationHistoryCandidateRepository } from '../src/modules/population/infrastructure/persistence/query/typeorm-population-history-candidate.repository';
 import {
   AdministrativeAffiliation,
   GeographicProximity,
@@ -48,6 +50,11 @@ import {
   type SchemaAdministration,
 } from './support/owned-schema';
 import { settleAll, throwCollected } from './support/settle-all';
+import {
+  eligiblePopulationFixture,
+  mountPopulationHistoryCollection,
+  populationHistoryPath,
+} from './support/population-history-collection-http';
 
 const TEST_DATABASE_NAME = /^[A-Za-z0-9_]+_test$/;
 
@@ -812,6 +819,144 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
     await insertVillage(source, id);
     return id;
   }
+
+  it(
+    'serves only eligible observations for the exact Village with precise counts and reference periods',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const village = await ownVillage(source, "collection-'quoted'");
+        const otherVillage = await ownVillage(source, 'collection-other');
+        const emptyVillage = await ownVillage(source, 'collection-empty');
+        const large = '900719925474099312345678901234567890';
+        await source.query(
+          `INSERT INTO population_observation (
+             id, village_id, population_count, reference_period_state,
+             reference_period_value, reference_period_precision, source_state,
+             source_reference, citation_context, contextual_evidence
+           ) VALUES
+             ('collection-year', $1, $3, 'known', '2024', 'year', 'traceable',
+              'private source', 'private citation', 'sufficient'),
+             ('collection-same-year', $1, 7, 'known', '2024', 'year', 'unknown',
+              NULL, NULL, 'insufficient'),
+             ('collection-month', $1, 8, 'known', '2024-05', 'month', 'unknown',
+              NULL, NULL, 'insufficient'),
+             ('collection-day', $1, 9, 'known', '2024-05-16', 'day', 'unknown',
+              NULL, NULL, 'insufficient'),
+             ('collection-unknown', $1, 0, 'unknown', NULL, NULL, 'traceable',
+              'private source', 'private citation', 'sufficient'),
+             ('collection-rights-denied', $1, 555, 'known', '2024', 'year', 'traceable',
+              'private source', 'private citation', 'sufficient'),
+             ('collection-other', $2, 333, 'known', '2024', 'year', 'unknown',
+              NULL, NULL, 'insufficient')`,
+          [village, otherVillage, large],
+        );
+        const repository = new TypeOrmPopulationHistoryCandidateRepository(
+          source,
+        );
+        const seen = jest.fn(
+          async (_village: VillageId, observation: PopulationObservationId) =>
+            observation.value === 'collection-rights-denied'
+              ? {
+                  ...eligiblePopulationFixture,
+                  disclosureRights: 'ineligible' as const,
+                }
+              : eligiblePopulationFixture,
+        );
+        const app = await mountPopulationHistoryCollection(repository, {
+          village: async () => 'eligible',
+          observation: seen,
+        });
+        try {
+          const http = request(app.getHttpServer());
+          const response = await http
+            .get(populationHistoryPath(village))
+            .expect(200);
+          const expected = [
+            {
+              populationCount: large,
+              referencePeriod: {
+                state: 'known',
+                value: '2024',
+                precision: 'year',
+              },
+            },
+            {
+              populationCount: '7',
+              referencePeriod: {
+                state: 'known',
+                value: '2024',
+                precision: 'year',
+              },
+            },
+            {
+              populationCount: '8',
+              referencePeriod: {
+                state: 'known',
+                value: '2024-05',
+                precision: 'month',
+              },
+            },
+            {
+              populationCount: '9',
+              referencePeriod: {
+                state: 'known',
+                value: '2024-05-16',
+                precision: 'day',
+              },
+            },
+            { populationCount: '0', referencePeriod: { state: 'unknown' } },
+          ];
+          expect(response.body).toEqual({
+            items: expect.arrayContaining(expected),
+          });
+          expect(response.body.items).toHaveLength(expected.length);
+          expect(
+            seen.mock.calls.map(([, observation]) => observation.value),
+          ).not.toContain('collection-other');
+          await http
+            .get(populationHistoryPath(emptyVillage))
+            .expect(200, { items: [] });
+        } finally {
+          await app.close();
+        }
+      });
+    },
+    sharedTestTimeout(VILLAGE_INSERT_STATEMENTS * 3 + 5),
+  );
+
+  it(
+    'fails closed on unavailable observation eligibility with the real history repository',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const village = await ownVillage(source, 'collection-unavailable');
+        const { handler } = await compose(source);
+        await handler.execute(command({ villageId: village }), trustedContext);
+        const repository = new TypeOrmPopulationHistoryCandidateRepository(
+          source,
+        );
+        const readEligible = jest.spyOn(repository, 'readEligible');
+        const app = await mountPopulationHistoryCollection(repository, {
+          village: async () => 'eligible',
+          observation: async () => ({
+            ...eligiblePopulationFixture,
+            disclosureRights: 'unavailable',
+          }),
+        });
+        try {
+          const response = await request(app.getHttpServer())
+            .get(populationHistoryPath(village))
+            .expect(503);
+          expect(response.body).not.toHaveProperty('items');
+          expect(readEligible).not.toHaveBeenCalled();
+        } finally {
+          await app.close();
+        }
+      });
+    },
+    sharedTestTimeout(
+      VILLAGE_INSERT_STATEMENTS + COMPOSE_STATEMENTS + WRITE_STATEMENTS + 2,
+    ),
+  );
 
   it(
     'distinguishes empty Population history from a missing Village',

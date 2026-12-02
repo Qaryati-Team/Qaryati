@@ -207,7 +207,7 @@ registration, read/revision/citation route, Source CRUD or Issue #28 closure.
 - [Merged request contract](MEMBER_3_KNOWLEDGE_CREATE_HTTP_CONTRACT.md)
 - [Merged creation integration](../../src/modules/knowledge/infrastructure/knowledge-creation-integration.ts)
 
-## Final local engineering review
+## Historical final local engineering review
 
 Fresh focused Jest passed **24/24** (20.843 seconds); full Jest passed
 **1935/1935 across 54 suites** (94.128 seconds), zero failures/skips. Typecheck,
@@ -222,3 +222,119 @@ is operator-reported and complete; independent exact-head hosted CI and human
 review remain pending. Current-pointer initialization and operational provider
 composition remain separate coordinated work. No new database run is required
 for this document-only finalization.
+
+## Synchronization and remaining lifecycle integration checkpoint - December 2, 2026
+
+Evidence captured while reconciling the human-started merge of main
+**ad9b9124457af2d7a2484aee6ed1e7fd4f4dd6f0** into published head
+**d8003aa7ad39b0233a1a728f5979b17ba5b5f310**. This is a review of the resolved
+working tree, not a fabricated resulting commit or continuously updated PR status.
+[Ahmad's request](https://github.com/Qaryati-Team/Qaryati/pull/145#issuecomment-7339237979)
+and [lifecycle review](https://github.com/Qaryati-Team/Qaryati/pull/145#pullrequestreview-6138084114)
+require current-main synchronization and an atomic creation/current-meaning
+integration. Successful synchronization alone does not make this PR merge-ready.
+
+### Historical hosted evidence
+
+[Backend run 46697290799](https://github.com/Qaryati-Team/Qaryati/actions/runs/46697290799)
+and [Village run 46697290756](https://github.com/Qaryati-Team/Qaryati/actions/runs/46697290756)
+independently report completed/successful for
+**d8003aa7ad39b0233a1a728f5979b17ba5b5f310**. Recorded prior results:
+**4/4 hosted jobs successful; Full Jest 1935/1935, 54 suites; dedicated
+PostgreSQL 211/211, including Knowledge Create HTTP 12/12**. Dedicated jobs
+verify exact PR head; quality uses its associated merge tree. These historical
+results do not validate the synchronized tree or resolve the lifecycle gap.
+
+### Reconciled CI and preserved implementation
+
+Both sides of the workflow conflict were retained: separate invocation, process
+status, JSON report and exact-title gates for Knowledge Read (13) and Knowledge
+Create (12). The existing SEC-02 inventory remains **207**; Reservation **54**,
+Initial Admission **16**, Village Read **7**. Combined dedicated target is
+**309 = 207 + 54 + 16 + 7 + 13 + 12**. Both HTTP summary totals now report 309.
+All source counts and mandatory titles were checked. Verifier functions,
+zero-failure/skip/pending/todo checks, exact-head verification, restricted roles,
+owned disposable schemas, masking, cleanup and other jobs remain unchanged.
+
+Existing POST/controller, admission integration and tests are unchanged from the
+published head. Authentication, native Village/Source identities, Knowledge W,
+independent Source Attribution W/Source-use, D16 and mandatory typed Audit remain
+application-owned. HTTP awaits the owning transaction before its minimal 201
+receipt, sanitizes errors and uses no-store. Main's #131/#135/#138/#144, Member 2
+Population History and incoming architecture files are preserved unchanged.
+No runtime registration, operational authority or migration is introduced.
+
+### Read-only integration plan and owner boundary
+
+[Member 1's conditional acceptance](https://github.com/Qaryati-Team/Qaryati/issues/28#issuecomment-7338685481)
+allows only original transaction-bound creation authority for the freshly inserted
+exact claim/Village/revision 1. [The Lead's conditional Audit decision](https://github.com/Qaryati-Team/Qaryati/issues/28#issuecomment-7339076232)
+requires Member 4 confirmation and implementation of same-transaction pointer
+integrity checking before the combined contract may be implemented. This task
+makes no such implementation or assumption of Member 4 acceptance.
+
+The actual call path is KnowledgeCreateController.create() ->
+createKnowledgeCreationIntegration().create() -> KnowledgeAdmission.create() ->
+IdentityUnitOfWork.run(). Admission currently calls content.create(), evidence.attach(),
+then audit.append(). TypeOrmKnowledgeCreationContent.create() inserts immutable
+claim/revision/Village records, acquires the claim lock and privately retains
+ownsCreation recognition; no current pointer is initialized. The explicit-current
+reader joins knowledge_current_meaning, so HTTP success does not ensure a newly
+created claim can be read. PostgresKnowledgeD11Audit.append() verifies retained
+revision/Village/editor/author and writes KnowledgeClaimCreated, but its current
+query does not verify the persisted pointer.
+
+After Member 4 confirms the implementation contract, the smallest coordinated
+change involves:
+
+- src/modules/knowledge/infrastructure/knowledge-creation-integration.ts and
+  persistence/typeorm-knowledge-creation-content.ts: adapt the original trusted
+  creation authority to TypeOrmKnowledgeCurrentMeaning.initialize(), using private
+  ownsCreation recognition of exact claim, Village, revision 1, original actor and
+  physical owner. Reject copies/substitution, duplicates, foreign/stale handles,
+  other revisions and advance/resolve use; no new IAM evaluation after claim lock.
+- Preserve IAM -> claim -> current-pointer -> evidence-head ordering. Initialize
+  before initial evidence takes its head and before mandatory KnowledgeClaimCreated
+  append; retain original authorization final checks and closed-registration rules.
+- Member 4 owns src/modules/audit/infrastructure/postgres-knowledge-d11-audit.ts:
+  recognize exactly one persisted revision-1 pointer plus expected claim/Village/
+  actor in the same physical transaction. Reuse KnowledgeClaimCreated, with no
+  duplicate event. Missing/mismatched pointer or Audit failure must poison the owner.
+- Reuse current-meaning.ports.ts, TypeOrmKnowledgeCurrentMeaning.initialize(),
+  KnowledgeAdmissionContent/KnowledgeAdmissionAudit and existing claim lock;
+  no parallel pointer mechanism, MAX fallback, backfill or new lock protocol.
+- Tests: test/knowledge-creation-integration.integration.ts,
+  test/knowledge-create-http.integration.ts and test/knowledge-read-http.integration.ts
+  for create-then-read revision 1; test/knowledge-d11-audit.integration.ts for Member 4
+  pointer-integrity rollback, with current-meaning-provider tests as the guard
+  reference. Add exact target/actor/owner, duplicate/substitution, expiry/revocation,
+  caught-failure and all-stream rollback cases before claiming lifecycle completion.
+
+No pointer initialization or Audit adapter change was implemented in this task.
+The existing 12 HTTP cases do not prove this future create/read lifecycle.
+
+### Actual local validation at synchronization
+
+- Full Jest: **2131/2131 PASS across 59 suites**, zero failures/skips,
+  **50.819 seconds**.
+- Typecheck, build and ESLint: **PASS**.
+- YAML, **9 Bash / 2 embedded JavaScript scripts: PASS**.
+- Strict verifier: **1 positive / 77 negative fixtures PASS**, preserving both
+  inventories and rejecting missing reports/suites/titles, duplicates, incorrect
+  counts, failed processes, failures/skips/pending/todo and SHA mismatches.
+- Focused PostgreSQL discovery: **12 SKIPPED**, one skipped suite, **zero
+  executed**, **13.75 seconds**; approved credentials/opt-in unavailable.
+  Fresh PostgreSQL execution is **NOT EXECUTED** here. Historical hosted/operator
+  results do not represent a run on this synchronized tree.
+
+Use the existing isolated qaryati_src02_test helper with
+CITATION_TEST_ALLOW_SCHEMA=true, CITATION_TEST_DB_USER=qaryati_test_user and a
+securely supplied CITATION_TEST_DB_PASSWORD. No database/grant provisioning.
+The committed document records this implementation checkpoint; subsequent exact
+published-head results belong in the PR description and GitHub Actions, without
+recursive SHA updates. No future hosted result or human approval is asserted.
+The bounded route remains **UNREGISTERED / SYNTHETIC-ONLY**; the unresolved
+Member 4 pointer-integrity contract and coordinated implementation keep this
+PR **BLOCKED for lifecycle completion and merge**, independently of static/CI
+success. Real D16, U01/U02/U04, rights and runtime activation remain separate.
+All four stashes are preserved. Issue #28 remains open.
