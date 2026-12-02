@@ -262,6 +262,31 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
       before = await manager.query(
         'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
       );
+      // Verify the actual retained target, head and citation prerequisites
+      // independently before exercising the opaque fail-closed writer.
+      expect(
+        await manager.query(
+          `SELECT r.meaning_revision::text AS revision,
+                  h.evidence_version::text AS evidence_version,
+                  e.event_id
+             FROM knowledge_revision r
+             JOIN knowledge_claim_village v ON v.claim_id = r.claim_id
+             JOIN knowledge_citation_head h ON h.claim_id = r.claim_id
+             JOIN knowledge_citation_event e ON e.claim_id = r.claim_id
+                  AND e.village_id = v.village_id
+                  AND e.meaning_revision = r.meaning_revision
+                  AND e.evidence_version <= h.evidence_version
+            WHERE r.claim_id = $1 AND v.village_id = $2
+                  AND r.meaning_revision = 1`,
+          [claim.value, 'synthetic:v1'],
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          revision: '1',
+          evidence_version: '1',
+          event_id: expect.any(String),
+        }),
+      ]);
       const receipt = await writer.append(
         candidate(),
         VillageId.from('synthetic:v1'),
