@@ -11,6 +11,7 @@ import type {
   KnowledgeWriteTarget,
 } from '../../knowledge/application/knowledge-admission.ports';
 import { KnowledgeClaimId, KnowledgeRevision } from '../../knowledge/domain';
+import { SourceId } from '../../sources/domain';
 import type {
   CitationPersistenceAudit,
   CitationStorageEvent,
@@ -156,22 +157,25 @@ export class PostgresKnowledgeD11Audit
       )
         throw new Error('Untrusted Knowledge Citation target/actor');
       const explanation = this.reason(event.reason);
+      if (!SourceId.isFactoryCreated(event.sourceId))
+        throw new Error('Untrusted Knowledge Citation SourceId');
       const rows: { event_id: string }[] = await manager.query(
         `SELECT e.event_id FROM knowledge_citation_event e
          JOIN knowledge_claim_village v
            ON v.claim_id=e.claim_id AND v.village_id=e.village_id
          WHERE e.event_id=$1 AND e.claim_id=$2 AND e.meaning_revision=$3
-           AND e.village_id=$4 AND e.actor_id=$5`,
+           AND e.village_id=$4 AND e.actor_id=$5 AND e.source_id=$6`,
         [
           event.eventId,
           target.claimId.value,
           target.meaningRevision,
           target.villageId.value,
           actor,
+          event.sourceId.value,
         ],
       );
       if (rows.length !== 1)
-        throw new Error('Knowledge Citation actual target mismatch');
+        throw new Error('Knowledge Citation actual target/SourceId mismatch');
       await manager.query(
         `INSERT INTO knowledge_d11_audit_event
           (id,action,claim_id,meaning_revision,village_id,citation_event_id,actor_id,reason)

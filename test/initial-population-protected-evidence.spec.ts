@@ -205,6 +205,139 @@ async function fixture() {
   };
 }
 import { VillageId } from '../src/modules/village/domain';
+import { TransactionalCitationSourceUse } from '../src/modules/sources/infrastructure/citation-source-use';
+import { createInitialPopulationCitationParticipation } from '../src/modules/sources/infrastructure/initial-population-citation-participation';
+import { PostgresPopulationD11Audit } from '../src/modules/audit/infrastructure/postgres-population-d11-audit';
+
+describe('Combined Citation and protected evidence Source-use', () => {
+  it.each([
+    'success',
+    'read-denied',
+    'assessor-denied',
+    'missing',
+    'copied',
+    'event',
+    'source-binding',
+    'revoked',
+    'expired',
+    'final-revoked',
+    'final-expired',
+  ] as const)(
+    '%s uses the original participation without another evaluation',
+    async (mode) => {
+      const f = await fixture();
+      const initialAuthority = {
+        evaluate: jest.fn(async (binding, source, tx) =>
+          binding === f.binding
+            ? f.options.sourceUse!.evaluate(source, tx)
+            : { status: 'denied' as const },
+        ),
+        recheck: jest.fn(
+          async (decision, binding, source, tx) =>
+            binding === f.binding &&
+            f.options.sourceUse!.recheck(decision, source, tx),
+        ),
+      };
+      const shared = new TransactionalCitationSourceUse(
+        f.auth,
+        f.policy,
+        f.work,
+        f.options.sourceUse,
+        initialAuthority,
+      );
+      const protectedEvidence = new InitialPopulationProtectedEvidence({
+        ...f.options,
+        sharedSourceUse: shared,
+      });
+      const bridge = protectedEvidence.citationEvidence();
+      const audit = new PostgresPopulationD11Audit(f.auth, f.work);
+      const register = jest.spyOn(f.work, 'registerAuthorization');
+      let registrationsDuringEvidence = -1;
+      const p = createInitialPopulationCitationParticipation({
+        work: f.work,
+        authentication: f.auth,
+        policy: f.policy,
+        sharedSourceUse: shared,
+        sourceUse: initialAuthority,
+        reservation: {
+          lockAndAuthorize: async (binding) => ({ status: 'locked', binding }),
+          stageConsumption: async () => async () => true,
+        },
+        audit,
+        eventIds: { next: () => 'synthetic:event' },
+        evidence: {
+          prepare: async (context, tx) => {
+            if (mode === 'read-denied') f.state.read = false;
+            if (mode === 'assessor-denied') f.state.assessorValid = false;
+            if (mode === 'revoked') f.state.sourceValid = false;
+            if (mode === 'expired') f.advance();
+            const before = register.mock.calls.length;
+            const result = await bridge.prepare(
+              mode === 'copied'
+                ? Object.freeze({ ...context, handoff: { ...context.handoff } })
+                : mode === 'missing'
+                  ? Object.freeze({ ...context, handoff: undefined })
+                  : mode === 'event'
+                    ? Object.freeze({ ...context, eventId: 'different:event' })
+                    : mode === 'source-binding'
+                      ? Object.freeze({
+                          ...context,
+                          sourceUse: { ...context.sourceUse },
+                        })
+                      : context,
+              tx,
+            );
+            registrationsDuringEvidence = register.mock.calls.length - before;
+            return result;
+          },
+          recheck: (...args) => bridge.recheck(...args),
+        },
+      });
+      let result: string | undefined;
+      let rechecksAtPreparation = 0;
+      await expect(
+        f.work.run(async (tx) => {
+          f.install(tx);
+          await p.reservation.lockAndAuthorize(f.binding, tx);
+          result = (await p.citation.prepare(f.binding, tx)).status;
+          rechecksAtPreparation = jest.mocked(f.options.sourceUse!.recheck).mock
+            .calls.length;
+          if (mode === 'final-revoked') f.state.sourceValid = false;
+          if (mode === 'final-expired') f.advance();
+          if (mode === 'final-revoked' || mode === 'final-expired') {
+            const finalCheck = register.mock.calls.at(-1)?.[1];
+            expect(finalCheck).toBeDefined();
+            await expect(finalCheck!()).rejects.toThrow();
+          }
+        }),
+      ).rejects.toThrow(); // An unconsumed or denied required participant poisons the transaction.
+      expect(result).toBe(
+        ['success', 'final-revoked', 'final-expired'].includes(mode)
+          ? 'prepared'
+          : 'unavailable',
+      );
+      expect(f.options.sourceUse!.evaluate).toHaveBeenCalledTimes(1);
+      expect(initialAuthority.evaluate).toHaveBeenCalledTimes(1);
+      expect(initialAuthority.evaluate.mock.calls[0][0]).toBe(f.binding);
+      expect(
+        initialAuthority.recheck.mock.calls.every(
+          (call) => call[1] === f.binding,
+        ),
+      ).toBe(true);
+      if (mode === 'final-revoked' || mode === 'final-expired')
+        expect(
+          jest.mocked(f.options.sourceUse!.recheck).mock.calls.length,
+        ).toBeGreaterThan(rechecksAtPreparation);
+      if (['success', 'final-revoked', 'final-expired'].includes(mode)) {
+        expect(f.options.content!.read).toHaveBeenCalledTimes(1);
+        expect(registrationsDuringEvidence).toBe(1); // Protected-evidence finalization only.
+      } else {
+        expect(f.options.content!.read).not.toHaveBeenCalled();
+      }
+      expect(f.commits).not.toHaveBeenCalled();
+    },
+  );
+});
 
 describe('Bounded protected Population evidence', () => {
   it.each(['assessorValid', 'sourceValid', 'readValid'] as const)(
