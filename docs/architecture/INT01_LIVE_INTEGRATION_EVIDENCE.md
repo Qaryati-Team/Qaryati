@@ -1,6 +1,6 @@
 # INT-01 live Nominatim integration evidence
 
-The single approved lookup on November 30, 2026 demonstrated live connectivity and successful empty-result handling for FR-020 / UC-009 / CON-007. It returned no geographic match. **Final course acceptance is pending the Project Lead's decision.** [Issue #27] · [Live evidence checkpoint]
+The bounded INT-01 course evidence is **ACCEPTED WITH EXPLICIT LIMITATION**. The single approved lookup on November 30, 2026 demonstrated live connectivity and successful empty-result handling for FR-020 / UC-009 / CON-007. It returned no geographic match or coordinates. [Project Lead decision] · [Issue #27] · [Live evidence checkpoint]
 
 ## Authorization and test scope
 
@@ -59,6 +59,7 @@ The single-request approval was used for this trial. Production activation, impo
 [PR #139]: https://github.com/Qaryati-Team/Qaryati/pull/139
 [external API integration design]: EXTERNAL_API_INTEGRATION_DESIGN.md
 [Project Lead's approval]: https://github.com/Qaryati-Team/Qaryati/issues/27#issuecomment-7286913331
+[Project Lead decision]: https://github.com/Qaryati-Team/Qaryati/issues/27#issuecomment-7343016461
 [Nominatim usage policy]: https://operations.osmfoundation.org/policies/nominatim/
 [Tested commit]: https://github.com/Qaryati-Team/Qaryati/commit/e16266b6b720fc1bd42ddbcbe07a7301eb97ccb8
 [© OpenStreetMap contributors]: https://www.openstreetmap.org/copyright
