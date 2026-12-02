@@ -14,7 +14,7 @@ import type {
   PopulationObservationAudit,
 } from '../../population/application/admit-population-observation.ports';
 import type {
-  CitationPersistenceAudit,
+  AuthenticatedCitationPersistenceAudit,
   CitationStorageEvent,
   KnowledgeCitationTarget,
   PopulationCitationTarget,
@@ -29,7 +29,7 @@ import { VillageId } from '../../village/domain';
  * No runtime registration, independent connection or implicit privileges.
  */
 export class PostgresPopulationD11Audit
-  implements PopulationObservationAudit, CitationPersistenceAudit
+  implements PopulationObservationAudit, AuthenticatedCitationPersistenceAudit
 {
   private readonly actors = new WeakMap<TransactionContext, string>();
 
