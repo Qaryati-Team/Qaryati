@@ -15,6 +15,8 @@ import { KnowledgeClaimId } from '../src/modules/knowledge/domain';
 import { KnowledgeStorage1795160000000 } from '../src/modules/knowledge/infrastructure/persistence/knowledge.migration';
 import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
 import { CitationEvidence1795340000000 } from '../src/modules/sources/infrastructure/persistence/citation-evidence.migration';
+import { VillageId } from '../src/modules/village/domain';
+import { PostgresVerificationAssessment } from '../src/modules/verification/infrastructure/persistence/postgres-verification-assessment';
 import { VerificationAssessment1795520000000 } from '../src/modules/verification/infrastructure/persistence/verification-assessment.migration';
 import {
   seedKnowledgeParents,
@@ -207,6 +209,97 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
     expect(new Date(rows[0].occurred_at).getTime()).toBeGreaterThanOrEqual(
       start - 2000,
     );
+  });
+
+  it('commits real assessment writer and typed D11 audit on one physical transaction', async () => {
+    const reason = 'Synthetic paired verification';
+    const writer = new PostgresVerificationAssessment(
+      new AuthenticationService(new IdentityStore(source, work)),
+      work,
+      { resolveLocked: async () => ({ status: 'current', meaningRevision: 1 }) },
+    );
+    let assessmentId = '';
+    let before: unknown;
+    let after: unknown;
+    await work.run(async (tx) => {
+      const manager = work.manager(tx);
+      before = await manager.query(
+        'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
+      );
+      const receipt = await writer.append(
+        candidate(),
+        VillageId.from('synthetic:v1'),
+        principal,
+        reason,
+        tx,
+      );
+      assessmentId = receipt.assessmentId;
+      await audit.append(receipt, candidate(), reason, principal, tx);
+      after = await manager.query(
+        'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
+      );
+    });
+    expect(after).toEqual(before);
+    const stored = await source.query(
+      `SELECT a.id, a.reason, d.assessment_id, d.actor_id
+         FROM verification_assessment a
+         JOIN verification_d11_audit_event d ON d.assessment_id = a.id
+        WHERE a.id = $1`,
+      [assessmentId],
+    );
+    expect(stored).toEqual([
+      {
+        id: assessmentId,
+        reason,
+        assessment_id: assessmentId,
+        actor_id: SYNTHETIC_EDITOR,
+      },
+    ]);
+  });
+
+  it('rolls back real assessment writer when typed D11 rejects a foreign actor', async () => {
+    const writer = new PostgresVerificationAssessment(
+      new AuthenticationService(new IdentityStore(source, work)),
+      work,
+      { resolveLocked: async () => ({ status: 'current', meaningRevision: 1 }) },
+    );
+    let assessmentId = '';
+    let caught = false;
+    await expect(
+      work.run(async (tx) => {
+        const receipt = await writer.append(
+          candidate(),
+          VillageId.from('synthetic:v1'),
+          principal,
+          'Synthetic rejected paired verification',
+          tx,
+        );
+        assessmentId = receipt.assessmentId;
+        try {
+          await audit.append(
+            receipt,
+            candidate(),
+            'Synthetic rejected paired verification',
+            author,
+            tx,
+          );
+        } catch {
+          caught = true;
+        }
+      }),
+    ).rejects.toThrow();
+    expect(caught).toBe(true);
+    expect(
+      await source.query('SELECT id FROM verification_assessment WHERE id=$1', [
+        assessmentId,
+      ]),
+    ).toEqual([]);
+    expect(
+      await source.query(
+        'SELECT assessment_id FROM verification_d11_audit_event WHERE assessment_id=$1',
+        [assessmentId],
+      ),
+    ).toEqual([]);
   });
 
   it('poisons caught missing-target failure and rolls back assessment insertion', async () => {
