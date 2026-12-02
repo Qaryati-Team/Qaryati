@@ -29,6 +29,8 @@ import { KnowledgeInitialCitationEvidence } from '../src/modules/knowledge/infra
 import { TypeOrmCitationEvidenceRepository } from '../src/modules/sources/infrastructure/persistence/typeorm-citation-evidence.repository';
 import { KnowledgeRevision } from '../src/modules/knowledge/domain';
 import { Citation } from '../src/modules/sources/domain';
+import { TypeOrmKnowledgeCurrentMeaning } from '../src/modules/knowledge/infrastructure/persistence/typeorm-current-meaning';
+import { TypeOrmKnowledgeCreationContent } from '../src/modules/knowledge/infrastructure/persistence/typeorm-knowledge-creation-content';
 import { authority } from './support/identity-fixture';
 import { decisionFixture } from './support/citation-security-database';
 
@@ -83,6 +85,8 @@ async function fixture() {
         sql.includes('knowledge_claim WHERE')
       )
         return [{ id: params![0] }];
+      if (sql.startsWith('SELECT village_id FROM knowledge_claim_village'))
+        return [{ village_id: 'synthetic:v1' }];
       if (sql.startsWith('SELECT evidence_version'))
         return state.head ? [{ evidence_version: String(state.head) }] : [];
       if (sql.startsWith('UPDATE knowledge_citation_head')) {
@@ -237,6 +241,169 @@ describe('Creation-only integrated production composition with synthetic unit de
         ),
     ).toBe(true);
   });
+  it('initializes revision one before evidence and cannot reuse its closed creation owner', async () => {
+    const f = await fixture();
+    const original = TypeOrmKnowledgeCurrentMeaning.prototype.initialize;
+    let captured:
+      | {
+          provider: TypeOrmKnowledgeCurrentMeaning;
+          args: Parameters<typeof original>;
+        }
+      | undefined;
+    const spy = jest.spyOn(
+      TypeOrmKnowledgeCurrentMeaning.prototype,
+      'initialize',
+    );
+    spy.mockImplementation(async function (
+      this: TypeOrmKnowledgeCurrentMeaning,
+      ...args
+    ) {
+      captured = { provider: this, args };
+      return original.apply(this, args);
+    });
+    try {
+      expect(
+        await createKnowledgeCreationIntegration(f.options).create(
+          intent(),
+          f.login.context,
+        ),
+      ).toMatchObject({ status: 'admitted' });
+      expect(captured).toBeDefined();
+      expect(captured!.args[2]).toBe(1);
+      const sql = f.query.mock.calls.map(([sql]) => sql);
+      const pointer = sql.findIndex((s) =>
+        s.startsWith('INSERT INTO knowledge_current_meaning'),
+      );
+      const evidence = sql.findIndex((s) =>
+        s.includes('knowledge_citation_head'),
+      );
+      expect(pointer).toBeGreaterThan(-1);
+      expect(evidence).toBeGreaterThan(pointer);
+      await expect(
+        original.apply(captured!.provider, captured!.args),
+      ).rejects.toMatchObject({ code: 'unavailable' });
+      expect(f.commits).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it.each([
+    'claim',
+    'village',
+    'revision',
+    'foreign',
+    'duplicate',
+    'advance',
+    'resolve',
+  ] as const)(
+    'creation pointer authority rejects %s use and prevents commit',
+    async (mode) => {
+      const f = await fixture();
+      const original = TypeOrmKnowledgeCurrentMeaning.prototype.initialize;
+      let reached = false,
+        rejected = false;
+      let resolved: unknown;
+      const spy = jest.spyOn(
+        TypeOrmKnowledgeCurrentMeaning.prototype,
+        'initialize',
+      );
+      spy.mockImplementation(async function (
+        this: TypeOrmKnowledgeCurrentMeaning,
+        village,
+        claim,
+        revision,
+        tx,
+      ) {
+        reached = true;
+        try {
+          if (mode === 'duplicate') {
+            await original.call(this, village, claim, revision, tx);
+            await original.call(this, village, claim, revision, tx);
+          } else if (mode === 'advance')
+            await this.advance(village, claim, 1, 2, tx);
+          else if (mode === 'resolve') {
+            resolved = await this.resolveLocked(village, claim, tx);
+            rejected = true;
+          } else
+            await original.call(
+              this,
+              mode === 'village' ? VillageId.from(village.value) : village,
+              mode === 'claim' ? KnowledgeClaimId.from(claim.value) : claim,
+              mode === 'revision' ? 2 : revision,
+              mode === 'foreign' ? ({} as TransactionContext) : tx,
+            );
+        } catch {
+          rejected = true;
+          throw new Error('Synthetic initialization rejected');
+        }
+      });
+      try {
+        const result = await createKnowledgeCreationIntegration(
+          f.options,
+        ).create(intent(), f.login.context);
+        expect(reached).toBe(true);
+        expect(rejected).toBe(true);
+        if (mode === 'resolve')
+          expect(resolved).toEqual({ status: 'unavailable' });
+        expect(result).toEqual({ status: 'unavailable' });
+        expect(f.commits).not.toHaveBeenCalled();
+        expect(f.writes).toEqual([]);
+      } finally {
+        spy.mockRestore();
+      }
+    },
+  );
+  it.each(['target', 'actor', 'revision'] as const)(
+    'rejects copied creation %s participation before pointer persistence',
+    async (mode) => {
+      const f = await fixture();
+      const owns = TypeOrmKnowledgeCreationContent.prototype.ownsCreation;
+      let reached = false;
+      const spy = jest.spyOn(
+        TypeOrmKnowledgeCreationContent.prototype,
+        'ownsCreation',
+      );
+      spy.mockImplementation(function (
+        this: TypeOrmKnowledgeCreationContent,
+        target,
+        next,
+        actor,
+        tx,
+      ) {
+        reached = true;
+        return owns.call(
+          this,
+          mode === 'target' ? { ...target } : target,
+          mode === 'revision'
+            ? KnowledgeRevision.create({
+                claimId: next.claimId,
+                meaningRevision: next.meaningRevision,
+                statement: KnowledgeStatement.from(next.statement.text),
+              })
+            : next,
+          mode === 'actor' ? { ...actor } : actor,
+          tx,
+        );
+      });
+      try {
+        expect(
+          await createKnowledgeCreationIntegration(f.options).create(
+            intent(),
+            f.login.context,
+          ),
+        ).toEqual({ status: 'unavailable' });
+        expect(reached).toBe(true);
+        expect(
+          f.query.mock.calls.some(([sql]) =>
+            sql.startsWith('INSERT INTO knowledge_current_meaning'),
+          ),
+        ).toBe(false);
+        expect(f.commits).not.toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+      }
+    },
+  );
   it.each([
     'admission',
     'sourceUse',

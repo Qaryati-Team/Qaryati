@@ -211,6 +211,13 @@ jobs:
             npm run test:integration -- --runTestsByPath test/knowledge-read-http.integration.ts \
             --verbose --json --outputFile="$KNOWLEDGE_READ_JEST_REPORT" || knowledge_read_status=$?
           export KNOWLEDGE_READ_JEST_STATUS="$knowledge_read_status"
+          KNOWLEDGE_CREATE_HTTP_JEST_REPORT="$(mktemp "$RUNNER_TEMP/knowledge-create-http-jest.XXXXXX.json")"
+          export KNOWLEDGE_CREATE_HTTP_JEST_REPORT
+          knowledge_create_http_status=0
+          CITATION_TEST_ALLOW_SCHEMA=true \
+            npm run test:integration -- --runTestsByPath test/knowledge-create-http.integration.ts \
+            --verbose --json --outputFile="$KNOWLEDGE_CREATE_HTTP_JEST_REPORT" || knowledge_create_http_status=$?
+          export KNOWLEDGE_CREATE_HTTP_JEST_STATUS="$knowledge_create_http_status"
           # Independently reject disabled opt-in, missing tests, partial runs,
           # skips/todos and a wrong file, even if Jest's exit code is zero.
           node <<'NODE'
@@ -465,8 +472,29 @@ jobs:
             'fresh final authority rejects a separately committed revocation before detail disclosure',
             'returns one captured page snapshot while final authority sees fresh state after concurrent pointer changes',
           ]);
-          const knowledgeReadEvidence = 'Knowledge read HTTP PostgreSQL: 13/13 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 297.';
+          const knowledgeReadEvidence = 'Knowledge read HTTP PostgreSQL: 13/13 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 312.';
           console.log(knowledgeReadEvidence);
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n${knowledgeReadEvidence}\n`);
+          const knowledgeCreateHttp = verifyReport('Knowledge creation HTTP', process.env.KNOWLEDGE_CREATE_HTTP_JEST_REPORT,
+            process.env.KNOWLEDGE_CREATE_HTTP_JEST_STATUS, 1, 15);
+          verifySuite(knowledgeCreateHttp, 'test/knowledge-create-http.integration.ts', 15, [
+            'commits native claim revision Village initial Citations head and real typed Audits through HTTP',
+            'rejects knowledge without any partial HTTP creation',
+            'rejects attribution without any partial HTTP creation',
+            'rejects village without any partial HTTP creation',
+            'rejects source-use without any partial HTTP creation',
+            'rejects admission without any partial HTTP creation',
+            'rejects missing-audit without any partial HTTP creation',
+            'rejects audit without any partial HTTP creation',
+            'rejects sql without any partial HTTP creation',
+            'rejects expiry without any partial HTTP creation',
+            'rejects final-admission without any partial HTTP creation',
+            'rejects revocation without any partial HTTP creation',
+            'rejects pointer-sql without any partial HTTP creation',
+            'rejects pointer-duplicate without any partial HTTP creation',
+            'withholds the HTTP success receipt until actual PostgreSQL commit completes',
+          ]);
+          const knowledgeCreateHttpEvidence = 'Knowledge creation HTTP PostgreSQL: 15/15 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 312.';
+          console.log(knowledgeCreateHttpEvidence);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n${knowledgeReadEvidence}\n${knowledgeCreateHttpEvidence}\n`);
           NODE
           exit "$population_status"
