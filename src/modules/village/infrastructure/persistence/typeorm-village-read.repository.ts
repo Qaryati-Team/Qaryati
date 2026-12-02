@@ -61,8 +61,10 @@ export class TypeOrmVillageReadRepository implements VillageReadRepository {
     if (!source || !visibility)
       throw new Error('Village visibility unavailable.');
 
-    return source.transaction('REPEATABLE READ', async (manager) => {
-      await manager.query('SET TRANSACTION READ ONLY');
+    return source.transaction(async (manager) => {
+      await manager.query(
+        'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY',
+      );
       const decisions = await visibility.resolve(manager, id);
       if (!decisions) throw new Error('Village visibility unavailable.');
 

@@ -275,6 +275,25 @@ describeWithPostgres('Village read HTTP and TypeORM on PostgreSQL', () => {
     }
   });
 
+  it('resolves visibility in a read-only repeatable-read transaction on both routes', async () => {
+    const defaultResolve = resolve.getMockImplementation()!;
+    resolve.mockImplementation(async (manager, target) => {
+      const settings: { isolation: string; read_only: string }[] =
+        await manager.query(`
+          SELECT current_setting('transaction_isolation') AS isolation,
+                 current_setting('transaction_read_only') AS read_only
+        `);
+      expect(settings).toEqual([
+        { isolation: 'repeatable read', read_only: 'on' },
+      ]);
+      return defaultResolve(manager, target);
+    });
+
+    await http().get(path).expect(200);
+    await http().get(`${path}/eligible-a`).expect(200);
+    expect(resolve).toHaveBeenCalledTimes(2);
+  });
+
   it('returns sanitized unavailable responses for missing authority and actual SQL failures', async () => {
     authorityUnavailable = true;
     const unavailable = await http().get(path).expect(503);
