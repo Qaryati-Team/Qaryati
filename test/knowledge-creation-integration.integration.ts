@@ -1,3 +1,4 @@
+import { KnowledgeCurrentMeaning1795700000000 } from '../src/modules/knowledge/infrastructure/persistence/current-meaning.migration';
 /** Real PostgreSQL migrations/repositories, AuthenticationService/PolicyDecision,
  * source identity checks and claim locks. D16, rights, eligibility and typed Audit
  * participants below are SYNTHETIC TEST DOUBLES, NOT production providers. */
@@ -71,6 +72,11 @@ const enabled = citationDatabaseEnabled(process.env);
       });
       await db.start();
       await db.seed();
+      await db.source.transaction(async (manager) => {
+        await new KnowledgeCurrentMeaning1795700000000().up(
+          manager.queryRunner!,
+        );
+      });
       await db.source.query(
         'CREATE TABLE synthetic_integrated_knowledge_audit(claim_id text NOT NULL,meaning_revision bigint NOT NULL,actor_id uuid NOT NULL REFERENCES iam_principal(id),FOREIGN KEY(claim_id,meaning_revision) REFERENCES knowledge_revision(claim_id,meaning_revision))',
       );
@@ -207,7 +213,8 @@ const enabled = citationDatabaseEnabled(process.env);
       const [row] = await db.source.query(
         `SELECT
       (SELECT count(*)::int FROM knowledge_claim WHERE id=$1) AS claims,
-      (SELECT count(*)::int FROM knowledge_revision WHERE claim_id=$1) AS revisions,
+      (SELECT count(*)::int FROM knowledge_current_meaning WHERE claim_id=$1) pointers,
+       (SELECT count(*)::int FROM knowledge_revision WHERE claim_id=$1) AS revisions,
       (SELECT count(*)::int FROM knowledge_claim_village WHERE claim_id=$1) AS villages,
       (SELECT count(*)::int FROM knowledge_citation_event WHERE claim_id=$1) AS events,
       (SELECT count(*)::int FROM knowledge_citation_head WHERE claim_id=$1) AS heads,
@@ -218,6 +225,7 @@ const enabled = citationDatabaseEnabled(process.env);
     }
     const empty = {
       claims: 0,
+      pointers: 0,
       revisions: 0,
       villages: 0,
       events: 0,
@@ -234,6 +242,7 @@ const enabled = citationDatabaseEnabled(process.env);
       expect(JSON.stringify(result)).not.toMatch(/PRIVATE|source|locator/);
       expect(await counts()).toEqual({
         claims: 1,
+        pointers: 1,
         revisions: 1,
         villages: 1,
         events: 2,
@@ -307,6 +316,7 @@ const enabled = citationDatabaseEnabled(process.env);
                 const [written] = await manager.query(
                   `SELECT
                   (SELECT count(*)::int FROM knowledge_claim WHERE id=$1) AS claims,
+                  (SELECT count(*)::int FROM knowledge_current_meaning WHERE claim_id=$1) AS pointers,
                   (SELECT count(*)::int FROM knowledge_revision WHERE claim_id=$1) AS revisions,
                   (SELECT count(*)::int FROM knowledge_claim_village WHERE claim_id=$1) AS villages,
                   (SELECT count(*)::int FROM knowledge_citation_event WHERE claim_id=$1) AS events,
@@ -321,6 +331,7 @@ const enabled = citationDatabaseEnabled(process.env);
                 );
                 expect(written).toEqual({
                   claims: 1,
+                  pointers: 1,
                   revisions: 1,
                   villages: 1,
                   events: 2,
