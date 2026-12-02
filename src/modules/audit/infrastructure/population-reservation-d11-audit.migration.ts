@@ -10,6 +10,77 @@ export class PopulationReservationD11Audit1795920000000 implements MigrationInte
   async up(runner: QueryRunner): Promise<void> {
     if (!runner.isTransactionActive)
       throw new Error('Reservation D11 migration requires a transaction.');
+    // A distinct operation-owned authorization receipt must already exist
+    // before the D11 revocation event is appended. The Audit adapter does
+    // NOT write this receipt: the independently appointed assignment authority
+    // participating in the SAME transaction owns its creation.
+    await runner.query(`
+      CREATE TABLE population_reservation_d11_revocation_approval (
+        reservation_id uuid PRIMARY KEY REFERENCES iam_population_reservation(id)
+          ON DELETE RESTRICT ON UPDATE RESTRICT,
+        original_grant_id uuid NOT NULL REFERENCES iam_authority(id)
+          ON DELETE RESTRICT ON UPDATE RESTRICT,
+        recipient_id uuid NOT NULL REFERENCES iam_principal(id)
+          ON DELETE RESTRICT ON UPDATE RESTRICT,
+        executor_id uuid NOT NULL REFERENCES iam_principal(id)
+          ON DELETE RESTRICT ON UPDATE RESTRICT,
+        approver_id uuid NOT NULL REFERENCES iam_principal(id)
+          ON DELETE RESTRICT ON UPDATE RESTRICT,
+        approval_ref text NOT NULL CHECK (approval_ref ~ '[^[:space:]]'),
+        delegation_ref text NOT NULL CHECK (delegation_ref ~ '[^[:space:]]'),
+        approval_expires_at timestamptz NOT NULL
+          CHECK (isfinite(approval_expires_at)),
+        authorized_xact xid8 NOT NULL DEFAULT pg_current_xact_id(),
+        CHECK (executor_id <> recipient_id AND approver_id <> executor_id
+          AND approver_id <> recipient_id)
+      )
+    `);
+    await runner.query(`
+      CREATE FUNCTION population_reservation_d11_validate_revocation_proof()
+      RETURNS trigger LANGUAGE plpgsql AS $reservation_d11$
+      BEGIN
+        IF NEW.authorized_xact <> pg_current_xact_id() OR NOT EXISTS (
+          SELECT 1 FROM iam_population_reservation r
+          JOIN iam_authority g ON g.id = r.grant_id
+          JOIN iam_principal a ON a.id = NEW.approver_id
+          WHERE r.id = NEW.reservation_id
+            AND r.grant_id = NEW.original_grant_id
+            AND r.principal_id = NEW.recipient_id
+            AND r.state = 'available' AND g.revoked = false
+            AND NEW.executor_id <> r.principal_id
+            AND NEW.approval_ref <> r.approval_ref
+            AND NEW.approval_expires_at > clock_timestamp()
+            AND a.kind = 'human' AND NOT a.disabled
+        ) THEN
+          RAISE EXCEPTION 'Unbound reservation revocation authorization'
+            USING ERRCODE = '23503';
+        END IF;
+        RETURN NEW;
+      END $reservation_d11$
+    `);
+    await runner.query(`
+      CREATE TRIGGER population_reservation_d11_revocation_proof_insert
+      BEFORE INSERT ON population_reservation_d11_revocation_approval
+      FOR EACH ROW EXECUTE FUNCTION population_reservation_d11_validate_revocation_proof()
+    `);
+    await runner.query(`
+      CREATE FUNCTION population_reservation_d11_immutable_revocation_proof()
+      RETURNS trigger LANGUAGE plpgsql AS $reservation_d11$
+      BEGIN
+        RAISE EXCEPTION 'Reservation revocation authorization is immutable'
+          USING ERRCODE = '55000';
+      END $reservation_d11$
+    `);
+    await runner.query(`
+      CREATE TRIGGER population_reservation_d11_revocation_proof_no_mutation
+      BEFORE UPDATE OR DELETE ON population_reservation_d11_revocation_approval
+      FOR EACH ROW EXECUTE FUNCTION population_reservation_d11_immutable_revocation_proof()
+    `);
+    await runner.query(`
+      CREATE TRIGGER population_reservation_d11_revocation_proof_no_truncate
+      BEFORE TRUNCATE ON population_reservation_d11_revocation_approval
+      FOR EACH STATEMENT EXECUTE FUNCTION population_reservation_d11_immutable_revocation_proof()
+    `);
     await runner.query(`
       CREATE TABLE population_reservation_d11_audit_event (
         id uuid PRIMARY KEY,
@@ -103,7 +174,19 @@ export class PopulationReservationD11Audit1795920000000 implements MigrationInte
               OR (NEW.action = 'PopulationReservationRevoked'
                   AND r.state = 'revoked'
                   AND g.revoked = true
-                  AND NEW.operation_approval_ref <> r.approval_ref)
+                  AND EXISTS (
+                    SELECT 1 FROM population_reservation_d11_revocation_approval a
+                    WHERE a.reservation_id = r.id
+                      AND a.original_grant_id = r.grant_id
+                      AND a.recipient_id = r.principal_id
+                      AND a.executor_id = NEW.actor_id
+                      AND a.approver_id = NEW.operation_approver_id
+                      AND a.approval_ref = NEW.operation_approval_ref
+                      AND a.delegation_ref = NEW.operation_delegation_ref
+                      AND a.approval_expires_at = NEW.operation_approval_expires_at
+                      AND a.approval_ref <> r.approval_ref
+                      AND a.authorized_xact = pg_current_xact_id()
+                  ))
               OR (NEW.action = 'PopulationReservationConsumed'
                   AND r.state = 'consumed'
                   AND r.consumed_observation_id = NEW.consumed_observation_id
