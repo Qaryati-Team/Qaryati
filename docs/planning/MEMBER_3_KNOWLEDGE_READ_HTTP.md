@@ -279,7 +279,7 @@ typecheck, build, ESLint, changed-file Prettier, tracked/untracked whitespace
 and local documentation links PASS. No database suite was rerun by the agent;
 the successful 10/10 PostgreSQL result above is operator-executed evidence.
 
-## PR #144 authorization freshness correction
+## Historical PR #144 authorization freshness correction
 
 Ahmad's [review](https://github.com/Qaryati-Team/Qaryati/pull/144#pullrequestreview-6138083662)
 identified that REPEATABLE READ hid a separately committed revocation from the
@@ -304,7 +304,7 @@ detail or pagination metadata. Two independent backend PIDs, explicit commit-bef
 resume barriers, bounded waits and finally cleanup enforce ordering without sleeps.
 Authority state is PostgreSQL-backed; the provider remains a test fixture.
 
-Current agent checks: focused Jest **26/26 PASS**; full Jest **1937/1937 PASS**,
+Agent checks at that historical checkpoint: focused Jest **26/26 PASS**; full Jest **1937/1937 PASS**,
 **54 suites**, zero failures/skips; typecheck, build and ESLint PASS.
 The initial agent discovery of the corrected suite reported **13 SKIPPED, zero
 executed** because credentials/opt-in were unavailable. That historical discovery
@@ -328,3 +328,88 @@ pending. No new endpoint, registration, migration, rights, lock protocol or
 unmerged dependency is introduced. Local bounded publication review is complete;
 independent hosted verification remains pending. Earlier skipped discovery and
 ten-case operator results are historical, not evidence for the corrected suite.
+
+## Post-#131/#135/#138 synchronization checkpoint - December 2, 2026
+
+This records evidence captured during review of the resolved synchronized tree,
+not a continuously updated live PR status. Human merge HEAD:
+**0a86c13f771d85d3a6762139436c468e6385ed86**, with parents
+**dc273e1bccea29c1ef8eadf91b15b004e43404fc** and main
+**239b55014bf5f3c7acb052a934dabd16881ed678**. Main is an ancestor; initial
+working tree was clean, 37 commits ahead of the published remote branch with
+zero behind. [Ahmad's current-main request](https://github.com/Qaryati-Team/Qaryati/pull/144#issuecomment-7339200296)
+requires preserving the freshness correction and validating the integrated tree.
+No human approval is inferred from this engineering checkpoint.
+
+### Historical verified hosted evidence
+
+Tested head **dc273e1bccea29c1ef8eadf91b15b004e43404fc**:
+[Backend run 46729070366](https://github.com/Qaryati-Team/Qaryati/actions/runs/46729070366)
+and [Village run 46729070395](https://github.com/Qaryati-Team/Qaryati/actions/runs/46729070395).
+Both run metadata records independently confirm completed/successful for that
+head. Recorded hosted results: **4/4 successful jobs**, **1937/1937 Jest across
+54 suites**, **212/212 dedicated PostgreSQL**, including **13/13 Knowledge Read**.
+Dedicated jobs verify exact PR head; quality uses the associated merge tree.
+These results do not validate the later synchronized tree or future commits.
+
+### Preserved contracts and combined inventory
+
+Read adapter and unit/PostgreSQL tests are byte-identical to the tested published
+head. READ COMMITTED uses the same read-only manager, one coherent joined
+collection/detail SELECT and the original authority decision/request/target/scope.
+The final original-decision recheck sees revocations committed before its SQL
+statement begins. No item, detail or cursor is released on final denial.
+Independent backend connections, deterministic commit-before-resume barriers,
+REPEATABLE READ negative controls and captured-page pointer-change coverage
+remain intact. No new lock, independent transaction or replacement authority.
+Revocations committed after the final statement starts remain outside this
+bounded guarantee. Operational disclosure/lifecycle/rights composition remains
+separate from synthetic provider behavior.
+
+Merged #131/#135/#138 Source, Audit, Writer and Member 2 Population History
+implementations match main. No unmerged #145 code or workflow was imported.
+All existing suite paths and required titles are preserved. The automatic merge
+left one stale evidence-summary total (212); the only workflow correction changes
+that displayed total to **297**, matching the already correct enforced gates.
+No verifier function, test requirement, provisioning or job was weakened.
+
+| Dedicated gate                                    | Cases   |
+| ------------------------------------------------- | ------- |
+| SEC-02: 17 + 34 + 22 + 5 + 34 + 10 + 27 + 20 + 38 | 207     |
+| Reservation                                       | 54      |
+| Initial Admission                                 | 16      |
+| Village Read                                      | 7       |
+| Knowledge Read HTTP                               | 13      |
+| **Dedicated total**                               | **297** |
+
+All source discovery counts and required titles, including every Knowledge Read
+title exactly once, were checked. Exact-head checks, process exit/report status,
+zero failures/skips/pending/todo, restricted roles, loopback-only disposable
+schemas, secret masking and cleanup remain intact.
+
+### Validation captured for this synchronized tree
+
+- Full Jest: **2107/2107 PASS across 58 suites**, zero failures/skips,
+  **50.568 seconds**.
+- Typecheck, build and ESLint: **PASS**.
+- Workflow YAML, **9 Bash scripts / 2 embedded JavaScript blocks: PASS**.
+- Strict verifier: **1 positive / 48 negative fixtures PASS**, including both
+  parent inventories, required/missing/duplicate titles, wrong counts/suites,
+  report/process failures, skipped/pending/todo cases and SHA mismatch.
+- Focused PostgreSQL discovery: **13 SKIPPED**, one skipped suite,
+  **zero executed**, **13.825 seconds**; approved credentials/opt-in unavailable.
+  Real database execution of this synchronized tree was **NOT EXECUTED** here.
+  Historical operator and hosted results are not a database rerun of this tree.
+
+The existing operator command above is unchanged: KNOWLEDGE_TEST_ALLOW_SCHEMA=true,
+CITATION_TEST_DB_USER=qaryati_test_user and securely supplied
+CITATION_TEST_DB_PASSWORD; helper fixes 127.0.0.1:5432/qaryati_src02_test and
+creates only validated owned schemas. Do not substitute the Citation opt-in.
+
+This committed document records the implementation checkpoint. Subsequent exact
+published-head hosted results are recorded in the PR description and GitHub
+Actions, without recursive document edits to chase its own SHA. Hosted results
+for that resulting head and human approval must be assessed separately; no future
+results or approval are asserted here. Routes remain **UNREGISTERED /
+SYNTHETIC-ONLY**. No operational authority, runtime registration, migration,
+grant, public disclosure or Issue #28 closure. Four stashes remain preserved.
