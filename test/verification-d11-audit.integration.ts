@@ -15,6 +15,8 @@ import { KnowledgeClaimId } from '../src/modules/knowledge/domain';
 import { KnowledgeStorage1795160000000 } from '../src/modules/knowledge/infrastructure/persistence/knowledge.migration';
 import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
 import { CitationEvidence1795340000000 } from '../src/modules/sources/infrastructure/persistence/citation-evidence.migration';
+import { VillageId } from '../src/modules/village/domain';
+import { PostgresVerificationAssessment } from '../src/modules/verification/infrastructure/persistence/postgres-verification-assessment';
 import { VerificationAssessment1795520000000 } from '../src/modules/verification/infrastructure/persistence/verification-assessment.migration';
 import {
   seedKnowledgeParents,
@@ -35,6 +37,7 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
   let source: DataSource;
   let work: IdentityUnitOfWork;
   let audit: PostgresVerificationD11Audit;
+  let authentication: AuthenticationService;
   let principal: TrustedPrincipal;
   let author: TrustedPrincipal;
 
@@ -143,7 +146,7 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
     });
     work = new IdentityUnitOfWork(source);
     const store = new IdentityStore(source, work);
-    const authentication = new AuthenticationService(store);
+    authentication = new AuthenticationService(store);
     audit = new PostgresVerificationD11Audit(authentication, work);
     async function authenticate(id: string): Promise<TrustedPrincipal> {
       const session = await new SessionIssuer(store, () => true).issue(
@@ -236,6 +239,127 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
       await source.query(
         'SELECT assessment_id FROM verification_d11_audit_event WHERE assessment_id=$1',
         [id],
+      ),
+    ).toEqual([]);
+  });
+
+  it('persists real assessment and typed D11 in one transaction', async () => {
+    const reason = 'Synthetic paired verification';
+    const writer = new PostgresVerificationAssessment(authentication, work, {
+      resolveLocked: async () => ({
+        status: 'current',
+        meaningRevision: 1,
+      }),
+    });
+    let assessmentId = '';
+    let before: unknown;
+    let after: unknown;
+    await work.run(async (tx) => {
+      const manager = work.manager(tx);
+      before = await manager.query(
+        'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
+      );
+      // Verify the actual retained target, head and citation prerequisites
+      // independently before exercising the opaque fail-closed writer.
+      expect(
+        await manager.query(
+          `SELECT r.meaning_revision::text AS revision,
+                  h.evidence_version::text AS evidence_version,
+                  e.event_id
+             FROM knowledge_revision r
+             JOIN knowledge_claim_village v ON v.claim_id = r.claim_id
+             JOIN knowledge_citation_head h ON h.claim_id = r.claim_id
+             JOIN knowledge_citation_event e ON e.claim_id = r.claim_id
+                  AND e.village_id = v.village_id
+                  AND e.meaning_revision = r.meaning_revision
+                  AND e.evidence_version <= h.evidence_version
+            WHERE r.claim_id = $1 AND v.village_id = $2
+                  AND r.meaning_revision = 1`,
+          [claim.value, 'synthetic:v1'],
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          revision: '1',
+          evidence_version: '1',
+          event_id: expect.any(String),
+        }),
+      ]);
+      const receipt = await writer.append(
+        candidate(),
+        VillageId.from('synthetic:v1'),
+        principal,
+        reason,
+        tx,
+      );
+      assessmentId = receipt.assessmentId;
+      expect(assessmentId).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      );
+      await audit.append(receipt, candidate(), reason, principal, tx);
+      after = await manager.query(
+        'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
+      );
+    });
+    expect(after).toEqual(before);
+    const stored = await source.query(
+      `SELECT a.id, a.reason, d.assessment_id, d.actor_id
+         FROM verification_assessment a
+         JOIN verification_d11_audit_event d ON d.assessment_id = a.id
+        WHERE a.id = $1`,
+      [assessmentId],
+    );
+    expect(stored).toEqual([
+      {
+        id: assessmentId,
+        reason,
+        assessment_id: assessmentId,
+        actor_id: SYNTHETIC_EDITOR,
+      },
+    ]);
+  });
+
+  it('rolls back real assessment on a foreign D11 actor', async () => {
+    const writer = new PostgresVerificationAssessment(authentication, work, {
+      resolveLocked: async () => ({
+        status: 'current',
+        meaningRevision: 1,
+      }),
+    });
+    let assessmentId = '';
+    let caught = false;
+    await expect(
+      work.run(async (tx) => {
+        const receipt = await writer.append(
+          candidate(),
+          VillageId.from('synthetic:v1'),
+          principal,
+          'Synthetic rejected paired verification',
+          tx,
+        );
+        assessmentId = receipt.assessmentId;
+        try {
+          await audit.append(
+            receipt,
+            candidate(),
+            'Synthetic rejected paired verification',
+            author,
+            tx,
+          );
+        } catch {
+          caught = true;
+        }
+      }),
+    ).rejects.toThrow();
+    expect(caught).toBe(true);
+    expect(
+      await source.query('SELECT id FROM verification_assessment WHERE id=$1', [
+        assessmentId,
+      ]),
+    ).toEqual([]);
+    expect(
+      await source.query(
+        'SELECT assessment_id FROM verification_d11_audit_event WHERE assessment_id=$1',
+        [assessmentId],
       ),
     ).toEqual([]);
   });
