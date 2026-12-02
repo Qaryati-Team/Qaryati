@@ -268,6 +268,9 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
         tx,
       );
       assessmentId = receipt.assessmentId;
+      expect(assessmentId).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      );
       await audit.append(receipt, candidate(), reason, principal, tx);
       after = await manager.query(
         'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
