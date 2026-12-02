@@ -302,6 +302,28 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
     ).rejects.toMatchObject({ driverError: { code: '23503' } });
   });
 
+  it('rejects direct SQL audit reason substitution without a matching assessment', async () => {
+    await expect(
+      source.query(
+        `INSERT INTO verification_d11_audit_event
+          (id,action,assessment_id,actor_id,reason)
+         VALUES($1,'KnowledgeAssessmentRecorded',$2,$3,$4)`,
+        [
+          randomUUID(),
+          assessmentId,
+          SYNTHETIC_EDITOR,
+          'Substituted SQL reason',
+        ],
+      ),
+    ).rejects.toMatchObject({ driverError: { code: '23503' } });
+    expect(
+      await source.query(
+        'SELECT id FROM verification_d11_audit_event WHERE assessment_id=$1',
+        [assessmentId],
+      ),
+    ).toHaveLength(1);
+  });
+
   it('rejects whitespace-only reasons in both immutable assessment and D11 Audit SQL tables', async () => {
     const id = randomUUID();
     await work.run(async (tx) => {
@@ -349,7 +371,7 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
       source.query(
         `INSERT INTO verification_d11_audit_event
         (id,action,assessment_id,actor_id,reason)
-       VALUES($1,'KnowledgeAssessmentRecorded',$2,$3,'Duplicate')`,
+       VALUES($1,'KnowledgeAssessmentRecorded',$2,$3,'Synthetic decision')`,
         [randomUUID(), assessmentId, SYNTHETIC_EDITOR],
       ),
     ).rejects.toMatchObject({ driverError: { code: '23505' } });
