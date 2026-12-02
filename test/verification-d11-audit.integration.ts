@@ -211,12 +211,17 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
     );
   });
 
-  it('commits real assessment writer and typed D11 audit on one physical transaction', async () => {
+  it('persists real assessment and typed D11 in one transaction', async () => {
     const reason = 'Synthetic paired verification';
     const writer = new PostgresVerificationAssessment(
       new AuthenticationService(new IdentityStore(source, work)),
       work,
-      { resolveLocked: async () => ({ status: 'current', meaningRevision: 1 }) },
+      {
+        resolveLocked: async () => ({
+          status: 'current',
+          meaningRevision: 1,
+        }),
+      },
     );
     let assessmentId = '';
     let before: unknown;
@@ -257,11 +262,16 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
     ]);
   });
 
-  it('rolls back real assessment writer when typed D11 rejects a foreign actor', async () => {
+  it('rolls back real assessment on a foreign D11 actor', async () => {
     const writer = new PostgresVerificationAssessment(
       new AuthenticationService(new IdentityStore(source, work)),
       work,
-      { resolveLocked: async () => ({ status: 'current', meaningRevision: 1 }) },
+      {
+        resolveLocked: async () => ({
+          status: 'current',
+          meaningRevision: 1,
+        }),
+      },
     );
     let assessmentId = '';
     let caught = false;
