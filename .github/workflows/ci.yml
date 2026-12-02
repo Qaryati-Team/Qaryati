@@ -252,7 +252,7 @@ jobs:
               assert.equal(matches[0].status, 'passed', title);
             }
           }
-          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 9, 207);
+          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 9, 215);
           verifySuite(sec02, 'test/knowledge-creation-integration.integration.ts', 17, [
             'SEC-02 rolls back all integrated writes when Knowledge W expires before final authorization',
             'SEC-02 rolls back all integrated writes when Source Attribution W expires before final authorization',
@@ -355,7 +355,15 @@ jobs:
             "closed owner cannot reuse a committed protected snapshot",
             "known source period surfaces clarification for an unknown candidate and prevents marker commit",
           ]);
-          verifySuite(sec02, 'test/knowledge-material-revision-integration.integration.ts', 38, [
+          verifySuite(sec02, 'test/knowledge-material-revision-integration.integration.ts', 46, [
+            "revision HTTP rejects stale and retains the complete committed snapshot",
+            "revision HTTP rejects wrong-village and retains the complete committed snapshot",
+            "revision HTTP rejects wrong-claim and retains the complete committed snapshot",
+            "revision HTTP rejects knowledge-denied and retains the complete committed snapshot",
+            "revision HTTP rejects source-denied and retains the complete committed snapshot",
+            "revision HTTP rejects audit-failed and retains the complete committed snapshot",
+            "revision HTTP withholds success until the actual PostgreSQL commit completes",
+            'revises through authenticated HTTP with the existing writer and retained citation history',
             "commits exact new revision evidence real typed Audits and pointer in one physical transaction preserving all retained history",
             "missing transition prevents the writer from committing",
             "missing lifecycle prevents the writer from committing",
@@ -415,7 +423,7 @@ jobs:
             'rolls back PA-08 when the final assessment participant catches a SQL failure',
             'serializes two attempts on one reservation and returns success only after commit',
           ]);
-          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10, Initial Population Citation participation 27/27, Protected Population Evidence 20/20, Material Revision Writer 38/38 passed; total 207/207; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10, Initial Population Citation participation 27/27, Protected Population Evidence 20/20, Material Revision Writer 46/46 passed; total 215/215; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
           const initialEvidence = 'Population initial admission PostgreSQL: 16/16 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(initialEvidence);
@@ -472,7 +480,7 @@ jobs:
             'fresh final authority rejects a separately committed revocation before detail disclosure',
             'returns one captured page snapshot while final authority sees fresh state after concurrent pointer changes',
           ]);
-          const knowledgeReadEvidence = 'Knowledge read HTTP PostgreSQL: 13/13 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 312.';
+          const knowledgeReadEvidence = 'Knowledge read HTTP PostgreSQL: 13/13 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 320.';
           console.log(knowledgeReadEvidence);
           const knowledgeCreateHttp = verifyReport('Knowledge creation HTTP', process.env.KNOWLEDGE_CREATE_HTTP_JEST_REPORT,
             process.env.KNOWLEDGE_CREATE_HTTP_JEST_STATUS, 1, 15);
@@ -493,7 +501,7 @@ jobs:
             'rejects pointer-duplicate without any partial HTTP creation',
             'withholds the HTTP success receipt until actual PostgreSQL commit completes',
           ]);
-          const knowledgeCreateHttpEvidence = 'Knowledge creation HTTP PostgreSQL: 15/15 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 312.';
+          const knowledgeCreateHttpEvidence = 'Knowledge creation HTTP PostgreSQL: 15/15 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 320.';
           console.log(knowledgeCreateHttpEvidence);
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n${knowledgeReadEvidence}\n${knowledgeCreateHttpEvidence}\n`);
           NODE

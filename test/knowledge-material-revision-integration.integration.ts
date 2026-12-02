@@ -1,3 +1,18 @@
+import { TypeOrmKnowledgeRead } from '../src/modules/knowledge/infrastructure/persistence/typeorm-knowledge-read';
+import {
+  knowledgeReadApp,
+  knowledgeReadToken,
+} from './support/knowledge-read-http';
+import request from 'supertest';
+import { APP_GUARD } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { configureApp } from '../src/config/configure-app';
+import { AuthenticationGuard } from '../src/modules/identity/interface/authentication.guard';
+import {
+  KNOWLEDGE_REVISION_APPLICATION,
+  KnowledgeRevisionController,
+} from '../src/modules/knowledge/interface/http/knowledge-revision.controller';
 /** Actual merged repositories, migrations, IAM and typed D11 Audit. Transition,
  * lifecycle authority, D16 adequacy and U04 decisions are SYNTHETIC TEST ONLY. */
 import { randomUUID } from 'node:crypto';
@@ -477,6 +492,7 @@ postgres('Native Knowledge Material Revision Writer PostgreSQL', () => {
     return {
       work,
       auth,
+      session,
       options,
       command,
       execute,
@@ -522,6 +538,258 @@ postgres('Native Knowledge Material Revision Writer PostgreSQL', () => {
       },
     };
   }
+  it('revises through authenticated HTTP with the existing writer and retained citation history', async () => {
+    const f = await fixture();
+    const module = await Test.createTestingModule({
+      controllers: [KnowledgeRevisionController],
+      providers: [
+        {
+          provide: KNOWLEDGE_REVISION_APPLICATION,
+          useValue: createKnowledgeMaterialRevisionIntegration(f.options),
+        },
+        { provide: AuthenticationService, useValue: f.auth },
+        { provide: APP_GUARD, useClass: AuthenticationGuard },
+      ],
+    }).compile();
+    const app = module.createNestApplication<NestExpressApplication>();
+    configureApp(app);
+    await app.init();
+    try {
+      const response = await request(app.getHttpServer())
+        .post(
+          '/api/v1/villages/synthetic:v1/knowledge-claims/' +
+            encodeURIComponent(f.claimId.value) +
+            '/revisions',
+        )
+        .auth(f.session.token, { type: 'bearer' })
+        .send({
+          expectedRevision: f.current,
+          statement: 'Synthetic new meaning',
+          citations: [
+            { sourceId: 'synthetic:source/a', locator: 'Synthetic locator' },
+          ],
+          changeReason: 'Synthetic revision',
+        })
+        .expect(201);
+      expect(response.body).toEqual({
+        claimId: f.claimId.value,
+        meaningRevision: f.current + 1,
+      });
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(f.staged()).toBe(true);
+      expect(
+        await db.source.query(
+          'SELECT meaning_revision FROM knowledge_current_meaning WHERE claim_id=$1',
+          [f.claimId.value],
+        ),
+      ).toEqual([{ meaning_revision: String(f.current + 1) }]);
+      const after = await f.snapshot();
+      expect(after.revisions.length).toBeGreaterThan(
+        f.baseline.revisions.length,
+      );
+      for (const event of f.baseline.events)
+        expect(after.events).toContainEqual(event);
+      const decisions = new WeakMap<
+        object,
+        { manager: unknown; context: unknown; village: unknown; claim: unknown }
+      >();
+      const reads = new TypeOrmKnowledgeRead(db.source, {
+        resolve: async (manager, context, village, claim) => {
+          const decision = {
+            status: 'allowed' as const,
+            records: [{ claimId: f.claimId, statement: true }],
+          };
+          decisions.set(decision, { manager, context, village, claim });
+          return decision;
+        },
+        recheck: async (manager, context, village, claim, decision) => {
+          const original = decisions.get(decision);
+          return (
+            !!original &&
+            original.manager === manager &&
+            original.context === context &&
+            original.village === village &&
+            original.claim === claim
+          );
+        },
+      });
+      const readApp = await knowledgeReadApp(reads);
+      try {
+        const root = '/api/v1/villages/synthetic:v1/knowledge-claims';
+        const detail = await request(readApp.getHttpServer())
+          .get(root + '/' + encodeURIComponent(f.claimId.value))
+          .auth(knowledgeReadToken, { type: 'bearer' })
+          .expect(200);
+        expect(detail.body).toEqual({
+          claimId: f.claimId.value,
+          meaningRevision: f.current + 1,
+          statement: 'Synthetic new meaning',
+        });
+        const list = await request(readApp.getHttpServer())
+          .get(root)
+          .auth(knowledgeReadToken, { type: 'bearer' })
+          .expect(200);
+        expect(list.body.items).toContainEqual(detail.body);
+      } finally {
+        await readApp.close();
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+  it.each([
+    'stale',
+    'wrong-village',
+    'wrong-claim',
+    'knowledge-denied',
+    'source-denied',
+    'audit-failed',
+  ] as const)(
+    'revision HTTP rejects %s and retains the complete committed snapshot',
+    async (mode) => {
+      const f = await fixture();
+      if (mode === 'knowledge-denied')
+        await db.source
+          .getRepository(AuthorityEntity)
+          .update({ id: f.grantIds[0] }, { revoked: true });
+      if (mode === 'source-denied') f.state.sourceAllowed = false;
+      const name = 'synthetic_http_audit_fail';
+      if (mode === 'audit-failed')
+        await db.source.query(
+          `CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.claim_id='${f.claimId.value}' AND NEW.action='KnowledgeMeaningRevised' THEN RAISE EXCEPTION 'Synthetic audit rejection' USING ERRCODE='P0001'; END IF; RETURN NEW; END $$; CREATE TRIGGER ${name} BEFORE INSERT ON knowledge_d11_audit_event FOR EACH ROW EXECUTE FUNCTION ${name}()`,
+        );
+      const module = await Test.createTestingModule({
+        controllers: [KnowledgeRevisionController],
+        providers: [
+          {
+            provide: KNOWLEDGE_REVISION_APPLICATION,
+            useValue: createKnowledgeMaterialRevisionIntegration(f.options),
+          },
+          { provide: AuthenticationService, useValue: f.auth },
+          { provide: APP_GUARD, useClass: AuthenticationGuard },
+        ],
+      }).compile();
+      const app = module.createNestApplication<NestExpressApplication>();
+      configureApp(app);
+      await app.init();
+      try {
+        const village =
+          mode === 'wrong-village' ? 'synthetic:v2' : 'synthetic:v1';
+        const claim =
+          mode === 'wrong-claim' ? 'synthetic:wrong' : f.claimId.value;
+        const response = await request(app.getHttpServer())
+          .post(
+            '/api/v1/villages/' +
+              village +
+              '/knowledge-claims/' +
+              encodeURIComponent(claim) +
+              '/revisions',
+          )
+          .auth(f.session.token, { type: 'bearer' })
+          .send({
+            expectedRevision: mode === 'stale' ? f.current - 1 : f.current,
+            statement: 'Synthetic new meaning',
+            citations: [{ sourceId: 'synthetic:source/a' }],
+            changeReason: 'Synthetic revision',
+          });
+        expect(response.status).not.toBe(201);
+        expect(response.body).not.toHaveProperty('claimId');
+        expect(response.headers['cache-control']).toBe('no-store');
+        if (mode === 'stale') expect(response.status).toBe(409);
+        if (mode === 'knowledge-denied') expect(response.status).toBe(403);
+        if (mode === 'audit-failed')
+          expect(
+            f.queries.some(
+              (q) =>
+                q.error &&
+                q.sql.includes('INSERT INTO knowledge_d11_audit_event'),
+            ),
+          ).toBe(true);
+        expect(await f.snapshot()).toEqual(f.baseline);
+      } finally {
+        await app.close();
+        if (mode === 'audit-failed')
+          await db.source.query(
+            `DROP TRIGGER ${name} ON knowledge_d11_audit_event; DROP FUNCTION ${name}()`,
+          );
+      }
+    },
+  );
+  it('revision HTTP withholds success until the actual PostgreSQL commit completes', async () => {
+    const f = await fixture();
+    const entered = signal<void>(),
+      release = signal<void>();
+    const original = db.source.driver.createQueryRunner.bind(db.source.driver);
+    let blocked = false,
+      settled = false;
+    const spy = jest
+      .spyOn(db.source.driver, 'createQueryRunner')
+      .mockImplementation((kind) => {
+        const runner = original(kind),
+          query = runner.query.bind(runner);
+        runner.query = async (...args: Parameters<typeof runner.query>) => {
+          if (args[0] === 'COMMIT' && !blocked) {
+            blocked = true;
+            entered.resolve();
+            await bounded(release.promise);
+          }
+          return query(...args);
+        };
+        return runner;
+      });
+    const module = await Test.createTestingModule({
+      controllers: [KnowledgeRevisionController],
+      providers: [
+        {
+          provide: KNOWLEDGE_REVISION_APPLICATION,
+          useValue: createKnowledgeMaterialRevisionIntegration(f.options),
+        },
+        { provide: AuthenticationService, useValue: f.auth },
+        { provide: APP_GUARD, useClass: AuthenticationGuard },
+      ],
+    }).compile();
+    const app = module.createNestApplication<NestExpressApplication>();
+    configureApp(app);
+    await app.init();
+    const pending = request(app.getHttpServer())
+      .post(
+        '/api/v1/villages/synthetic:v1/knowledge-claims/' +
+          encodeURIComponent(f.claimId.value) +
+          '/revisions',
+      )
+      .auth(f.session.token, { type: 'bearer' })
+      .send({
+        expectedRevision: f.current,
+        statement: 'Synthetic new meaning',
+        citations: [{ sourceId: 'synthetic:source/a' }],
+        changeReason: 'Synthetic revision',
+      })
+      .then((r) => {
+        settled = true;
+        return r;
+      });
+    void pending.catch(() => undefined);
+    try {
+      try {
+        await bounded(entered.promise);
+        expect(blocked).toBe(true);
+        expect(settled).toBe(false);
+        expect(await f.snapshot()).toEqual(f.baseline);
+      } finally {
+        release.resolve();
+        spy.mockRestore();
+      }
+      const response = await bounded(pending);
+      expect(response.status).toBe(201);
+      expect(response.body.meaningRevision).toBe(f.current + 1);
+    } finally {
+      release.resolve();
+      spy.mockRestore();
+      await bounded(pending).catch(() => undefined);
+      await app.close();
+    }
+  });
   it('commits exact new revision evidence real typed Audits and pointer in one physical transaction preserving all retained history', async () => {
     const f = await fixture();
     expect(await f.execute()).toMatchObject({
