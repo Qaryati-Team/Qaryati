@@ -1,8 +1,8 @@
 # PCBS Population evidence and proposed U04 history-read contract
 
 Status: **verification and contract proposal only**; no data import, rights
-provider, registration or runtime activation is authorized. Baseline:
-`782566095c108aafe9eb2d11eb53986003cfdac6`. Issue #27 remains open. This
+provider, registration or runtime activation is authorized. Reviewed main baseline:
+`9591196c1643a33a56a264bdf3013ee6a66fa826`. Issue #27 remains open. This
 checkpoint records source research on 2 December 2026, not a human U04 approval.
 
 [Project Lead decision](https://github.com/Qaryati-Team/Qaryati/issues/27#issuecomment-7348571381)
@@ -59,9 +59,11 @@ commercially or non-commercially without a fee, subject to identifying PCBS as
 the source. They describe the grant as irrevocable and state that PCBS may
 change or remove website material. The requested [current terms page](https://www.pcbs.gov.ps/en/reference/terms-of-use/)
 did not open directly; its indexed PCBS text and footer state CC BY 4.0 unless
-otherwise noted. The accessible older microdata pages carry an all-rights-
-reserved footer, so applicability to each particular work and notice must be
-confirmed, not assumed solely from a general footer.
+otherwise noted. The specific Table 696 page carries the footer **"Copyright ©
+2026 PCBS. All rights reserved"**. This source-specific notice is distinct from
+the general website terms and conditional CC BY 4.0 statement. Whether the
+general reuse terms apply to Table 696 remains unresolved and requires
+accountable human confirmation; do not infer permission from either footer alone.
 
 Where [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) actually applies,
 retain appropriate credit, applicable copyright and disclaimer notices, a link
