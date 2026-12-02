@@ -95,7 +95,7 @@ export class PostgresKnowledgeD11Audit
         // initialization; never derive "current" from MAX or stage a new lock.
         // The joins also bind the pointer to the exact Village and human author.
         const pointers: { claim_id: string }[] = await manager.query(
-            `SELECT p.claim_id
+          `SELECT p.claim_id
                FROM knowledge_current_meaning p
                JOIN knowledge_revision r
                  ON r.claim_id=p.claim_id
@@ -105,8 +105,8 @@ export class PostgresKnowledgeD11Audit
               WHERE p.claim_id=$1 AND p.meaning_revision=1
                 AND v.village_id=$2 AND c.author_principal_id=$3
                 AND r.editor_principal_id=$3`,
-            [target.claimId.value, target.villageId.value, trustedActor],
-          );
+          [target.claimId.value, target.villageId.value, trustedActor],
+        );
         if (
           pointers.length !== 1 ||
           pointers[0].claim_id !== target.claimId.value
