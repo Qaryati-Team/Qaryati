@@ -18,6 +18,7 @@ import {
 } from '../src/modules/knowledge/domain';
 import { KNOWLEDGE_ENTITIES } from '../src/modules/knowledge/infrastructure/persistence/knowledge.entities';
 import { KnowledgeStorage1795160000000 } from '../src/modules/knowledge/infrastructure/persistence/knowledge.migration';
+import { KnowledgeCurrentMeaning1795700000000 } from '../src/modules/knowledge/infrastructure/persistence/current-meaning.migration';
 import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
 import { CitationEvidence1795340000000 } from '../src/modules/sources/infrastructure/persistence/citation-evidence.migration';
 import { SourceId } from '../src/modules/sources/domain';
@@ -76,6 +77,7 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
         ProtectedSources1795110000000,
         KnowledgeStorage1795160000000,
         CitationEvidence1795340000000,
+        KnowledgeCurrentMeaning1795700000000,
         KnowledgeD11Audit1795830000000,
       ],
       extra: {
@@ -85,7 +87,7 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
       },
     }).initialize();
     expect(await source.runMigrations()).toHaveLength(
-      DATABASE_MIGRATIONS.length + 4,
+      DATABASE_MIGRATIONS.length + 5,
     );
     expect(await source.runMigrations()).toHaveLength(0);
     await seedKnowledgeParents(source);
@@ -161,6 +163,17 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
     await insertRevision(manager, claim, 1, SYNTHETIC_AUTHOR);
   }
 
+  async function initializePointer(
+    manager: ReturnType<IdentityUnitOfWork['manager']>,
+    claim: KnowledgeClaimId,
+    meaningRevision = 1,
+  ) {
+    await manager.query(
+      'INSERT INTO knowledge_current_meaning(claim_id,meaning_revision) VALUES($1,$2)',
+      [claim.value, meaningRevision],
+    );
+  }
+
   async function insertRevision(
     manager: ReturnType<IdentityUnitOfWork['manager']>,
     claim: KnowledgeClaimId,
@@ -220,6 +233,7 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
         'SELECT pg_backend_pid() AS pid,txid_current()::text AS txid',
       );
       await insertClaim(manager, claimId);
+      await initializePointer(manager, claimId);
       await audit.append(
         target(claimId, 'create'),
         revision(claimId, 1),
@@ -283,6 +297,7 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
         work.run(async (tx) => {
           const manager = work.manager(tx);
           await insertClaim(manager, claim);
+          await initializePointer(manager, claim);
           await insertCitation(manager, claim, eventId, SYNTHETIC_EDITOR);
           if (order === 'admission-first') {
             await audit.append(
@@ -344,6 +359,7 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
     await expect(
       work.run(async (tx) => {
         await insertClaim(work.manager(tx), claim);
+        await initializePointer(work.manager(tx), claim);
         try {
           await audit.append(
             target(claim, 'create'),
