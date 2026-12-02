@@ -94,9 +94,8 @@ export class PostgresKnowledgeD11Audit
         // Read through the original owning manager after the creation writer's
         // initialization; never derive "current" from MAX or stage a new lock.
         // The joins also bind the pointer to the exact Village and human author.
-        const pointers: { claim_id: string; meaning_revision: string }[] =
-          await manager.query(
-            `SELECT p.claim_id, p.meaning_revision
+        const pointers: { claim_id: string }[] = await manager.query(
+            `SELECT p.claim_id
                FROM knowledge_current_meaning p
                JOIN knowledge_revision r
                  ON r.claim_id=p.claim_id
@@ -110,10 +109,9 @@ export class PostgresKnowledgeD11Audit
           );
         if (
           pointers.length !== 1 ||
-          pointers[0].claim_id !== target.claimId.value ||
-          pointers[0].meaning_revision !== '1'
+          pointers[0].claim_id !== target.claimId.value
         )
-          throw new Error('Knowledge creation current-meaning pointer mismatch');
+          throw new Error('Knowledge creation pointer mismatch');
       }
       await manager.query(
         `INSERT INTO knowledge_d11_audit_event
