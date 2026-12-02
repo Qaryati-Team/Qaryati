@@ -1283,7 +1283,9 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
             ).rejects.toMatchObject({ driverError: { code: '23503' } });
             rejected++;
           } finally {
-            await manager.query('ROLLBACK TO SAVEPOINT check_forged_revocation');
+            await manager.query(
+              'ROLLBACK TO SAVEPOINT check_forged_revocation',
+            );
             await manager.query('RELEASE SAVEPOINT check_forged_revocation');
           }
         }
