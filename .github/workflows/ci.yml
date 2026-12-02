@@ -186,6 +186,7 @@ jobs:
             test/current-meaning-provider.integration.ts \
             test/knowledge-material-revision-preparation.integration.ts \
             test/initial-population-citation-participation.integration.ts \
+            test/initial-population-protected-evidence.integration.ts \
             --verbose --json --outputFile="$SEC02_JEST_REPORT" || jest_status=$?
           export SEC02_JEST_STATUS="$jest_status"
           POP_INITIAL_JEST_REPORT="$(mktemp "$RUNNER_TEMP/pop-initial-jest.XXXXXX.json")"
@@ -236,7 +237,7 @@ jobs:
               assert.equal(matches[0].status, 'passed', title);
             }
           }
-          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 7, 149);
+          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 8, 169);
           verifySuite(sec02, 'test/knowledge-creation-integration.integration.ts', 17, [
             'SEC-02 rolls back all integrated writes when Knowledge W expires before final authorization',
             'SEC-02 rolls back all integrated writes when Source Attribution W expires before final authorization',
@@ -317,6 +318,28 @@ jobs:
             'rejects wrong-village and rolls back participant failure',
             'rejects duplicate-append and rolls back participant failure',
           ]);
+          verifySuite(sec02, 'test/initial-population-protected-evidence.integration.ts', 20, [
+            "revocation of assessorValid during recognition rolls back staged effects even after a caught recheck",
+            "revocation of sourceValid during recognition rolls back staged effects even after a caught recheck",
+            "revocation of readValid during recognition rolls back staged effects even after a caught recheck",
+            "captures and revalidates original evidence on the same physical owner without new locks or final registrations",
+            "denied sourceAllowed prevents protected content access and rolls back staged marker",
+            "denied readAllowed prevents protected content access and rolls back staged marker",
+            "rejects copy evidence after capture and rolls back durable staged effects",
+            "rejects version evidence after capture and rolls back durable staged effects",
+            "rejects integrity evidence after capture and rolls back durable staged effects",
+            "rejects custody evidence after capture and rolls back durable staged effects",
+            "final sourceValid revocation rejects after successful capture and rolls back marker",
+            "final readValid revocation rejects after successful capture and rolls back marker",
+            "final contentValid revocation rejects after successful capture and rolls back marker",
+            "detects a swallowed SQL error in final content recognition after deferred constraints and rolls back",
+            "a required content SQL error is sanitized and poisons the owner despite a caught preparation result",
+            "rejects cross-transaction reuse and rolls back only the independently verified invoking owner",
+            "final recognition rejects internal integrityProof invalidation without replacing its reference and rolls back",
+            "final recognition rejects internal custodyProof invalidation without replacing its reference and rolls back",
+            "closed owner cannot reuse a committed protected snapshot",
+            "known source period surfaces clarification for an unknown candidate and prevents marker commit",
+          ]);
           const initial = verifyReport('Population initial admission', process.env.POP_INITIAL_JEST_REPORT,
             process.env.POP_INITIAL_JEST_STATUS, 1, 16);
           verifySuite(initial, 'test/population-initial-admission.integration.ts', 16, [
@@ -337,7 +360,7 @@ jobs:
             'rolls back PA-08 when the final assessment participant catches a SQL failure',
             'serializes two attempts on one reservation and returns success only after commit',
           ]);
-          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10, Initial Population Citation participation 27/27 passed; total 149/149; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10, Initial Population Citation participation 27/27, Protected Population Evidence 20/20 passed; total 169/169; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
           const initialEvidence = 'Population initial admission PostgreSQL: 16/16 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(initialEvidence);
