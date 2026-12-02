@@ -64,3 +64,38 @@ their actual tested trees; no results are inferred from this checkpoint. The
 endpoint remains **UNREGISTERED / SYNTHETIC-ONLY**, with no operational rights
 or runtime activation. The independent Knowledge Citation Audit SourceId concern
 remains open and is not resolved by Retirement Audit.
+
+## Reservation D11 synchronization checkpoint
+
+The human synchronized published head **77deef59bbd560eabb4f18bc92dd5fdeab4b9f90**
+with main **f9f53005f6b7c7f84f0f8338aca2f810105e92fb**, producing local HEAD
+**1e1f6b9de08cb24e2d13f23b0949cd3f74ecc0c4**. Main is an ancestor; the starting
+working tree was clean and all four stashes were preserved. Revision HTTP source
+and tests are unchanged by the synchronization.
+
+The operator reports historical real isolated PostgreSQL **46/46 PASS**, zero
+failures/skips, **13.873 seconds**, on the preceding tested tree. This local
+operator result is not an agent rerun or evidence of execution on the newly
+synchronized tree. The earlier 14.49-second execution remains historical too.
+
+The merged Population Reservation D11 Audit changes add four Reservation cases:
+its strict gate now requires **58** and retains both new required audit titles.
+The Writer gate retains **46**, including all eight Revision HTTP cases. Actual
+dedicated inventory is **324**: SEC-02 **215**, Reservation **58**, Initial
+Admission **16**, Village Read **7**, Knowledge Read HTTP **13** and Knowledge
+Create HTTP **15**. Two stale aggregate summary strings were corrected from 320
+to 324; verifier requirements and mandatory cases were preserved.
+
+Fresh synchronized-tree checks: **2149/2149 Jest PASS across 60 suites**, zero
+failures/skips, **47.765 seconds**; typecheck, build and ESLint PASS. Workflow
+YAML, **9 Bash scripts**, **2 embedded JavaScript blocks** and strict verifier
+fixtures (**1 positive / 83 negative**) PASS. Discovery verified all 46 Writer
+and 58 Reservation source counts and their required titles, but **104 tests were
+SKIPPED, zero executed**, in two skipped suites, **26.879 seconds** because the
+approved database credentials/opt-ins were unavailable. No fresh real PostgreSQL
+or independent hosted CI execution is claimed for this synchronized tree.
+
+The endpoint remains **UNREGISTERED / SYNTHETIC-ONLY**. The separate Knowledge
+Citation Audit SourceId concern remains unresolved. Published-head CI results
+belong in GitHub Actions and the PR description; this checkpoint does not infer
+future execution or human approval.
