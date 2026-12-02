@@ -420,8 +420,8 @@ jobs:
           const initialEvidence = 'Population initial admission PostgreSQL: 16/16 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(initialEvidence);
           const reservation = verifyReport('Population reservation', process.env.RESERVATION_JEST_REPORT,
-            process.env.RESERVATION_JEST_STATUS, 1, 56);
-          verifySuite(reservation, 'test/population-reservation.integration.ts', 56, [
+            process.env.RESERVATION_JEST_STATUS, 1, 58);
+          verifySuite(reservation, 'test/population-reservation.integration.ts', 58, [
             'commits the original grant, observation, heads, distinct real D11 events and exact consumption once',
             'protects the reserved ObservationId from insertion without owning consumption',
             'rolls back grant and reservation on required issuance Audit failure',
@@ -455,7 +455,7 @@ jobs:
             'rejects direct SQL insertion with mismatched or invalid approval expiry',
             'rejects direct SQL consumption with an independently revoked original grant',
           ]);
-          const reservationEvidence = 'Population reservation PostgreSQL: 56/56 passed in exactly one suite; 0 failed/skipped/pending/todo.';
+          const reservationEvidence = 'Population reservation PostgreSQL: 58/58 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(reservationEvidence);
           const knowledgeRead = verifyReport('Knowledge read HTTP', process.env.KNOWLEDGE_READ_JEST_REPORT,
             process.env.KNOWLEDGE_READ_JEST_STATUS, 1, 13);
