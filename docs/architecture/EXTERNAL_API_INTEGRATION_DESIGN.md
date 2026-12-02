@@ -37,9 +37,12 @@ Use the public service only for moderate, user-triggered lookups. The host provi
 
 Provider coordinates and labels are suggestions. The lookup never persists a result, links it to an internal Village, merges records, verifies it or publishes it via a public route. D15/U02 and U04 still govern any future reuse, import, redistribution or public projection. U01 still governs operational grants. The opt-in setting supplies no credential, grant or data-use clearance.
 
-Use focused tests for input and rights denial, empty and ambiguous results, limits, attribution, caching, redirects, provider failures and read-only behavior. The tests use synthetic input and make no public Nominatim calls. An operational demonstration still needs a deliberately enabled, policy-compliant deployment and applicable rights evidence.
+Use focused tests for input and rights denial, empty and ambiguous results, limits, attribution, caching, redirects, provider failures and read-only behavior. The tests use synthetic input and make no public Nominatim calls.
+
+The [INT-01 live integration evidence] records the approved single-request demonstration on November 30, 2026. Qaryati and Nominatim returned HTTP `200` in 494 ms end to end, with an empty candidate list and OpenStreetMap attribution. The trial demonstrated live connectivity and successful empty-result handling. A geographic match was not demonstrated. Final course acceptance is pending the Project Lead's decision.
 
 [E13 record]: ../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md
 [Issue #27]: https://github.com/Qaryati-Team/Qaryati/issues/27
 [official Nominatim usage policy]: https://operations.osmfoundation.org/policies/nominatim/
 [OpenStreetMap copyright]: https://www.openstreetmap.org/copyright
+[INT-01 live integration evidence]: INT01_LIVE_INTEGRATION_EVIDENCE.md
