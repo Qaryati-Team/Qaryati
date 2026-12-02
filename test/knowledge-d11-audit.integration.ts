@@ -351,8 +351,7 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
           'knowledge_citation_event',
           'knowledge_d11_audit_event',
         ]) {
-          const field =
-            table === 'knowledge_claim' ? 'id' : 'claim_id';
+          const field = table === 'knowledge_claim' ? 'id' : 'claim_id';
           expect(
             await source.query(
               `SELECT 1 FROM ${table} WHERE ${field}=$1`,
