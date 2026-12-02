@@ -56,8 +56,10 @@ import {
   POPULATION_ENTITIES,
   TypeOrmPopulationObservationRepository,
 } from '../src/modules/population/infrastructure/persistence';
+import type { CitationSourceUseBinding } from '../src/modules/sources/application/citation-source-use.ports';
 import { SourceId } from '../src/modules/sources/domain/source-id';
 import { citationPolicyRequest } from '../src/modules/sources/infrastructure/citation-identity-policy';
+import { createInitialPopulationCitationParticipation } from '../src/modules/sources/infrastructure/initial-population-citation-participation';
 import { CITATION_ENTITIES } from '../src/modules/sources/infrastructure/persistence/citation-evidence.entities';
 import { CitationEvidence1795340000000 } from '../src/modules/sources/infrastructure/persistence/citation-evidence.migration';
 import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
@@ -266,6 +268,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       readonly skipRevocationProof?: boolean;
       readonly recheckAssignment?: () => boolean;
       readonly finalSourceUse?: () => boolean;
+      readonly nativeCitation?: boolean;
       readonly auditHook?: (
         event: PopulationReservationAuditEvidence,
         tx: TransactionContext,
@@ -463,6 +466,64 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         'Synthetic assignment',
       );
     const d11 = new PostgresPopulationD11Audit(authentication, work);
+    const sourceUse = new WeakMap<
+      TransactionContext,
+      {
+        initial: InitialPopulationBinding;
+        citation: CitationSourceUseBinding;
+        decision: object;
+      }
+    >();
+    const native = options.nativeCitation
+      ? createInitialPopulationCitationParticipation({
+          work,
+          authentication,
+          policy,
+          reservation: adapter,
+          audit: d11,
+          eventIds: { next: randomUUID },
+          sourceUse: {
+            // Synthetic intended-target rights, bound to the original decisions
+            // and transaction. This fixture conveys no operational U04 rights.
+            async evaluate(initial, citation, tx) {
+              if (
+                sourceUse.has(tx) ||
+                authentication.actor(initial.principal)?.id !== recipient.id ||
+                initial.purpose !== target.purpose ||
+                !initial.observationId.equals(target.observationId) ||
+                !initial.villageId.equals(target.villageId) ||
+                !initial.sourceId.equals(target.sourceId) ||
+                citation.principal !== initial.principal ||
+                citation.actorId !== recipient.id ||
+                citation.purpose !== 'citation-attachment' ||
+                !citation.sourceId.equals(initial.sourceId) ||
+                citation.target.kind !== 'population-observation' ||
+                !citation.target.observationId.equals(initial.observationId) ||
+                !citation.target.villageId.equals(initial.villageId)
+              ) {
+                return { status: 'denied' };
+              }
+              const decision = Object.freeze({});
+              sourceUse.set(tx, { initial, citation, decision });
+              return {
+                status: 'allowed',
+                binding: citation,
+                decision,
+                expiresAt: until.getTime(),
+              };
+            },
+            async recheck(decision, initial, citation, tx) {
+              const original = sourceUse.get(tx);
+              return (
+                original?.initial === initial &&
+                original.citation === citation &&
+                original.decision === decision &&
+                (options.finalSourceUse?.() ?? true)
+              );
+            },
+          },
+        })
+      : undefined;
     const prepared = new WeakMap<
       TransactionContext,
       PreparedInitialPopulationCitation
@@ -498,7 +559,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       unitOfWork: new InitialPopulationUnitOfWork(work),
       idSupplier: { next: () => target.observationId },
       audit: d11,
-      initialAdmission: {
+      initialAdmission: native ?? {
         reservation: adapter,
         citation: {
           async prepare(binding, tx) {
@@ -618,6 +679,17 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     lifecycle: ['assignment', 'issuance'],
   };
 
+  async function lifecycleActions(
+    reservationId: string,
+    manager = source.manager,
+  ) {
+    const rows = await manager.query<{ action: string }[]>(
+      'SELECT action FROM population_reservation_d11_audit_event WHERE reservation_id=$1 ORDER BY action',
+      [reservationId],
+    );
+    return rows.map(({ action }) => action);
+  }
+
   async function pid(tx: TransactionContext) {
     const [row] = await work
       .manager(tx)
@@ -676,11 +748,38 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
   }
 
   it('commits the original grant, observation, heads, distinct real D11 events and exact consumption once', async () => {
-    const f = await fixture({ realD11Audit: true });
+    const consumption = hold('consumption');
+    const f = await fixture({
+      realD11Audit: true,
+      nativeCitation: true,
+      auditHook: consumption.auditHook,
+    });
     const reserved = await f.issue();
     const original = await state(reserved);
     expect(original).toMatchObject(available);
-    const receipt = await f.admit(reserved);
+    const admission = f.admit(reserved);
+    let settled = false;
+    void admission.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
+    );
+    let receipt: Awaited<typeof admission>;
+    try {
+      await bounded(consumption.entered.promise);
+      expect(await state(reserved)).toEqual(original);
+      expect(await lifecycleActions(reserved.reservationId)).toEqual([
+        'PopulationReservationGrantAssigned',
+        'PopulationReservationIssued',
+      ]);
+      expect(settled).toBe(false);
+    } finally {
+      consumption.release.resolve();
+      receipt = await admission;
+    }
     expect(await state(reserved)).toEqual({
       state: 'consumed',
       grant: original.grant,
@@ -691,6 +790,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       audit: 2,
       lifecycle: ['assignment', 'consumption', 'issuance'],
     });
+    expect(receipt.citation.evidenceVersion).toBe(1);
     const lifecycle = await source.query(
       `SELECT action, original_grant_id, recipient_id, actor_id,
         consumed_observation_id, occurred_at
@@ -1749,10 +1849,13 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     async (kind) => {
       let live = true;
       let stagedEvidence: unknown;
+      let stagedLifecycle: string[] | undefined;
       let injected = false;
       let finalSqlCode: unknown;
       let sourceUseRechecked = false;
       const f = await fixture({
+        realD11Audit: true,
+        nativeCitation: true,
         finalSourceUse: () => {
           if (!live) sourceUseRechecked = true;
           return live;
@@ -1770,6 +1873,10 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
             [event.target.observationId.value],
           );
           stagedEvidence = staged;
+          stagedLifecycle = await lifecycleActions(
+            event.reservationId,
+            manager,
+          );
           if (kind === 'consumption Audit') {
             injected = true;
             throw new Error('Fixture consumption evidence failure.');
@@ -1813,10 +1920,19 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         outcome: 'unavailable',
       });
       expect(stagedEvidence).toEqual({ observation: true, head: true, d11: 2 });
+      expect(stagedLifecycle).toEqual([
+        'PopulationReservationConsumed',
+        'PopulationReservationGrantAssigned',
+        'PopulationReservationIssued',
+      ]);
       expect(injected).toBe(true);
       if (kind === 'caught final SQL') expect(finalSqlCode).toBe('22012');
       if (kind === 'Source-use denial') expect(sourceUseRechecked).toBe(true);
       expect(await state(reserved)).toMatchObject(available);
+      expect(await lifecycleActions(reserved.reservationId)).toEqual([
+        'PopulationReservationGrantAssigned',
+        'PopulationReservationIssued',
+      ]);
     },
   );
 
@@ -1856,7 +1972,11 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
 
   it('observes reservation row blocking for concurrent double consumption', async () => {
     const h = hold('consumption');
-    const f = await fixture({ realD11Audit: true, auditHook: h.auditHook });
+    const f = await fixture({
+      realD11Audit: true,
+      nativeCitation: true,
+      auditHook: h.auditHook,
+    });
     const reserved = await f.issue();
     const first = f.admit(reserved);
     void first.catch(() => undefined);
@@ -1881,7 +2001,11 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
 
   it('denies a waiting admission after reservation revocation commits first', async () => {
     const h = hold('revocation');
-    const f = await fixture({ realD11Audit: true, auditHook: h.auditHook });
+    const f = await fixture({
+      realD11Audit: true,
+      nativeCitation: true,
+      auditHook: h.auditHook,
+    });
     const reserved = await f.issue();
     const first = f.issuer.revoke(
       f.executor.principal,
@@ -1917,6 +2041,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       const h = hold('consumption');
       const f = await fixture({
         realD11Audit: true,
+        nativeCitation: true,
         auditHook: async (event, tx) => {
           await h.auditHook(event, tx);
           if (event.operation === 'consumption' && outcome === 'rollback')
