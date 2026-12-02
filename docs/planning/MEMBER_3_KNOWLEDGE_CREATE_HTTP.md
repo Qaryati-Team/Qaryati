@@ -339,7 +339,7 @@ PR **BLOCKED for lifecycle completion and merge**, independently of static/CI
 success. Real D16, U01/U02/U04, rights and runtime activation remain separate.
 All four stashes are preserved. Issue #28 remains open.
 
-## Bounded creation/current-meaning implementation checkpoint
+## Historical creation-side checkpoint before combined #148 validation
 
 Implementation baseline: **0097c520d3cdbdef997af3d2288382537c2c27ec**, containing
 main **ad9b9124457af2d7a2484aee6ed1e7fd4f4dd6f0**. The starting tree was clean.
@@ -457,3 +457,114 @@ Four stashes are preserved. No runtime provider/migration registration, real
 U01/U02/U04/D16 authority, public disclosure, new branch or Issue #28 closure.
 The route and composition remain **UNREGISTERED / SYNTHETIC-ONLY**. This is a
 bounded implementation checkpoint, not approval or complete lifecycle acceptance.
+
+## Combined Member 3 / Member 4 engineering checkpoint - December 2, 2026
+
+Verified synchronized HEAD **3d6e71c4947c1855d13c2def55d8e54460621829** includes
+Member 3 implementation commit **02448bc** and main / #148 merge commit
+**1d5251b3d7506d30b30c0574f6f77058395916df**. Main is an ancestor and the
+starting working tree was clean. All four stash identities remain unchanged.
+This section supersedes the earlier pre-combination dependency status; it records
+source inspection and actual local validation, not approval or a future hosted run.
+
+### Combined contract verification
+
+The Member 4 adapter and its PostgreSQL tests are byte-identical to merged main;
+Member 3 creation code/tests are unchanged by synchronization. No fixture or
+implementation regression was found in the source review or executable unit checks,
+so this follow-up changes only this planning document.
+
+PostgresKnowledgeD11Audit.append() verifies the retained revision, expected Village,
+claim author/editor and authenticated human creator, then, for create only, queries
+exactly one persisted current pointer to that claim's retained revision 1 through
+IdentityUnitOfWork.manager(tx). The existing PK provides one pointer per claim.
+The mandatory KnowledgeClaimCreated append follows this check. Failure poisons
+the owner and raises a sanitized error, including when a caller catches it.
+No duplicate Audit action, fallback pointer, MAX query, extra lock or independent
+transaction is introduced. The material-revision Audit path is unchanged.
+
+The actual combined call path is controller -> creation integration ->
+KnowledgeAdmission.create() -> the original physical IdentityUnitOfWork:
+original IAM participation -> claim/revision/Village persistence -> claim
+serialization -> TypeOrmKnowledgeCurrentMeaning.initialize(..., 1, tx) -> initial
+Citation/evidence head -> typed Citation and KnowledgeClaimCreated Audit ->
+deferred constraints -> original final authorization checks and SQL liveness ->
+physical commit -> HTTP 201. The controller awaits the committed application result.
+
+Creation-only CurrentMeaningAuthority still privately recognizes the original
+target, native identities, actor, revision-1 fields, owning manager, QueryRunner,
+connection, backend PID and physical transaction. It rejects substituted/copy,
+foreign/closed, duplicate and non-initialize use; original authority rechecks are
+retained, not replaced or registered during finalization. Lock order remains
+IAM -> claim -> pointer -> evidence head. Independent Source Attribution W,
+Source-use, D16, eligibility, immutable history and caught-failure rollback remain.
+
+### Coverage and actual local outcomes
+
+- Atomic pointer creation, staged pointer before real Audit, exact revision-1
+  create-then-read collection/detail, original authority binding, copied/foreign/
+  stale participation, forbidden advance/resolve and duplicate use are covered
+  by the existing creation unit and HTTP PostgreSQL suites.
+- Pointer SQL/duplicate errors, Audit failure, actual COMMIT barrier, final D16
+  rejection, IAM expiry/revocation and rollback snapshots include pointer state.
+- Member 4's real PostgreSQL suite retains **12 cases**, including successful
+  creation and missing/wrong-revision/foreign-claim pointer rejection, caught
+  duplicate SQL failure and durable all-stream rollback. Its synthetic fixture
+  constructs the expected pointer explicitly; HTTP tests exercise the actual
+  Member 3 initializer with this merged real Audit adapter.
+- Fresh Full Jest: **2142/2142 PASS, 59 suites**, zero failures/skips,
+  **49.678 seconds**. Typecheck, build and ESLint: **PASS**.
+- Workflow YAML, **9 Bash scripts / 2 embedded JavaScript blocks: PASS**.
+  Strict verifier **1 positive / 83 negative fixtures PASS**; all required
+  paths/titles and source counts remain intact.
+- Focused PostgreSQL discovery: **44 SKIPPED, zero executed**, **3 skipped
+  suites**, **15.925 seconds**: HTTP **15**, creation integration **17**,
+  Knowledge D11 Audit **12**. Approved credentials/opt-in were unavailable.
+  Combined PostgreSQL runtime verification is **NOT EXECUTED** here. Historical
+  pre-merge operator/hosted evidence does not verify this combined tree.
+
+The dedicated CI inventory remains **312**, not 324:
+**207 SEC-02 + 54 Reservation + 16 Initial Admission + 7 Village Read +
+13 Knowledge Read HTTP + 15 Knowledge Create HTTP**. The **12 Knowledge D11
+Audit cases run in general integration**, whose IDENTITY_TEST_ALLOW_SCHEMA and
+DB_* configuration opts them in; they were not added to the dedicated report.
+Existing exact-head SHA, process exit/report status, unique required titles,
+zero-failure/skip/pending/todo, restricted-role isolation, masking and cleanup
+are unchanged. No workflow or tests were changed in this combined review.
+
+### Operator execution of the combined PostgreSQL cases
+
+Use the established restricted loopback database only. Citation gates both
+creation suites; Identity gates the Audit suite. This sequence provisions nothing
+and neither displays nor persists the password:
+
+```powershell
+$credential = [pscredential]::new('qaryati_test_user', (Read-Host 'Local test-role password' -AsSecureString))
+try {
+  $env:CITATION_TEST_ALLOW_SCHEMA = 'true'
+  $env:CITATION_TEST_DB_USER = 'qaryati_test_user'
+  $env:CITATION_TEST_DB_PASSWORD = $credential.GetNetworkCredential().Password
+  $env:IDENTITY_TEST_ALLOW_SCHEMA = 'true'
+  $env:DB_HOST = '127.0.0.1'
+  $env:DB_PORT = '5432'
+  $env:DB_NAME = 'qaryati_src02_test'
+  $env:DB_USER = 'qaryati_test_user'
+  $env:DB_PASSWORD = $credential.GetNetworkCredential().Password
+  npm.cmd run test:integration -- --runTestsByPath test/knowledge-create-http.integration.ts test/knowledge-creation-integration.integration.ts test/knowledge-d11-audit.integration.ts --verbose
+} finally {
+  @('CITATION_TEST_ALLOW_SCHEMA','CITATION_TEST_DB_USER','CITATION_TEST_DB_PASSWORD','IDENTITY_TEST_ALLOW_SCHEMA','DB_HOST','DB_PORT','DB_NAME','DB_USER','DB_PASSWORD') | ForEach-Object {
+    Remove-Item "Env:$_" -ErrorAction SilentlyContinue
+  }
+  $credential = $null
+}
+```
+
+Expected focused execution: **44 passed, zero failed/skipped**, after actual run.
+The suites use isolated owned schemas and existing migrations with
+synchronize=false/migrationsRun=false. Do not interpret this expected count as
+execution evidence. Exact published-head hosted evidence belongs in GitHub
+Actions and the PR description. Source integration is locally reviewable, but
+fresh combined PostgreSQL execution and hosted checks are required before human
+merge consideration. Routes/providers remain **UNREGISTERED / SYNTHETIC-ONLY**;
+no runtime activation, operational U01/U02/U04/D16 authority, migrations, grants
+or Issue #28 closure. No human approval or operational readiness is claimed.
