@@ -1591,7 +1591,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       source.query(
         'TRUNCATE iam_population_reservation, fixture_reservation_audit',
       ),
-    ).rejects.toMatchObject({ code: '55000' });
+    ).rejects.toMatchObject({ code: '0A000' });
     await f.issuer.revoke(
       f.executor.principal,
       reserved.reservationId,
