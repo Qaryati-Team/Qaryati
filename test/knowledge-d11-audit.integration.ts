@@ -292,8 +292,10 @@ integration('Knowledge D11 typed audit — isolated PostgreSQL', () => {
     ).toEqual([{ meaning_revision: '1' }]);
   });
 
-  it('rejects a substituted Knowledge Citation SourceId and rolls back all staged rows even if caught', async () => {
-    const claim = KnowledgeClaimId.from(`synthetic:d11:source-mismatch:${randomUUID()}`);
+  it('rejects substituted Citation SourceId and rolls back caught writes', async () => {
+    const claim = KnowledgeClaimId.from(
+      `synthetic:d11:source-mismatch:${randomUUID()}`,
+    );
     const eventId = `synthetic:d11:source-mismatch:${randomUUID()}`;
     let caught = false;
     await expect(
