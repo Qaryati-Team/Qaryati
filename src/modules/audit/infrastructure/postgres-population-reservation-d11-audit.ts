@@ -41,9 +41,7 @@ const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
  * Isolated and never registered. Approval and original grant are issued by
  * independent Member 1 participants; this adapter creates neither.
  */
-export class PostgresPopulationReservationD11Audit
-  implements PopulationReservationAudit
-{
+export class PostgresPopulationReservationD11Audit implements PopulationReservationAudit {
   constructor(
     private readonly authentication: AuthenticationService,
     private readonly work: IdentityUnitOfWork,
