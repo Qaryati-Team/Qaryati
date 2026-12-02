@@ -261,6 +261,53 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
     expect(f.commits).not.toHaveBeenCalled();
   });
 
+  it('does not read protected targets if transaction participation is missing', async () => {
+    const f = await fixture();
+    f.participation.verify.mockResolvedValue(false);
+    expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
+      status: 'unavailable',
+    });
+    expect(f.targets.loadLocked).not.toHaveBeenCalled();
+    expect(f.evidence.evaluate).not.toHaveBeenCalled();
+    expect(f.writer.append).not.toHaveBeenCalled();
+    expect(f.audit.append).not.toHaveBeenCalled();
+    expect(f.commits).not.toHaveBeenCalled();
+  });
+
+  it('rolls back assessment and Audit if participation is lost after append', async () => {
+    const f = await fixture();
+    f.audit.append.mockImplementation(async () => {
+      f.participation.verify.mockResolvedValue(false);
+    });
+    expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
+      status: 'unavailable',
+    });
+    expect(f.writer.append).toHaveBeenCalledTimes(1);
+    expect(f.audit.append).toHaveBeenCalledTimes(1);
+    expect(f.commits).not.toHaveBeenCalled();
+  });
+
+  it('rejects a substituted claim on final target recheck after append', async () => {
+    const f = await fixture();
+    f.writer.append.mockImplementation(async () => {
+      f.targets.loadLocked.mockResolvedValue({
+        status: 'current',
+        villageId: f.input.villageId,
+        target: {
+          ...f.target,
+          claimId: KnowledgeClaimId.from('knowledge::synthetic/foreign'),
+        },
+      });
+      return { assessmentId: '123e4567-e89b-42d3-a456-426614174000' };
+    });
+    expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
+      status: 'unavailable',
+    });
+    expect(f.writer.append).toHaveBeenCalledTimes(1);
+    expect(f.audit.append).toHaveBeenCalledTimes(1);
+    expect(f.commits).not.toHaveBeenCalled();
+  });
+
   it('rejects a revoked V grant at precommit even after audit append', async () => {
     const f = await fixture();
     f.audit.append.mockImplementation(async () => {
