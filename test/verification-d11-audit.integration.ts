@@ -302,7 +302,7 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
     ).rejects.toMatchObject({ driverError: { code: '23503' } });
   });
 
-  it('rejects direct SQL audit reason substitution without a matching assessment', async () => {
+  it('rejects a substituted Audit reason in direct SQL', async () => {
     await expect(
       source.query(
         `INSERT INTO verification_d11_audit_event
