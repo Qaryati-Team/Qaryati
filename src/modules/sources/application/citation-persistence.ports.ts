@@ -75,6 +75,18 @@ export interface CitationPersistenceAudit {
     transaction: TransactionContext,
   ): Promise<void>;
 }
+/** Consumer-owned extension for compositions whose Citation event carries only
+ * an actorId. Bind the authenticated principal in the SAME owning transaction
+ * before append; throw and poison the unit on invalid/substituted attribution.
+ * No grant is issued. Trusted server-side DI only: structural conformance is
+ * not an unforgeable capability or proof that an adapter actually writes Audit.
+ */
+export interface AuthenticatedCitationPersistenceAudit extends CitationPersistenceAudit {
+  bindCitationActor(
+    transaction: TransactionContext,
+    principal: TrustedPrincipal,
+  ): void;
+}
 export interface CitationEvidencePersistence {
   appendKnowledge(
     target: KnowledgeCitationTarget,
