@@ -854,7 +854,7 @@ architecture checks PASS; workflow YAML/9 Bash/2 JavaScript PASS; strict verifie
 1 positive + 24 negative fixtures PASS. No implementation, test or workflow
 changes were made in this final evidence-only update.
 
-## Final published review evidence
+## Historical published review evidence
 
 [Ahmad’s latest review](https://github.com/Qaryati-Team/Qaryati/pull/131#pullrequestreview-6099774175)
 confirmed the implementation and requested this evidence correction. Published
@@ -897,3 +897,83 @@ After fresh CI and reviewer approval, #131 must merge first. Then #135 and
 #138 must synchronize with main, preserve all mandatory CI gates and recount
 the executed suites. The previous combined estimate of 281 is provisional
 because #135 now requires an authorization race/rollback regression.
+
+## Current-main completion checkpoint ? December 2, 2026
+
+[Ahmad's current-main review](https://github.com/Qaryati-Team/Qaryati/pull/131#issuecomment-7339149053)
+requires synchronization, preserved contracts/gates, fresh exact-head CI and
+re-review; it is not approval. The human-performed merge is complete:
+local HEAD **3269a086b1a5e852093abe5a496e55b356f6922b**, with parents
+**6ae4e26361e7b8eb87fb8b7a013a2c88be7068a3** and current main
+**54606b453d5a6d37eb24300c929b33ef204d024a**. Main is an ancestor;
+GitHub's main endpoint agrees with the local remote-tracking ref. The initial
+working tree was clean. All four stash identities remain preserved.
+
+### Historical hosted evidence, before synchronization
+
+Published head **6ae4e26361e7b8eb87fb8b7a013a2c88be7068a3** has successful
+[Backend run 46184321874](https://github.com/Qaryati-Team/Qaryati/actions/runs/46184321874)
+and [Village run 46184321859](https://github.com/Qaryati-Team/Qaryati/actions/runs/46184321859).
+Both run metadata records were independently checked as completed/successful
+for that head. The recorded prior results are **1956/1956 Full Jest** and
+**226/226 dedicated PostgreSQL**, with zero dedicated failures/skips. These
+results do not validate the new synchronized tree. Dedicated jobs verify the
+PR head; quality uses the associated merge tree. Earlier hosted/local checkpoints
+above remain historical evidence, not current-tree verification.
+
+### Preserved implementation and exact inventory
+
+The application-owned AuthenticatedCitationPersistenceAudit port, Sources
+participant, Population Audit provider and its SourceId regression, and backend
+workflow are byte-identical to the previous published head. SourceId uses the
+native factory and exact persisted source_id/Village/observation/actor correlation;
+Audit binds the authenticated actor and participates in the owning transaction,
+with required failures poisoning it. Sources has no concrete Audit provider import.
+Member 2 Population files match current main, preserving merged #142 history
+collection and empty-history Village rechecks. No unmerged #135/#138/#144/#145
+implementation or workflow was imported.
+
+| Dedicated gate                     | Required cases |
+| ---------------------------------- | -------------- |
+| Knowledge Creation                 | 17             |
+| Population Authorization           | 34             |
+| Population Citation                | 22             |
+| Knowledge/Citation cross-component | 5              |
+| Current Meaning                    | 34             |
+| Material Revision Preparation      | 10             |
+| Initial Population Citation        | 27             |
+| **SEC-02 subtotal**                | **149**        |
+| Reservation                        | 54             |
+| Initial Admission                  | 16             |
+| Village Read                       | 7              |
+| **Dedicated total**                | **226**        |
+
+Jest discovery confirms the source counts and every workflow-required title,
+including all 27 Initial Citation titles exactly once. Existing exact-head checks,
+process-status/report validation, restricted roles, masking, disposable database
+and schema controls, and zero-failure/skip/pending/todo checks remain unchanged.
+Member 4 Population D11 Audit has **11 additional cases in general integration**,
+not in the 226 dedicated count.
+
+### Fresh local synchronized-tree validation
+
+Agent-executed typecheck, build and ESLint: **PASS**. Full Jest:
+**1986/1986 PASS across 55 suites**, zero failures/skips, **96.394 seconds**.
+The explicit integration discovery invocation found **237 cases** (226 dedicated
+plus 11 Audit): **203 skipped, 22 passed, 12 failed**, 10 skipped suites and
+one failed suite. The 22 passes are database-independent Population Authorization
+configuration/contract checks; the 12 failures stop at the missing dedicated
+DB_HOST/DB_PORT/DB_USER/DB_NAME precondition. They are not PostgreSQL execution
+or evidence of a synchronized implementation regression. Actual PostgreSQL
+validation of this synchronized tree is **NOT EXECUTED**; authorized operator
+configuration or fresh isolated hosted execution remains required. No credentials
+were read from secret files, printed or provisioned.
+
+This committed document serves as the implementation checkpoint. After publication,
+the PR description and GitHub Actions record the final published SHA and fresh
+hosted results, without another documentation commit solely to chase its own SHA.
+This convention is not claimed as accepted by Ahmad. Reviewer approval and fresh
+exact-head CI remain outstanding. Keep the participant **UNREGISTERED /
+SYNTHETIC-ONLY**: no operational U04 rights, PA-08 assessor authority, runtime
+activation or Issue #71/#27 closure is implied. No implementation, tests,
+workflow, stash, branch or migration was changed during this checkpoint.
