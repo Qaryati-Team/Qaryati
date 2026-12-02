@@ -59,7 +59,10 @@ import {
 import type { CitationSourceUseBinding } from '../src/modules/sources/application/citation-source-use.ports';
 import { SourceId } from '../src/modules/sources/domain/source-id';
 import { citationPolicyRequest } from '../src/modules/sources/infrastructure/citation-identity-policy';
-import { createInitialPopulationCitationParticipation } from '../src/modules/sources/infrastructure/initial-population-citation-participation';
+import {
+  createInitialPopulationCitationParticipation,
+  type InitialPopulationSourceUseAuthority,
+} from '../src/modules/sources/infrastructure/initial-population-citation-participation';
 import { CITATION_ENTITIES } from '../src/modules/sources/infrastructure/persistence/citation-evidence.entities';
 import { CitationEvidence1795340000000 } from '../src/modules/sources/infrastructure/persistence/citation-evidence.migration';
 import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
@@ -67,6 +70,10 @@ import { TypeOrmCitationEvidenceRepository } from '../src/modules/sources/infras
 import { VillageId } from '../src/modules/village/domain';
 import { runCleanup, villageHttpCleanupSteps } from './support/cleanup';
 import { OwnedTestSchema } from './support/owned-test-schema';
+import {
+  combinedPopulationHandoff,
+  type CombinedHandoffCase,
+} from './support/combined-population-handoff';
 
 const describePg =
   process.env.POPULATION_RESERVATION_TEST_ALLOW_SCHEMA === 'true'
@@ -269,6 +276,8 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       readonly recheckAssignment?: () => boolean;
       readonly finalSourceUse?: () => boolean;
       readonly nativeCitation?: boolean;
+      readonly combined?: CombinedHandoffCase;
+      readonly foreignHandoff?: object;
       readonly auditHook?: (
         event: PopulationReservationAuditEvidence,
         tx: TransactionContext,
@@ -474,6 +483,62 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         decision: object;
       }
     >();
+    const sourceAuthority: InitialPopulationSourceUseAuthority = {
+      // Synthetic intended-target rights, bound to the original decisions
+      // and transaction. This fixture conveys no operational U04 rights.
+      async evaluate(initial, citation, tx) {
+        if (
+          sourceUse.has(tx) ||
+          authentication.actor(initial.principal)?.id !== recipient.id ||
+          initial.purpose !== target.purpose ||
+          !initial.observationId.equals(target.observationId) ||
+          !initial.villageId.equals(target.villageId) ||
+          !initial.sourceId.equals(target.sourceId) ||
+          citation.principal !== initial.principal ||
+          citation.actorId !== recipient.id ||
+          citation.purpose !== 'citation-attachment' ||
+          !citation.sourceId.equals(initial.sourceId) ||
+          citation.target.kind !== 'population-observation' ||
+          !citation.target.observationId.equals(initial.observationId) ||
+          !citation.target.villageId.equals(initial.villageId)
+        ) {
+          return { status: 'denied' };
+        }
+        const decision = Object.freeze({});
+        sourceUse.set(tx, { initial, citation, decision });
+        return {
+          status: 'allowed',
+          binding: citation,
+          decision,
+          expiresAt: until.getTime(),
+        };
+      },
+      async recheck(decision, initial, citation, tx) {
+        const original = sourceUse.get(tx);
+        return (
+          original?.initial === initial &&
+          original.citation === citation &&
+          original.decision === decision &&
+          (options.finalSourceUse?.() ?? true)
+        );
+      },
+    };
+    const assessor = options.combined ? await principal() : undefined;
+    const combined =
+      options.combined && assessor
+        ? combinedPopulationHandoff({
+            work,
+            authentication,
+            policy,
+            reservation: adapter,
+            audit: d11,
+            sourceUse: sourceAuthority,
+            assessor: assessor.principal,
+            assessorId: assessor.id,
+            mode: options.combined,
+            foreignHandoff: options.foreignHandoff,
+          })
+        : undefined;
     const native = options.nativeCitation
       ? createInitialPopulationCitationParticipation({
           work,
@@ -482,46 +547,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
           reservation: adapter,
           audit: d11,
           eventIds: { next: randomUUID },
-          sourceUse: {
-            // Synthetic intended-target rights, bound to the original decisions
-            // and transaction. This fixture conveys no operational U04 rights.
-            async evaluate(initial, citation, tx) {
-              if (
-                sourceUse.has(tx) ||
-                authentication.actor(initial.principal)?.id !== recipient.id ||
-                initial.purpose !== target.purpose ||
-                !initial.observationId.equals(target.observationId) ||
-                !initial.villageId.equals(target.villageId) ||
-                !initial.sourceId.equals(target.sourceId) ||
-                citation.principal !== initial.principal ||
-                citation.actorId !== recipient.id ||
-                citation.purpose !== 'citation-attachment' ||
-                !citation.sourceId.equals(initial.sourceId) ||
-                citation.target.kind !== 'population-observation' ||
-                !citation.target.observationId.equals(initial.observationId) ||
-                !citation.target.villageId.equals(initial.villageId)
-              ) {
-                return { status: 'denied' };
-              }
-              const decision = Object.freeze({});
-              sourceUse.set(tx, { initial, citation, decision });
-              return {
-                status: 'allowed',
-                binding: citation,
-                decision,
-                expiresAt: until.getTime(),
-              };
-            },
-            async recheck(decision, initial, citation, tx) {
-              const original = sourceUse.get(tx);
-              return (
-                original?.initial === initial &&
-                original.citation === citation &&
-                original.decision === decision &&
-                (options.finalSourceUse?.() ?? true)
-              );
-            },
-          },
+          sourceUse: sourceAuthority,
         })
       : undefined;
     const prepared = new WeakMap<
@@ -559,63 +585,76 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       unitOfWork: new InitialPopulationUnitOfWork(work),
       idSupplier: { next: () => target.observationId },
       audit: d11,
-      initialAdmission: native ?? {
-        reservation: adapter,
-        citation: {
-          async prepare(binding, tx) {
-            if (
-              binding.sourceId !== sourceId ||
-              (options.finalSourceUse?.() ?? true) !== true
-            )
-              return { status: 'denied' } as const;
-            const decision = Object.freeze({
-              status: 'prepared' as const,
-              binding,
-              recheck: async () =>
-                prepared.get(tx) === decision &&
-                (options.finalSourceUse?.() ?? true),
-            });
-            prepared.set(tx, decision);
-            return decision;
-          },
-          async appendInitial(
-            decision,
-            observation,
-            expectedEvidenceVersion,
-            reason,
-            tx,
-          ) {
-            if (decision !== prepared.get(tx))
-              throw new Error('Invalid fixture Citation participation.');
-            d11.bindCitationActor(tx, decision.binding.principal);
-            const result = await citation.appendPopulation(
-              {
-                kind: 'population',
-                observationId: observation.id,
-                villageId: observation.villageId,
-              },
-              {
-                eventId: randomUUID(),
-                sourceId: decision.binding.sourceId,
-                expectedEvidenceVersion,
-                reason,
-              },
-              decision.binding.principal,
+      contextualEvidenceAssessor: combined?.assessment,
+      initialAdmission: combined?.participants ??
+        native ?? {
+          reservation: adapter,
+          citation: {
+            async prepare(binding, tx) {
+              if (
+                binding.sourceId !== sourceId ||
+                (options.finalSourceUse?.() ?? true) !== true
+              )
+                return { status: 'denied' } as const;
+              const decision = Object.freeze({
+                status: 'prepared' as const,
+                binding,
+                recheck: async () =>
+                  prepared.get(tx) === decision &&
+                  (options.finalSourceUse?.() ?? true),
+              });
+              prepared.set(tx, decision);
+              return decision;
+            },
+            async appendInitial(
+              decision,
+              observation,
+              expectedEvidenceVersion,
+              reason,
               tx,
-            );
-            if (result.evidenceVersion !== 1)
-              throw new Error('Unexpected fixture head.');
-            return {
-              kind: 'population-citation-event',
-              eventId: result.eventId,
-              evidenceVersion: 1,
-            };
+            ) {
+              if (decision !== prepared.get(tx))
+                throw new Error('Invalid fixture Citation participation.');
+              d11.bindCitationActor(tx, decision.binding.principal);
+              const result = await citation.appendPopulation(
+                {
+                  kind: 'population',
+                  observationId: observation.id,
+                  villageId: observation.villageId,
+                },
+                {
+                  eventId: randomUUID(),
+                  sourceId: decision.binding.sourceId,
+                  expectedEvidenceVersion,
+                  reason,
+                },
+                decision.binding.principal,
+                tx,
+              );
+              if (result.evidenceVersion !== 1)
+                throw new Error('Unexpected fixture head.');
+              return {
+                kind: 'population-citation-event',
+                eventId: result.eventId,
+                evidenceVersion: 1,
+              };
+            },
           },
         },
-      },
     });
     const admit = (reserved: ReservedPopulationTarget) =>
-      handler.executeReserved(command, recipient.context, reserved);
+      handler.executeReserved(
+        combined
+          ? {
+              ...command,
+              referencePeriod: { state: 'unknown' },
+              contextualEvidence:
+                PopulationContextEvidenceAssessment.Insufficient,
+            }
+          : command,
+        recipient.context,
+        reserved,
+      );
     const binding = (reserved: ReservedPopulationTarget) =>
       Object.freeze({
         ...reserved,
@@ -635,6 +674,8 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       binding,
       policy,
       approvalRequests,
+      combined,
+      assessor,
     };
   }
 
@@ -830,6 +871,453 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         [reserved.reservationId],
       ),
     ).toEqual([{ count: '3' }]);
+  });
+
+  describe('Combined Population Source-use handoff on PostgreSQL', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    async function persisted(
+      reserved: ReservedPopulationTarget,
+      eventId: string,
+      manager = source.manager,
+    ) {
+      const [consumption] = await manager.query(
+        `SELECT consumed_observation_id AS observation, consumed_by_xact::text AS xid
+         FROM iam_population_reservation WHERE id=$1`,
+        [reserved.reservationId],
+      );
+      return {
+        state: await state(reserved, manager),
+        consumption,
+        observation: await manager.query(
+          `SELECT id, village_id, population_count::text AS count, reference_period_state AS period
+           FROM population_observation WHERE id=$1`,
+          [reserved.observationId.value],
+        ),
+        receipt: await manager.query(
+          `SELECT event_id, observation_id, source_id, actor_id, evidence_version::text AS version
+           FROM population_citation_event WHERE event_id=$1 OR observation_id=$2`,
+          [eventId, reserved.observationId.value],
+        ),
+        audits: await manager.query(
+          `SELECT action, observation_id, citation_event_id, actor_id, reason
+           FROM population_d11_audit_event WHERE observation_id=$1 OR citation_event_id=$2
+           ORDER BY action`,
+          [reserved.observationId.value, eventId],
+        ),
+        lifecycle: await manager.query(
+          'SELECT * FROM population_reservation_d11_audit_event WHERE reservation_id=$1 ORDER BY action',
+          [reserved.reservationId],
+        ),
+      };
+    }
+
+    async function combinedFixture(
+      mode: CombinedHandoffCase,
+      foreignHandoff?: object,
+    ) {
+      const entered = signal<number>();
+      const release = signal<void>();
+      const staged: Awaited<ReturnType<typeof persisted>>[] = [];
+      let auditRejected = false;
+      if (mode === 'required Audit failure') {
+        const append = PostgresPopulationReservationD11Audit.prototype.append;
+        jest
+          .spyOn(PostgresPopulationReservationD11Audit.prototype, 'append')
+          .mockImplementation(async function (
+            this: PostgresPopulationReservationD11Audit,
+            event,
+            tx,
+          ) {
+            if (event.operation !== 'consumption')
+              return append.call(this, event, tx);
+            try {
+              return await append.call(this, { ...event, reason: '' }, tx);
+            } catch (error) {
+              auditRejected =
+                error instanceof Error &&
+                error.message ===
+                  'Required Population reservation lifecycle D11 failed.';
+              throw error;
+            }
+          });
+      }
+      const f = await fixture({
+        realD11Audit: true,
+        combined: mode,
+        foreignHandoff,
+        beforeRealAudit: async (event, tx) => {
+          if (
+            mode === 'required Audit failure' &&
+            event.operation === 'consumption'
+          ) {
+            staged.push(
+              await persisted(
+                { ...event.target, reservationId: event.reservationId },
+                combined.eventId,
+                work.manager(tx),
+              ),
+            );
+          }
+        },
+        auditHook: async (event, tx) => {
+          if (event.operation !== 'consumption') return;
+          staged.push(
+            await persisted(reserved, combined.eventId, work.manager(tx)),
+          );
+          await combined.afterConsumption(tx);
+          if (mode === 'success') {
+            entered.resolve(await pid(tx));
+            await bounded(release.promise);
+          }
+        },
+      });
+      const combined = f.combined!;
+      const reserved = await f.issue();
+      const before = await persisted(reserved, combined.eventId);
+      expect(before.state).toMatchObject(available);
+      expect(before.consumption).toEqual({ observation: null, xid: null });
+      expect(before.observation).toEqual([]);
+      expect(before.receipt).toEqual([]);
+      expect(before.audits).toEqual([]);
+      expect(
+        before.lifecycle.map(({ action }: { action: string }) => action),
+      ).toEqual([
+        'PopulationReservationGrantAssigned',
+        'PopulationReservationIssued',
+      ]);
+      return {
+        ...f,
+        combined,
+        reserved,
+        before,
+        entered,
+        release,
+        staged,
+        get auditRejected() {
+          return auditRejected;
+        },
+      };
+    }
+
+    it('commits combined PA-08 admission with one original Source-use decision and no staged visibility', async () => {
+      const sql = jest.spyOn(source.logger, 'logQuery');
+      const f = await combinedFixture('success');
+      const { combined: c, reserved } = f;
+      const reader = source.createQueryRunner();
+      await reader.connect();
+      const admission = f.admit(reserved);
+      let settled = false;
+      void admission.then(
+        () => {
+          settled = true;
+        },
+        () => {
+          settled = true;
+        },
+      );
+      try {
+        const ownerPid = await bounded(f.entered.promise);
+        expect(
+          await reader.query('SELECT pg_backend_pid() AS pid'),
+        ).not.toEqual([{ pid: ownerPid }]);
+        expect(await persisted(reserved, c.eventId, reader.manager)).toEqual(
+          f.before,
+        );
+        expect(settled).toBe(false);
+      } finally {
+        f.release.resolve();
+        await Promise.allSettled([admission]);
+        await reader.release();
+      }
+
+      const result = await admission;
+      const original = c.context!;
+      const [initial, citation, tx] = jest.mocked(c.use.evaluate).mock.calls[0];
+      const [assessment] = jest.mocked(c.assessment.assess).mock.calls[0];
+      const [read] = c.readRights.evaluate.mock.calls[0];
+      expect(c.use.evaluate).toHaveBeenCalledTimes(1);
+      expect(c.directPermits).not.toHaveBeenCalled();
+      expect(c.standaloneSourceUse.evaluate).not.toHaveBeenCalled();
+      expect(c.standaloneSourceUse.recheck).not.toHaveBeenCalled();
+      // The bridge adds one protected-evidence check. Source-use recognition
+      // must neither evaluate again nor register a second final authorization.
+      expect(c.evidenceRegistrations).toBe(1);
+      expect(c.use.recheck).toHaveBeenCalled();
+      const originalDecision = await jest.mocked(c.use.evaluate).mock.results[0]
+        .value;
+      expect(originalDecision.status).toBe('allowed');
+      if (originalDecision.status !== 'allowed')
+        throw new Error('Missing original decision');
+      const sourceChecks = jest.mocked(c.use.recheck).mock.calls;
+      expect(
+        sourceChecks.every(
+          ([decision, binding, source, unit]) =>
+            decision === originalDecision.decision &&
+            binding === initial &&
+            source === citation &&
+            unit === tx,
+        ),
+      ).toBe(true);
+      expect(initial).toBe(original.binding);
+      expect(citation).toBe(original.sourceUse);
+      expect(authentication.identity(initial.principal)).toEqual(
+        authentication.identity(f.recipient.principal),
+      );
+      expect(initial).toMatchObject({
+        reservationId: reserved.reservationId,
+        sourceId,
+        villageId,
+        observationId: reserved.observationId,
+        purpose: 'initial-population-admission',
+      });
+      expect(citation.principal).toBe(initial.principal);
+      expect(citation.sourceId).toBe(initial.sourceId);
+      expect(citation.actorId).toBe(f.recipient.id);
+      expect(citation.target.kind).toBe('population-observation');
+      if (citation.target.kind !== 'population-observation')
+        throw new Error('Missing original target');
+      expect(citation.target.observationId).toBe(initial.observationId);
+      expect(citation.target.villageId).toBe(initial.villageId);
+      expect(original.handoff).toBeDefined();
+      expect(c.handoffRecheck).toHaveBeenCalled();
+      expect(
+        c.handoffRecheck.mock.calls.every(
+          ([token, binding, eventId, unit, sourceBinding]) =>
+            token === original.handoff &&
+            binding === initial &&
+            eventId === c.eventId &&
+            unit === tx &&
+            sourceBinding === citation,
+        ),
+      ).toBe(true);
+      expect(read.binding).toBe(initial);
+      expect(read.principal).toBe(f.assessor?.principal);
+      expect(read.actorId).toBe(f.assessor?.id);
+      expect(read.transaction).toBe(tx);
+      expect(assessment.binding).toBe(initial);
+      expect(assessment.evidence.snapshot).toMatchObject({
+        contentVersionId: c.originalVersion,
+        plannedCitationEventId: c.eventId,
+        actorId: f.recipient.id,
+      });
+      expect(Object.isFrozen(assessment.evidence.snapshot)).toBe(true);
+      expect(c.assessment.recheck).toHaveBeenCalledTimes(1);
+      expect(jest.mocked(c.assessment.recheck).mock.calls[0][0]).toBe(
+        assessment,
+      );
+      expect(jest.mocked(c.assessment.recheck).mock.calls[0][2]).toEqual(
+        c.returnedReceipt,
+      );
+      expect(result.citation).toEqual(c.returnedReceipt);
+
+      const [physical] = c.checkpoints;
+      expect(c.checkpoints.length).toBeGreaterThan(1);
+      expect(
+        c.checkpoints.every(
+          ({ manager, runner, pid, xid }) =>
+            manager === physical.manager &&
+            runner === physical.runner &&
+            pid === physical.pid &&
+            xid === physical.xid,
+        ),
+      ).toBe(true);
+      const queries = sql.mock.calls
+        .filter(([, , runner]) => runner === physical.runner)
+        .map(([query]) => query);
+      const ordering = [
+        /pg_advisory_xact_lock_shared\(72619, 26\)/,
+        /FROM iam_population_reservation WHERE id = \$1 FOR UPDATE/,
+        /FROM population_observation WHERE id=\$1 AND village_id=\$2 FOR UPDATE/,
+        /UPDATE population_citation_head SET evidence_version/,
+        /SET CONSTRAINTS ALL IMMEDIATE/,
+      ].map((expected) => queries.findIndex((query) => expected.test(query)));
+      expect(
+        ordering.every((at, i) => at >= 0 && (i === 0 || ordering[i - 1] < at)),
+      ).toBe(true);
+      const finalSql = queries.slice(ordering.at(-1)! + 1);
+      expect(finalSql).toContain('SELECT clock_timestamp() AS checked_at');
+      expect(
+        finalSql.some((query) =>
+          /advisory_xact_lock|FOR UPDATE|FOR SHARE/.test(query),
+        ),
+      ).toBe(false);
+      // Issuance also mentions the ObservationId. Check only the actual
+      // admission writes, with exact counts and the owning query runner.
+      const expectedWrites = [
+        'population_observation',
+        'population_citation_event',
+        'population_d11_audit_event',
+        'population_d11_audit_event',
+        'population_reservation_d11_audit_event',
+      ];
+      const admissionWrites = sql.mock.calls.flatMap(
+        ([query, parameters, runner]) => {
+          const table = /^INSERT INTO\s+(?:"[^"]+"\.)?"?(\w+)"?\s*\(/i.exec(
+            query.trim(),
+          )?.[1];
+          return table &&
+            expectedWrites.includes(table) &&
+            (parameters?.includes(reserved.observationId.value) ||
+              parameters?.includes(c.eventId))
+            ? [{ table, runner }]
+            : [];
+        },
+      );
+      expect(admissionWrites.map(({ table }) => table).sort()).toEqual(
+        expectedWrites.sort(),
+      );
+      expect(
+        admissionWrites.every(({ runner }) => runner === physical.runner),
+      ).toBe(true);
+
+      const durable = await persisted(reserved, c.eventId);
+      expect(f.staged).toEqual([durable]);
+      expect(durable.state).toMatchObject({
+        state: 'consumed',
+        grant: f.before.state.grant,
+        grantRevoked: false,
+        observation: true,
+        head: '1',
+        citation: c.eventId,
+        audit: 2,
+      });
+      expect(durable.consumption).toEqual({
+        observation: reserved.observationId.value,
+        xid: physical.xid,
+      });
+      expect(durable.observation).toEqual([
+        {
+          id: reserved.observationId.value,
+          village_id: villageId.value,
+          count: '15',
+          period: 'unknown',
+        },
+      ]);
+      expect(durable.receipt).toEqual([
+        {
+          event_id: c.eventId,
+          observation_id: reserved.observationId.value,
+          source_id: sourceId.value,
+          actor_id: f.recipient.id,
+          version: '1',
+        },
+      ]);
+      expect(durable.audits).toEqual([
+        {
+          action: 'PopulationCitationEvidenceAppended',
+          observation_id: null,
+          citation_event_id: c.eventId,
+          actor_id: f.recipient.id,
+          reason: command.changeReason,
+        },
+        {
+          action: 'PopulationObservationAdmitted',
+          observation_id: reserved.observationId.value,
+          citation_event_id: null,
+          actor_id: f.recipient.id,
+          reason: command.changeReason,
+        },
+      ]);
+      expect(durable.lifecycle).toEqual([
+        expect.objectContaining({
+          action: 'PopulationReservationConsumed',
+          original_grant_id: f.before.state.grant,
+          actor_id: f.recipient.id,
+          consumed_observation_id: reserved.observationId.value,
+        }),
+        ...f.before.lifecycle,
+      ]);
+    });
+
+    it.each([
+      ['protected-read denial', false, 'unavailable'],
+      ['assessor denial', false, 'not-authorized'],
+      ['original Source-use expiry', true, 'unavailable'],
+      ['Source-use revocation during retrieval', false, 'unavailable'],
+      ['Source-use revocation before final authorization', true, 'unavailable'],
+      ['copied handoff', false, 'unavailable'],
+      ['forged handoff', false, 'unavailable'],
+      ['foreign handoff', false, 'unavailable'],
+      ['substituted binding', false, 'unavailable'],
+      ['substituted Citation event', false, 'unavailable'],
+      ['wrong physical transaction', false, 'unavailable'],
+      ['changed candidate', true, 'unavailable'],
+      ['changed evidence version', true, 'unavailable'],
+      ['invalid assessment binding', false, 'unavailable'],
+      ['invalid receipt binding', true, 'unavailable'],
+      ['required Audit failure', true, 'unavailable'],
+      ['caught required failure', true, 'unavailable'],
+    ] as const)(
+      'rolls back combined admission on %s',
+      async (mode, stagesAdmission, outcome) => {
+        let foreignHandoff: object | undefined;
+        if (mode === 'foreign handoff') {
+          const foreign = await combinedFixture('success');
+          foreign.release.resolve();
+          await foreign.admit(foreign.reserved);
+          foreignHandoff = foreign.combined.context?.handoff;
+          expect(foreignHandoff).toBeDefined();
+        }
+        const f = await combinedFixture(mode, foreignHandoff);
+        const { combined: c, reserved } = f;
+        await expect(f.admit(reserved)).rejects.toMatchObject({ outcome });
+        expect(c.use.evaluate).toHaveBeenCalledTimes(1);
+        expect(c.context?.handoff).toBeDefined();
+        expect(c.directPermits).not.toHaveBeenCalled();
+        expect(c.standaloneSourceUse.evaluate).not.toHaveBeenCalled();
+        expect(c.standaloneSourceUse.recheck).not.toHaveBeenCalled();
+        expect(await persisted(reserved, c.eventId)).toEqual(f.before);
+        expect(f.staged).toHaveLength(stagesAdmission ? 1 : 0);
+        if (stagesAdmission) {
+          expect(f.staged[0]).toMatchObject({
+            state: {
+              state: 'consumed',
+              observation: true,
+              head: '1',
+              citation: c.eventId,
+              audit: 2,
+            },
+            consumption: { observation: reserved.observationId.value },
+            receipt: [
+              { event_id: c.eventId, source_id: sourceId.value, version: '1' },
+            ],
+          });
+        }
+        if (mode === 'protected-read denial') {
+          expect(c.readRights.evaluate).toHaveBeenCalledTimes(1);
+          expect(c.originalRecord).toBeUndefined();
+          expect(c.assessment.assess).not.toHaveBeenCalled();
+        }
+        if (mode === 'assessor denial') {
+          expect(c.readRights.recheck).toHaveBeenCalled();
+          expect(c.assessment.assess).toHaveBeenCalledTimes(1);
+        }
+        if (
+          mode === 'original Source-use expiry' ||
+          mode === 'Source-use revocation before final authorization'
+        ) {
+          expect(c.finalBoundaryReached).toBe(true);
+        }
+        if (mode === 'Source-use revocation during retrieval')
+          expect(c.originalRecord).toBeDefined();
+        if (mode === 'wrong physical transaction') {
+          expect(c.rejectedOtherTransaction).toBe(true);
+          expect(c.otherTransaction?.pid).not.toBe(c.checkpoints[0].pid);
+          expect(c.otherTransaction?.xid).not.toBe(c.checkpoints[0].xid);
+        }
+        if (
+          mode === 'changed candidate' ||
+          mode === 'invalid receipt binding'
+        ) {
+          expect(c.assessment.recheck).toHaveBeenCalledTimes(1);
+        }
+        if (mode === 'required Audit failure')
+          expect(f.auditRejected).toBe(true);
+        if (mode === 'caught required failure')
+          expect(c.caughtRequiredFailure).toBe(true);
+      },
+    );
   });
 
   it('persists the exact approval expiry separately from a shorter reservation lifetime', async () => {
