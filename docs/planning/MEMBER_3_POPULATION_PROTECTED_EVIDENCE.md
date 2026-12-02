@@ -1058,3 +1058,75 @@ Corrected focused local PostgreSQL verification is now complete as reported by
 the operator. Remaining delivery gates are post-#131 synchronization, shared CI
 reconciliation, fresh exact-head hosted CI and human re-review. The correction
 is locally ready for publication review, **not yet ready for merge**.
+
+## Post-#131 synchronization checkpoint ? December 2, 2026
+
+The human started merging main **57cd381b3b9d1bb80a9fe61defd667f9efa8041c**
+(including #131 and Member 2 #142) into published head
+**d162c591339510f1018a75faf048475dcf23e978**. This checkpoint resolves the
+workflow conflict; the merge remains pending for human completion. It is not a
+new committed synchronized HEAD. [Ahmad's requirement](https://github.com/Qaryati-Team/Qaryati/pull/135#issuecomment-7339155027)
+asks for preserved gates, synchronization, fresh exact-head CI and re-review.
+
+### Historical hosted verification
+
+[Backend 46661284489](https://github.com/Qaryati-Team/Qaryati/actions/runs/46661284489)
+and [Village 46661284580](https://github.com/Qaryati-Team/Qaryati/actions/runs/46661284580)
+both independently report completed/success for **d162c591339510f1018a75faf048475dcf23e978**.
+Recorded results: **1977/1977 Jest, 54 suites; 219/219 dedicated PostgreSQL**,
+including **20/20 Protected Evidence**. This is pre-synchronization evidence,
+not verification of the pending merged tree. Earlier 17-case and 216-case
+records remain historical. The committed document is an implementation checkpoint;
+subsequent published SHA and hosted results belong in the PR description and
+GitHub checks, without recursive documentation commits to update the document's
+own SHA. This convention is not claimed as accepted by the reviewer.
+
+### Explicit CI reconciliation
+
+Both sides were retained: main's Initial Citation path and all **27** required
+titles, and this branch's Protected Evidence path and all **20** required titles,
+including the three independent post-recognition authorization revocation/rollback
+cases. SEC-02 now requires **8 suites / 169 passing tests**:
+17 Knowledge Creation + 34 Population Authorization + 22 Population Citation +
+5 cross-component + 34 Current Meaning + 10 Revision Preparation +
+27 Initial Citation + 20 Protected Evidence. Add **54 Reservation**, **16 Initial
+Admission** and **7 Village Read** for **246 dedicated tests**. Member 4's
+11 Population D11 Audit cases remain in general integration, outside this total.
+
+Existing verifier functions, named regressions from both branches, other CI jobs,
+exact-head checks, process exit validation, restricted roles, disposable schemas,
+masked credentials and cleanup remain unchanged. Every report must still reject
+failures, skips, pending and todo cases; a zero Jest exit alone is insufficient.
+No unmerged #138/#144/#145 implementation or workflow is imported.
+
+### Fresh pending-tree validation and bounded review
+
+- Full Jest: **2052/2052 PASS, 56 suites**, zero failures/skips, **101.88 seconds**.
+- Typecheck, build and ESLint: **PASS**.
+- Workflow YAML, **9 Bash scripts / 2 embedded JavaScript scripts: PASS**.
+- Strict verifier: **1 positive / 17 negative fixtures PASS**, covering stale
+  counts, missing suites/reports/titles, duplicate titles, failures/skips/pending/
+  todo, failed process status and incorrect SHA; original suite titles from both
+  sides were compared and retained. All 20 Protected Evidence titles match Jest
+  discovery exactly.
+- Focused PostgreSQL discovery: **20 SKIPPED, zero executed**, one skipped suite;
+  authorized credentials/opt-in unavailable. Fresh PostgreSQL execution is
+  **NOT EXECUTED**, not PASS. Historical operator 20/20 evidence is not a rerun
+  of the synchronized tree.
+
+Protected Evidence implementation/tests are unchanged from the published head.
+Original Source-use/read decisions and issuer identities remain retained. After
+asynchronous recognition, the provider recaptures content invariants, validates
+candidate/fingerprint, repeats assessor/Source-use/protected-read checks, then
+probes physical owner and original expiries. Required caught failures poison only
+the authenticated invoking owner. The provider itself does not append Audit or
+Citation records: #131 supplies mandatory typed Audit/Citation participation in
+their owning transaction; no complete admission-host integration is claimed.
+Merged Population and Audit files match main, retaining SourceId correlation,
+the application-owned actor-binding port and #142 history collection behavior.
+
+Only workflow conflict resolution and this document were edited; automatically
+merged main changes remain staged. Four stashes remain unchanged. Keep the
+provider **UNREGISTERED / SYNTHETIC-ONLY**: no operational U04 rights, PA-08
+assessor appointment, runtime registration or issue closure. Next: human completes
+the existing merge and publication, then fresh exact-head CI and human re-review.

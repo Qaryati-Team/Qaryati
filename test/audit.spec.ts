@@ -1,3 +1,7 @@
+import { PostgresPopulationD11Audit } from '../src/modules/audit/infrastructure/postgres-population-d11-audit';
+import { SourceId } from '../src/modules/sources/domain/source-id';
+import { PopulationObservationId } from '../src/modules/population/domain';
+import { VillageId } from '../src/modules/village/domain';
 import type {
   TransactionContext,
   TrustedPrincipal,
@@ -102,5 +106,96 @@ describe('AUD-01 VillageCreated provider contract', () => {
       'Required audit evidence append failed.',
     );
     expect(f.query).not.toHaveBeenCalled();
+  });
+});
+
+describe('Population Citation Audit native Source identity', () => {
+  function setup() {
+    const tx = Object.freeze({}) as TransactionContext;
+    const principal = Object.freeze({}) as TrustedPrincipal;
+    const query = jest
+      .fn()
+      .mockResolvedValue([{ event_id: 'synthetic:event' }]);
+    const deny = jest.fn();
+    const audit = new PostgresPopulationD11Audit(
+      {
+        actor: jest
+          .fn()
+          .mockReturnValue({ kind: 'human', id: 'synthetic:actor' }),
+      } as unknown as AuthenticationService,
+      {
+        manager: jest.fn().mockReturnValue({
+          query,
+          queryRunner: { isTransactionActive: true, isReleased: false },
+        }),
+        deny,
+      } as unknown as IdentityUnitOfWork,
+    );
+    audit.bindCitationActor(tx, principal);
+    return {
+      audit,
+      tx,
+      query,
+      deny,
+      target: {
+        kind: 'population' as const,
+        observationId: PopulationObservationId.from('synthetic:observation'),
+        villageId: VillageId.from('synthetic:village'),
+      },
+      event: {
+        eventId: 'synthetic:event',
+        sourceId: SourceId.from('synthetic:source'),
+        actorId: 'synthetic:actor',
+        evidenceVersion: 1,
+        reason: 'Synthetic reason',
+      },
+    };
+  }
+  it('binds the exact native SourceId in the persisted event lookup before mandatory Audit insert', async () => {
+    const f = setup();
+    await f.audit.appendPopulation(f.target, f.event, f.tx);
+    expect(f.query).toHaveBeenCalledTimes(2);
+    expect(f.query.mock.calls[0][0]).toContain('AND e.source_id=$5');
+    expect(f.query.mock.calls[0][1]).toEqual([
+      'synthetic:event',
+      'synthetic:observation',
+      'synthetic:village',
+      'synthetic:actor',
+      'synthetic:source',
+    ]);
+    expect(f.query.mock.calls[1][0]).toContain(
+      'INSERT INTO population_d11_audit_event',
+    );
+    expect(f.deny).not.toHaveBeenCalled();
+  });
+  it.each([
+    null,
+    undefined,
+    'synthetic:source',
+    { value: 'synthetic:source' },
+    Object.create(SourceId.prototype),
+  ])(
+    'rejects non-native SourceId %p before SQL and poisons its owner',
+    async (sourceId) => {
+      const f = setup();
+      await expect(
+        f.audit.appendPopulation(
+          f.target,
+          { ...f.event, sourceId: sourceId as SourceId },
+          f.tx,
+        ),
+      ).rejects.toThrow('Required Population Citation Audit failed.');
+      expect(f.query).not.toHaveBeenCalled();
+      expect(f.deny).toHaveBeenCalledWith(f.tx);
+    },
+  );
+  it('rejects unmatched persisted Source binding without inserting Audit and poisons the owner', async () => {
+    const f = setup();
+    f.query.mockResolvedValue([]);
+    await expect(
+      f.audit.appendPopulation(f.target, f.event, f.tx),
+    ).rejects.toThrow('Required Population Citation Audit failed.');
+    expect(f.query).toHaveBeenCalledTimes(1);
+    expect(f.deny).toHaveBeenCalledWith(f.tx);
   });
 });
