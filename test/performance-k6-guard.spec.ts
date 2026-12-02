@@ -19,19 +19,20 @@ describe('PERF-01 k6 harness safety gate (Node tests, no HTTP traffic)', () => {
 
     expect(run.error).toBeUndefined();
     expect(run.status).toBe(0);
-    expect(run.stdout).toMatch(/^# tests 9$/m);
-    expect(run.stdout).toMatch(/^# pass 9$/m);
+    expect(run.stdout).toMatch(/^# tests 11$/m);
+    expect(run.stdout).toMatch(/^# pass 11$/m);
   });
 
-  it.each(['perf/k6/config.mjs', 'perf/k6/run.js'])(
-    '%s parses as JavaScript without starting k6',
-    (file) => {
-      const check = spawnSync(process.execPath, ['--check', file], {
-        cwd: process.cwd(),
-        encoding: 'utf8',
-        timeout: 5000,
-      });
-      expect(check.status).toBe(0);
-    },
-  );
+  it.each([
+    'perf/k6/config.mjs',
+    'perf/k6/read-response.mjs',
+    'perf/k6/run.js',
+  ])('%s parses as JavaScript without starting k6', (file) => {
+    const check = spawnSync(process.execPath, ['--check', file], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    expect(check.status).toBe(0);
+  });
 });

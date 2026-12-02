@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { inspect } from 'node:util';
 import { syntheticVillagePayload, validatePerformanceEnv } from './config.mjs';
+import { matchesVillageDetail, matchesVillageList } from './read-response.mjs';
 
 const base = () => ({
   PERF_RUN_OPT_IN: 'yes',
@@ -109,6 +110,7 @@ test('read requires explicit classification/route approvals and synthetic Villag
     ...base(),
     PERF_MODE: 'read',
     PERF_READ_VILLAGE_ID: 'village::synthetic-one',
+    PERF_READ_VILLAGE_DISPLAY_NAME: 'Synthetic Shared Name',
   };
   rejects(configured);
   rejects({ ...configured, PERF_PUBLIC_READ_APPROVED: 'yes' });
@@ -121,7 +123,67 @@ test('read requires explicit classification/route approvals and synthetic Villag
     validatePerformanceEnv(authorized).villageId,
     configured.PERF_READ_VILLAGE_ID,
   );
+  assert.equal(
+    validatePerformanceEnv(authorized).villageDisplayName,
+    configured.PERF_READ_VILLAGE_DISPLAY_NAME,
+  );
+  rejects({ ...authorized, PERF_PUBLIC_READ_APPROVED: undefined });
+  rejects({ ...authorized, PERF_READ_VILLAGE_DISPLAY_NAME: undefined });
+  rejects({ ...authorized, PERF_READ_VILLAGE_DISPLAY_NAME: '  ' });
+  rejects({ ...authorized, PERF_READ_VILLAGE_ID: '..' });
   rejects({ ...authorized, PERF_READ_VILLAGE_ID: '../secret?token=x' });
+});
+
+const expectedVillage = {
+  id: 'eligible-a',
+  displayName: 'Synthetic Shared Name',
+};
+const sameNameVillage = { ...expectedVillage, id: 'eligible-b' };
+const readFixture = {
+  villageId: expectedVillage.id,
+  villageDisplayName: expectedVillage.displayName,
+};
+const response = (body, status = 200) => ({
+  status,
+  body: JSON.stringify(body),
+});
+
+test('Village list requires one exact match and the public list envelope', () => {
+  const page = { hasMore: false, nextCursor: null };
+  const matches = (items) =>
+    matchesVillageList(response({ items, page }), readFixture);
+  assert.equal(matches([expectedVillage, sameNameVillage]), true);
+  assert.equal(matches([sameNameVillage]), false);
+  assert.equal(matches([{ ...expectedVillage, displayName: 'Wrong' }]), false);
+  assert.equal(matches([expectedVillage, expectedVillage]), false);
+  assert.equal(matches([{ ...expectedVillage, privateFact: 'hidden' }]), false);
+  assert.equal(
+    matchesVillageList(
+      response({ items: [expectedVillage], page: { ...page, hasMore: true } }),
+      readFixture,
+    ),
+    false,
+  );
+  assert.equal(
+    matchesVillageList({ status: 200, body: '{' }, readFixture),
+    false,
+  );
+});
+
+test('Village detail requires the exact ID, name and public projection', () => {
+  assert.equal(
+    matchesVillageDetail(response(expectedVillage), readFixture),
+    true,
+  );
+  for (const invalidResponse of [
+    response(sameNameVillage),
+    response({ ...expectedVillage, displayName: 'Wrong' }),
+    response({ ...expectedVillage, privateFact: 'hidden' }),
+    response(expectedVillage, 302),
+    { status: 200, body: '{' },
+  ]) {
+    assert.equal(matchesVillageDetail(invalidResponse, readFixture), false);
+  }
 });
 
 test('write requires both opt-in assertions and a well-formed bearer string', () => {

@@ -146,8 +146,8 @@ jobs:
             numFailedTestSuites: 0,
             numPendingTestSuites: 0,
             numRuntimeErrorTestSuites: 0,
-            numTotalTests: 7,
-            numPassedTests: 7,
+            numTotalTests: 8,
+            numPassedTests: 8,
             numFailedTests: 0,
             numPendingTests: 0,
             numTodoTests: 0,
@@ -159,9 +159,9 @@ jobs:
             path.resolve(result.name) === path.resolve('test/village-read.integration.ts'));
           assert(suite, 'Village-read PostgreSQL suite is missing from the report');
           assert.equal(suite.status, 'passed');
-          assert.equal(suite.assertionResults.length, 7);
+          assert.equal(suite.assertionResults.length, 8);
           assert(suite.assertionResults.every(test => test.status === 'passed'));
-          const evidence = `Village-read PostgreSQL: 7/7 passed; 0 skipped.\nExecuted SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          const evidence = `Village-read PostgreSQL: 8/8 passed; 0 skipped.\nExecuted SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Village-read PostgreSQL evidence\n\n${evidence}\n`);
           NODE
