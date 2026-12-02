@@ -252,6 +252,49 @@ describe('fixture-only Population history HTTP collection', () => {
     expect(readEligible).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['no candidates', 404, [], 'ineligible'],
+    ['all observations excluded', 404, [id], 'ineligible'],
+    ['no candidates', 503, [], 'unavailable'],
+    ['all observations excluded', 503, [id], 'unavailable'],
+  ] as const)(
+    'with %s, returns %i when final Village eligibility fails',
+    async (_scenario, status, candidates, finalDecision) => {
+      villageEligibility
+        .mockResolvedValueOnce('eligible')
+        .mockResolvedValueOnce(finalDecision);
+      listCandidateIds.mockResolvedValue(candidates);
+      observation.mockResolvedValue({
+        ...eligiblePopulationFixture,
+        record: 'ineligible',
+      });
+      const http = await start();
+      await http
+        .get(path)
+        .expect('Cache-Control', 'no-store')
+        .expect('Content-Type', /problem\+json/)
+        .expect(
+          status,
+          status === 404
+            ? {
+                type: 'about:blank',
+                title: 'Not Found',
+                status: 404,
+                detail: 'Not Found',
+              }
+            : unavailableProblem,
+        );
+
+      expect(observation).toHaveBeenCalledTimes(candidates.length);
+      expect(villageEligibility).toHaveBeenCalledTimes(2);
+      expect(villageEligibility.mock.invocationCallOrder[1]).toBeGreaterThan(
+        observation.mock.invocationCallOrder[0] ??
+          listCandidateIds.mock.invocationCallOrder[0],
+      );
+      expect(readEligible).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(['protected', 'unclassified', 'retired'])(
     'conceals a %s Village with the same 404 as a missing Village',
     async () => {

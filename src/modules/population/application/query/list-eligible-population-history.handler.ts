@@ -97,8 +97,10 @@ export class ListEligiblePopulationHistoryHandler {
         eligible.push(id);
       }
 
-      if (eligible.length === 0) return { status: 'found', items: [] };
-      const items = await this.repository.readEligible(villageId, eligible);
+      const items =
+        eligible.length === 0
+          ? []
+          : await this.repository.readEligible(villageId, eligible);
       if (items.length !== eligible.length) return { status: 'unavailable' };
 
       const currentVillage = await eligibility.village(villageId);
