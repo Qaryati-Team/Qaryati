@@ -12,6 +12,10 @@ import {
 } from '../../population/domain';
 import type { InitialPopulationBinding } from '../../population/application/initial-population-admission.ports';
 import type {
+  InitialCitationEvidenceContext,
+  InitialCitationEvidencePreparation,
+} from './initial-population-citation-participation';
+import type {
   PopulationAssessmentRequest,
   PreparedPopulationEvidence,
   PopulationAssessmentCandidate,
@@ -45,6 +49,8 @@ export interface InitialPopulationProtectedEvidenceOptions {
   readonly authentication: AuthenticationService;
   readonly policy: PolicyDecision;
   readonly sourceUse?: CitationSourceUseDecisionProvider;
+  /** Trusted composition-owned instance; recognition does not replace read rights. */
+  readonly sharedSourceUse?: TransactionalCitationSourceUse;
   readonly readRights?: PopulationEvidenceReadRights;
   readonly assessor?: PopulationEvidenceAssessor;
   readonly content?: PopulationEvidenceContent;
@@ -65,6 +71,11 @@ interface State {
     binding: CitationSourceUseBinding;
     decision: object;
     expiresAt: number;
+  };
+  handoff?: {
+    token: object;
+    eventId: string;
+    sourceBinding: CitationSourceUseBinding;
   };
   read?: {
     request: PopulationEvidenceReadRequest;
@@ -256,6 +267,81 @@ export class InitialPopulationProtectedEvidence implements PopulationProtectedEv
     // issuer during final revalidation.
     this.options = Object.freeze({ ...options });
   }
+  /** Trusted composition bridge; receipt ownership remains the Citation host's
+   * responsibility. No Source-use decision or callback is supplied by a caller. */
+  citationEvidence(): InitialCitationEvidencePreparation {
+    const issued = new WeakMap<
+      object,
+      {
+        context: InitialCitationEvidenceContext;
+        tx: TransactionContext;
+        prepared: PreparedProtectedPopulationEvidence;
+      }
+    >();
+    const bridge: InitialCitationEvidencePreparation = {
+      prepare: async (
+        context: InitialCitationEvidenceContext,
+        tx: TransactionContext,
+      ) => {
+        const prepared = await this.prepareForCitation(context, tx);
+        if (!prepared) return undefined;
+        issued.set(prepared.snapshot, { context, tx, prepared });
+        return prepared.snapshot;
+      },
+      recheck: async (snapshot, context, receipt, tx) => {
+        try {
+          this.options.work.manager(tx);
+          const original = issued.get(snapshot);
+          if (
+            !original ||
+            original.context !== context ||
+            original.tx !== tx ||
+            receipt.kind !== 'population-citation-event' ||
+            receipt.eventId !== context.eventId ||
+            receipt.evidenceVersion !== 1
+          )
+            return this.fail(tx);
+          return await this.recheckPrepared(tx, original.prepared);
+        } catch {
+          try {
+            this.fail(tx);
+          } catch {
+            /* sanitized */
+          }
+          return false;
+        }
+      },
+    };
+    return Object.freeze(bridge);
+  }
+  /** Phase 2 composition seam. The transaction is independently supplied by
+   * the owning host. This rechecks Source-use only; it grants no content access. */
+  async recheckCitationSourceUse(
+    token: object,
+    binding: InitialPopulationBinding,
+    eventId: string,
+    tx: TransactionContext,
+    sourceBinding?: CitationSourceUseBinding,
+  ): Promise<void> {
+    try {
+      const { work, authentication, policy, sharedSourceUse } = this.options;
+      work.manager(tx);
+      if (
+        !sharedSourceUse ||
+        !sharedSourceUse.belongsTo(work, authentication, policy)
+      )
+        throw new Error('Unavailable');
+      await sharedSourceUse.recheckPopulationHandoff(
+        token,
+        binding,
+        eventId,
+        tx,
+        sourceBinding,
+      );
+    } catch {
+      this.fail(tx);
+    }
+  }
   private fail(tx: TransactionContext): never {
     try {
       this.options.work.deny(tx);
@@ -307,16 +393,78 @@ export class InitialPopulationProtectedEvidence implements PopulationProtectedEv
     )
       return this.fail(tx);
   }
+  private async checkOriginalSource(
+    state: State,
+    tx: TransactionContext,
+  ): Promise<void> {
+    if (state.handoff) {
+      await this.recheckCitationSourceUse(
+        state.handoff.token,
+        state.binding,
+        state.handoff.eventId,
+        tx,
+        state.handoff.sourceBinding,
+      );
+      return;
+    }
+    if (
+      !state.source ||
+      !this.options.sourceUse ||
+      (await this.options.sourceUse.recheck(
+        state.source.decision,
+        state.source.binding,
+        tx,
+      )) !== true
+    )
+      return this.fail(tx);
+    await this.clock(state, tx, state.source.expiresAt);
+  }
+  /** Combined path: the handoff is mandatory and never falls back to permits. */
+  async prepareForCitation(
+    context: InitialCitationEvidenceContext,
+    tx: TransactionContext,
+  ): Promise<PreparedProtectedPopulationEvidence | undefined> {
+    try {
+      const fields = citationData(context, [
+        'binding',
+        'sourceUse',
+        'eventId',
+        'handoff',
+      ]);
+      if (
+        !Object.isFrozen(context) ||
+        !fields.handoff ||
+        typeof fields.handoff !== 'object' ||
+        typeof fields.eventId !== 'string' ||
+        !fields.eventId.trim()
+      )
+        return this.fail(tx);
+      return await this.prepare(
+        fields.binding as InitialPopulationBinding,
+        tx,
+        fields.eventId,
+        fields.handoff as object,
+        fields.sourceUse as CitationSourceUseBinding,
+      );
+    } catch {
+      try {
+        this.fail(tx);
+      } catch {
+        /* sanitized */
+      }
+      return undefined;
+    }
+  }
   private async check(state: State, tx: TransactionContext) {
     const { content, sourceUse, readRights, assessor, authentication } =
       this.options;
     await this.physical(state, tx);
     if (
       !content ||
-      !sourceUse ||
+      (!sourceUse && !state.handoff) ||
       !readRights ||
       !assessor ||
-      !state.source ||
+      (!state.source && !state.handoff) ||
       !state.read ||
       !state.record ||
       !state.snapshot ||
@@ -332,17 +480,12 @@ export class InitialPopulationProtectedEvidence implements PopulationProtectedEv
         true
     )
       return this.fail(tx);
+    await this.checkOriginalSource(state, tx);
     if (
-      (await sourceUse.recheck(
-        state.source.decision,
-        state.source.binding,
-        tx,
-      )) !== true ||
       (await readRights.recheck(state.read.request, state.read.decision)) !==
-        true
+      true
     )
       return this.fail(tx);
-    await this.clock(state, tx, state.source.expiresAt);
     await this.clock(state, tx, state.read.expiresAt);
     const current = capture(state.record, state.binding);
     if (
@@ -371,24 +514,21 @@ export class InitialPopulationProtectedEvidence implements PopulationProtectedEv
         state.read.request.actorId ||
       (await assessor.recheck(state.snapshot.assessor, state.binding, tx)) !==
         true ||
-      (await sourceUse.recheck(
-        state.source.decision,
-        state.source.binding,
-        tx,
-      )) !== true ||
       (await readRights.recheck(state.read.request, state.read.decision)) !==
         true
     )
       return this.fail(tx);
+    await this.checkOriginalSource(state, tx);
     // Probe after ALL external callbacks, including swallowed SQL errors.
     await this.physical(state, tx);
-    await this.clock(state, tx, state.source.expiresAt);
     await this.clock(state, tx, state.read.expiresAt);
   }
   async prepare(
     binding: InitialPopulationBinding,
     tx: TransactionContext,
     plannedCitationEventId?: string,
+    originalHandoff?: object,
+    sourceBinding?: CitationSourceUseBinding,
   ): Promise<PreparedProtectedPopulationEvidence | undefined> {
     const {
       work,
@@ -420,7 +560,7 @@ export class InitialPopulationProtectedEvidence implements PopulationProtectedEv
         !VillageId.isFactoryCreated(f.villageId) ||
         submitter?.kind !== 'human' ||
         this.states.has(tx) ||
-        !sourceUse ||
+        (!sourceUse && !originalHandoff) ||
         !readRights ||
         !assessor ||
         !content
@@ -461,43 +601,59 @@ export class InitialPopulationProtectedEvidence implements PopulationProtectedEv
         actor = principal && authentication.actor(principal);
       if (!principal || actor?.kind !== 'human' || actor.id === submitter.id)
         return this.fail(tx);
-      const source = new TransactionalCitationSourceUse(
-        authentication,
-        policy,
-        work,
-        {
-          evaluate: async (b, unit) => {
-            const result = await sourceUse.evaluate(b, unit),
-              r = citationData(result, [
-                'status',
-                'binding',
-                'decision',
-                'expiresAt',
-              ]);
-            if (r.status === 'allowed' && r.binding === b)
-              state.source = {
-                binding: b,
-                decision: proof(r.decision),
-                expiresAt: r.expiresAt as number,
-              };
-            return result;
-          },
-          recheck: (d, b, unit) => sourceUse.recheck(d, b, unit),
-        },
-      );
-      if (
-        !(await source.permits(
-          binding.sourceId,
+      if (originalHandoff) {
+        if (
+          !plannedCitationEventId ||
+          !this.options.sharedSourceUse ||
+          !sourceBinding
+        )
+          return this.fail(tx);
+        state.handoff = {
+          token: originalHandoff,
+          eventId: plannedCitationEventId,
+          sourceBinding,
+        };
+        await this.checkOriginalSource(state, tx);
+      } else {
+        if (!sourceUse) return this.fail(tx);
+        const source = new TransactionalCitationSourceUse(
+          authentication,
+          policy,
+          work,
           {
-            kind: 'population-observation',
-            observationId: binding.observationId,
-            villageId: binding.villageId,
+            evaluate: async (b, unit) => {
+              const result = await sourceUse.evaluate(b, unit),
+                r = citationData(result, [
+                  'status',
+                  'binding',
+                  'decision',
+                  'expiresAt',
+                ]);
+              if (r.status === 'allowed' && r.binding === b)
+                state.source = {
+                  binding: b,
+                  decision: proof(r.decision),
+                  expiresAt: r.expiresAt as number,
+                };
+              return result;
+            },
+            recheck: (d, b, unit) => sourceUse.recheck(d, b, unit),
           },
-          binding.principal,
-          tx,
-        ))
-      )
-        return this.fail(tx);
+        );
+        if (
+          !(await source.permits(
+            binding.sourceId,
+            {
+              kind: 'population-observation',
+              observationId: binding.observationId,
+              villageId: binding.villageId,
+            },
+            binding.principal,
+            tx,
+          ))
+        )
+          return this.fail(tx);
+      }
       const request: PopulationEvidenceReadRequest = Object.freeze({
         purpose: 'population-context-assessment',
         binding,
@@ -528,16 +684,7 @@ export class InitialPopulationProtectedEvidence implements PopulationProtectedEv
       )
         return this.fail(tx);
       await this.clock(state, tx, state.read.expiresAt);
-      if (
-        !state.source ||
-        (await sourceUse.recheck(
-          state.source.decision,
-          state.source.binding,
-          tx,
-        )) !== true
-      )
-        return this.fail(tx);
-      await this.clock(state, tx, state.source.expiresAt);
+      await this.checkOriginalSource(state, tx);
       await this.physical(state, tx);
       const record = await content.read(binding, tx, state.read);
       if (!record) return this.fail(tx);

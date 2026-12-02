@@ -47,6 +47,7 @@ export interface InitialCitationEvidenceContext {
   readonly binding: InitialPopulationBinding;
   readonly sourceUse: CitationSourceUseBinding;
   readonly eventId: string;
+  readonly handoff?: object;
 }
 /** Protected evidence preparation only, NOT Member 2's PA-08 adequacy assessor.
  * Snapshot must be immutable/provider-recognized and identify the planned event.
@@ -69,6 +70,8 @@ export interface InitialPopulationCitationOptions {
   readonly policy: PolicyDecision;
   readonly reservation?: InitialPopulationReservation;
   readonly sourceUse?: InitialPopulationSourceUseAuthority;
+  /** Trusted composition-owned Source-use instance, shared with evidence. */
+  readonly sharedSourceUse?: TransactionalCitationSourceUse;
   /** Mandatory trusted server-injected provider; never supplied by a request. */
   readonly audit?: AuthenticatedCitationPersistenceAudit;
   readonly eventIds: { next(): string };
@@ -102,6 +105,7 @@ export function createInitialPopulationCitationParticipation(
     policy,
     reservation,
     sourceUse,
+    sharedSourceUse,
     audit,
     eventIds,
     evidence,
@@ -188,34 +192,38 @@ export function createInitialPopulationCitationParticipation(
         const state = owns(binding, tx);
         if (state.phase !== 'locked' || !sourceUse || !audit) return fail(tx);
         await physical(state, tx);
-        const source = new TransactionalCitationSourceUse(
-          authentication,
-          policy,
-          work,
-          {
-            evaluate: (sourceBinding, unit) =>
-              sourceUse.evaluate(binding, sourceBinding, unit),
-            recheck: (decision, sourceBinding, unit) =>
-              sourceUse.recheck(decision, binding, sourceBinding, unit),
-          },
-        );
-        state.source = await source.participate(
-          binding.sourceId,
-          {
-            kind: 'population-observation',
-            observationId: binding.observationId,
-            villageId: binding.villageId,
-          },
-          binding.principal,
-          tx,
-        );
+        if (
+          sharedSourceUse &&
+          (!sharedSourceUse.belongsTo(work, authentication, policy) ||
+            !sharedSourceUse.usesPopulationAuthority(sourceUse))
+        )
+          return fail(tx);
+        const source =
+          sharedSourceUse ??
+          new TransactionalCitationSourceUse(
+            authentication,
+            policy,
+            work,
+            undefined,
+            sourceUse,
+          );
+        state.source = await source.participateInitialPopulation(binding, tx);
         if (!state.source) return fail(tx);
         const eventId = eventIds.next();
         if (typeof eventId !== 'string' || !eventId.trim()) return fail(tx);
+        const handoff = evidence
+          ? await source.createPopulationHandoff(
+              state.source,
+              binding,
+              eventId,
+              tx,
+            )
+          : undefined;
         state.context = Object.freeze({
           binding,
           sourceUse: state.source.binding,
           eventId,
+          handoff,
         });
         const snapshot = evidence
           ? await evidence.prepare(state.context, tx)

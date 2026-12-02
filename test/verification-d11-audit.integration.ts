@@ -15,8 +15,6 @@ import { KnowledgeClaimId } from '../src/modules/knowledge/domain';
 import { KnowledgeStorage1795160000000 } from '../src/modules/knowledge/infrastructure/persistence/knowledge.migration';
 import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
 import { CitationEvidence1795340000000 } from '../src/modules/sources/infrastructure/persistence/citation-evidence.migration';
-import { VillageId } from '../src/modules/village/domain';
-import { PostgresVerificationAssessment } from '../src/modules/verification/infrastructure/persistence/postgres-verification-assessment';
 import { VerificationAssessment1795520000000 } from '../src/modules/verification/infrastructure/persistence/verification-assessment.migration';
 import {
   seedKnowledgeParents,
@@ -186,7 +184,7 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
       await audit.append(
         Object.freeze({ assessmentId }),
         candidate(),
-        'Accepted synthetic verification',
+        'Synthetic decision',
         principal,
         tx,
       );
@@ -204,11 +202,42 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
       action: 'KnowledgeAssessmentRecorded',
       assessment_id: assessmentId,
       actor_id: SYNTHETIC_EDITOR,
-      reason: 'Accepted synthetic verification',
+      reason: 'Synthetic decision',
     });
     expect(new Date(rows[0].occurred_at).getTime()).toBeGreaterThanOrEqual(
       start - 2000,
     );
+  });
+
+  it('rolls back a staged assessment when Audit reason differs from the retained reason', async () => {
+    const id = randomUUID();
+    await expect(
+      work.run(async (tx) => {
+        await insertAssessment(work.manager(tx), id);
+        try {
+          await audit.append(
+            { assessmentId: id },
+            candidate(),
+            'Substituted Audit reason',
+            principal,
+            tx,
+          );
+        } catch {
+          // A caught mandatory provenance mismatch must poison the work unit.
+        }
+      }),
+    ).rejects.toThrow();
+    expect(
+      await source.query('SELECT id FROM verification_assessment WHERE id=$1', [
+        id,
+      ]),
+    ).toEqual([]);
+    expect(
+      await source.query(
+        'SELECT assessment_id FROM verification_d11_audit_event WHERE assessment_id=$1',
+        [id],
+      ),
+    ).toEqual([]);
   });
 
   it('persists real assessment and typed D11 in one transaction', async () => {
