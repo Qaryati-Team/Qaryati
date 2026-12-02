@@ -5,11 +5,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { configureApp } from '../src/config/configure-app';
-import {
-  FieldClassification,
-  PublicEligibility,
-} from '../src/modules/identity/application/public-eligibility';
-import { VillageId } from '../src/modules/village/domain';
+import { PublicEligibility } from '../src/modules/identity/application/public-eligibility';
 import { VILLAGE_ENTITIES } from '../src/modules/village/infrastructure/persistence';
 import {
   VILLAGE_READ_VISIBILITY,
@@ -20,6 +16,12 @@ import { VillagePersistence1794750000000 } from '../src/modules/village/infrastr
 import { VillageIntegrationModule } from '../src/modules/village/village-integration.module';
 import { runCleanup, villageHttpCleanupSteps } from './support/cleanup';
 import { OwnedTestSchema } from './support/owned-test-schema';
+import {
+  classifyVillageReadFixture,
+  resolveVillageReadFixture,
+  seedVillageReadFixture,
+  VILLAGE_READ_FIXTURE_NAME,
+} from './support/village-read-fixture';
 
 const publicationSchema = {
   schemaPrefix: 'village_read_test_',
@@ -52,7 +54,7 @@ describeWithPostgres('Village read HTTP and TypeORM on PostgreSQL', () => {
     ReturnType<VillageReadVisibility['resolve']>,
     Parameters<VillageReadVisibility['resolve']>
   >();
-  const sharedName = 'Synthetic Shared Name';
+  const sharedName = VILLAGE_READ_FIXTURE_NAME;
 
   beforeAll(async () => {
     const host = process.env.DB_HOST;
@@ -122,64 +124,7 @@ describeWithPostgres('Village read HTTP and TypeORM on PostgreSQL', () => {
     }).initialize();
     expect(await source.runMigrations()).toHaveLength(2);
 
-    // This table and registry are fixture-only. Production has no such provider.
-    await source.query(`
-      CREATE TABLE fixture_village_publication (
-        id text PRIMARY KEY,
-        classification text NOT NULL,
-        retired boolean NOT NULL,
-        display_name text NOT NULL
-      )
-    `);
-    await source.transaction(async (manager) => {
-      for (const [id, name] of [
-        ['eligible-b', sharedName],
-        ['eligible-a', sharedName],
-        ['protected', 'Synthetic Protected'],
-        ['unknown', 'Synthetic Unknown'],
-        ['retired', 'Synthetic Retired'],
-        ['unclassified', 'Synthetic No Decision'],
-        ['mismatch', 'Synthetic Stored Current Name'],
-      ]) {
-        await manager.query("INSERT INTO village VALUES ($1, 'resolved')", [
-          id,
-        ]);
-        await manager.query(
-          'INSERT INTO village_name (village_id, name_ordinal, name_text) VALUES ($1, 0, $2), ($1, 1, $3)',
-          [id, name, 'Synthetic Historical Name'],
-        );
-        await manager.query(
-          "INSERT INTO village_name_role VALUES ($1, 0, 'current-common'), ($1, 1, 'historical')",
-          [id],
-        );
-        await manager.query(
-          "INSERT INTO village_identity_fact VALUES ($1, 0, 'place', 'Synthetic private identity fact')",
-          [id],
-        );
-        await manager.query(
-          "INSERT INTO village_administrative_affiliation VALUES ($1, 'not-verified', 'Synthetic unclassified affiliation', NULL)",
-          [id],
-        );
-        await manager.query(
-          "INSERT INTO village_geographic_proximity VALUES ($1, 'not-applicable')",
-          [id],
-        );
-      }
-      for (const decision of [
-        ['eligible-b', 'Public', false, sharedName],
-        ['eligible-a', 'Public', false, sharedName],
-        ['protected', 'Protected', false, 'Synthetic Protected'],
-        ['unknown', 'Unknown', false, 'Synthetic Unknown'],
-        ['retired', 'Public', true, 'Synthetic Retired'],
-        ['mismatch', 'Public', false, 'Synthetic Historical Name'],
-        ['absent', 'Public', false, 'Synthetic Missing Record'],
-      ]) {
-        await manager.query(
-          'INSERT INTO fixture_village_publication VALUES ($1, $2, $3, $4)',
-          decision,
-        );
-      }
-    });
+    await seedVillageReadFixture(source);
 
     const compiled = await Test.createTestingModule({
       imports: [
@@ -204,9 +149,7 @@ describeWithPostgres('Village read HTTP and TypeORM on PostgreSQL', () => {
       .useValue(
         new PublicEligibility({
           classify: async (_type, field) =>
-            !denyFields && ['id', 'displayName', 'names.roles'].includes(field)
-              ? 'Public'
-              : 'Unknown',
+            denyFields ? 'Unknown' : classifyVillageReadFixture(field),
         }),
       )
       .compile();
@@ -223,30 +166,9 @@ describeWithPostgres('Village read HTTP and TypeORM on PostgreSQL', () => {
     authorityUnavailable = false;
     resolve.mockReset().mockImplementation(async (manager, target) => {
       if (authorityUnavailable) return undefined;
-      const rows = await manager.query<
-        {
-          id: string;
-          classification: FieldClassification;
-          retired: boolean;
-          display_name: string | null;
-        }[]
-      >(
-        `
-        SELECT id, classification, retired,
-          CASE WHEN classification = 'Public' AND retired = false
-            THEN display_name END AS display_name
-        FROM fixture_village_publication
-        WHERE $1::text IS NULL OR id = $1
-      `,
-        [target?.value ?? null],
-      );
+      const rows = await resolveVillageReadFixture(manager, target);
       await afterApproval?.();
-      return rows.map(({ id, classification, retired, display_name }) => ({
-        id: VillageId.from(id),
-        classification,
-        retired,
-        displayName: display_name ?? undefined,
-      }));
+      return rows;
     });
   });
 

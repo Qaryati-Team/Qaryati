@@ -1,22 +1,16 @@
 # PERF-01 — local, synthetic-only k6 harness
 
-This harness covers an isolated health smoke test for NFR-016 / CON-009 and [Issue #29](https://github.com/Qaryati-Team/Qaryati/issues/29).
+This harness covers the isolated health smoke and the approved synthetic Village read and write workloads for NFR-016 / CON-009 and [Issue #29](https://github.com/Qaryati-Team/Qaryati/issues/29).
 
-| Work                        | Status   |
-| --------------------------- | -------- |
-| Harness implementation      | Complete |
-| Live k6 health smoke        | Complete |
-| Read-heavy workload         | Deferred |
-| Full performance baseline   | Pending  |
-| Evidence-based optimization | Pending  |
+See the [Project Lead decision](https://github.com/Qaryati-Team/Qaryati/issues/29#issuecomment-7286914146) and [Member 4 concurrence](https://github.com/Qaryati-Team/Qaryati/issues/29#issuecomment-7275167124).
 
 ## Workloads and safety guards
 
 - **Smoke** sends `GET /api/v1/health`. It verifies that k6 can exercise the running backend and its database readiness check.
-- **Read** remains deferred. The Village list rejects `limit=10` and Population history has no public route. Keep both read approval assertions unset until both routes, an eligible synthetic Village, and U02-approved public projections are available.
+- **Read** sends `GET /api/v1/villages` and `GET /api/v1/villages/{id}` sequentially per iteration, without query parameters. Both checks require HTTP 200 and the exact configured synthetic ID and display name in the public projection. The list check also validates the page envelope and requires the target ID to occur once. Set `PERF_PUBLIC_READ_APPROVED=yes` and `PERF_READ_ROUTES_IMPLEMENTED=yes` after verifying that the running API uses the approved test-only visibility and classification fixture. This covers synthetic fixture data only.
 - **Write** sends `POST /api/v1/villages` and persists synthetic Village and `VillageCreated` Audit rows. The required flags `PERF_WRITES_APPROVED=yes` and `PERF_UNDERSTAND_MUTATIONS=yes` record operator opt-in only. Use the exact independently authorized synthetic test-only Contributor session. Supply its `PERF_WRITE_BEARER` through a private process environment and keep it out of command arguments, Git, and logs. The harness has no grant or session provisioning.
 
-For write credentials, the harness checks the flags and bearer string format only. The operator must independently verify that the exact session is valid and authorized for the intended synthetic write, including its subject, issuer, audience, expiry, Contributor role, scope, and test-only status. The operator must also independently verify the running API's actual connection to the disposable test database by matching a PostgreSQL session to the API process's socket. Keep write mode unexecuted unless both prerequisites are verified.
+Before any mutating load, the human operator must independently match the API process's socket to a session on the intended disposable PostgreSQL cluster and verify isolation, synthetic-only data and credentials, and `VILLAGE_NOMINATIM_ENABLED=false`. Verify that the exact live, unrevoked test session resolves to the expected active principal and authority for Contributor / Create Village Information / W / Village Information with the intended `creation` scope. The existing Village HTTP fixture uses `authorityScope: "synthetic-http-scope"`. Confirm the session and authority expiry cover the runs. The human operator must explicitly enable both write opt-ins after verification. The harness validates flag values and bearer format only.
 
 Every workload requires `PERF_RUN_OPT_IN=yes`, `PERF_SYNTHETIC_ONLY=yes`, a unique `PERF_RUN_ID`, and a `PERF_DB_NAME` ending in `_test`. The database name is an operator assertion. Verify the running application's database session before testing. Targets are loopback HTTP origins with explicit ports, redirects are disabled, and HTTP(S)/ALL_PROXY variables in either case are rejected. Runs are bounded to 1–3 VUs and 5–30 seconds with a 0.5-second pause per iteration. Configuration errors omit environment values.
 
@@ -111,6 +105,34 @@ env -i PATH="$PATH" HOME="$perf_dir" PERF_RUN_OPT_IN=yes PERF_SYNTHETIC_ONLY=yes
 
 Save only the sanitized k6 summary and exit code. Exit the namespace shell to stop the application and the test cluster and remove the temporary cluster directory. The cleanup trap stops PostgreSQL before removing the directory and leaves it in place if stopping fails. Recreate the database by running the procedure in a new namespace, which allocates a fresh directory and database name. Scope cleanup to the temporary cluster created and verified for that run. For an authorized synthetic write run, use a freshly prepared disposable database and the same whole-cluster cleanup after the run to remove persisted Village and Audit rows.
 
+## Reproduce the approved business workloads
+
+For reads, follow the namespace, fresh-cluster, migration and socket-verification procedure above. Use a database name such as `qaryati_perf_read_<random>_test`. Replace the API startup command with the test-only entry point below. It uses the application module, HTTP configuration and PostgreSQL repositories with the same visibility and classification fixture as the Village read integration test.
+
+```bash
+export VILLAGE_NOMINATIM_ENABLED=false
+export PERF_RUN_OPT_IN=yes PERF_SYNTHETIC_ONLY=yes PERF_DB_NAME="$DB_NAME"
+PGAPPNAME="qaryati-perf-$run_id" node -r ts-node/register \
+  test/support/serve-village-read-fixture.ts > "$perf_dir/api.log" 2>&1 &
+app_pid=$!
+```
+
+After the readiness and socket checks, verify the list returns `eligible-a` and `eligible-b`, both named `Synthetic Shared Name`, and detail returns `eligible-a`. Warm up the routes once using k6 and exclude that run from the baseline. For each of at least three measured runs, use a distinct run ID and hold the database contents, VUs, duration and application settings fixed. The example emits tagged raw metrics for the list and detail separately.
+
+```bash
+trial="read_$(openssl rand -hex 6)"
+env -i PATH="$PATH" HOME="$perf_dir" PERF_RUN_OPT_IN=yes PERF_SYNTHETIC_ONLY=yes \
+  PERF_MODE=read PERF_BASE_URL=http://127.0.0.1:3000 PERF_DB_NAME="$DB_NAME" \
+  PERF_RUN_ID="$trial" PERF_VUS=3 PERF_SECONDS=30 \
+  PERF_PUBLIC_READ_APPROVED=yes PERF_READ_ROUTES_IMPLEMENTED=yes \
+  PERF_READ_VILLAGE_ID=eligible-a PERF_READ_VILLAGE_DISPLAY_NAME='Synthetic Shared Name' \
+  k6 run --no-usage-report --out "json=$perf_dir/$trial.json" perf/k6/run.js
+```
+
+For writes, use a separate fresh disposable cluster and the existing authorized test-session fixture, with Nominatim disabled. Once the human operator completes the write gate, run `PERF_MODE=write` with the two write opt-ins and the verified bearer in the private process environment. Use the same run settings for all trials and unique run IDs so the generated names identify each trial. Reset or reproduce starting database state for each like-for-like comparison.
+
+For each write trial, reconcile accepted k6 operations with the persisted run-tagged names and their distinct Village IDs. Confirm exactly one `VillageCreated` Audit row per new Village, with the verified actor, matching change reason, and server-generated timestamp in the run window. Verify the change in total Village and Audit rows agrees with the run and check for missing or extra events. For reads, compare the database contents before and after and verify that the full public list and detail equal the expected fixture projection.
+
 ## Refreshed health smoke — 2026-11-28
 
 - Tested code commit `384d7b905daaf08b0cb7438adb4a5a47c0e69cd7` on approved main `5af34d5cf13fdf2e5576f77a0b168e96eefc85ed`.
@@ -151,6 +173,6 @@ Save only the sanitized k6 summary and exit code. Exit the namespace shell to st
 
 The correctness thresholds require `checks: rate>0.999` and `perf_unexpected_error: rate<0.001`. Report request counts and rate from `http_reqs`, HTTP failures from `http_req_failed`, and latency from `http_req_duration`. `perf_successful_operations` counts responses accepted by the workload checks. The harness sets no latency or throughput target.
 
-The repository's Node and Jest guards exercise configuration and JavaScript syntax without a live target. The redirect guard is a static regression. The health run measures the readiness route only. A business workload baseline requires approved read routes and projections, representative synthetic fixtures, and at least three comparable runs. Use query plans, timings and resource observations to motivate an optimization, then rerun the same workload and correctness/security regressions. PERF-01 and Issue #29 remain open.
+The repository's Node and Jest guards exercise configuration, response checks and JavaScript syntax without a live target. The redirect guard is a static regression. Report business workloads from at least three comparable runs each. Use the operation tags `read_list`, `read_detail` and `write_village` to report latency, throughput, error rate and successful operations. Record query plans and resource observations before proposing an optimization for owner review. After approval, repeat the same workloads and correctness checks under equivalent conditions. PERF-01 and Issue #29 remain open.
 
 [k6 metrics](https://grafana.com/docs/k6/latest/using-k6/metrics/reference/) · [Thresholds](https://grafana.com/docs/k6/latest/using-k6/thresholds/) · [Constant VUs](https://grafana.com/docs/k6/latest/using-k6/scenarios/executors/constant-vus/)

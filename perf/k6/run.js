@@ -2,6 +2,7 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';
 import { syntheticVillagePayload, validatePerformanceEnv } from './config.mjs';
+import { matchesVillageDetail, matchesVillageList } from './read-response.mjs';
 
 // A missing guard aborts during k6 init before any HTTP request is sent.
 const cfg = validatePerformanceEnv(__ENV);
@@ -59,37 +60,34 @@ function checkHealth() {
 }
 
 function checkRead() {
-  // Future workload: the current Village list rejects query controls and
-  // Population history is not exposed. Keep read disabled until both are
-  // implemented with approved synthetic public projections.
-  const search = http.get(`${cfg.baseUrl}/api/v1/villages?limit=10`, {
-    tags: { name: 'GET /api/v1/villages', operation: 'read_search' },
+  const list = http.get(`${cfg.baseUrl}/api/v1/villages`, {
+    tags: { name: 'GET /api/v1/villages', operation: 'read_list' },
     timeout: '3s',
     redirects: 0,
   });
   record(
-    search,
-    'read_search',
-    (r) => r.status === 200,
-    'approved village discovery returns HTTP 200',
+    list,
+    'read_list',
+    (r) => matchesVillageList(r, cfg),
+    'Village list contains the exact synthetic Village and public projection',
   );
 
-  const history = http.get(
-    `${cfg.baseUrl}/api/v1/villages/${encodeURIComponent(cfg.villageId)}/population-observations`,
+  const detail = http.get(
+    `${cfg.baseUrl}/api/v1/villages/${encodeURIComponent(cfg.villageId)}`,
     {
       tags: {
-        name: 'GET /api/v1/villages/:id/population-observations',
-        operation: 'read_population',
+        name: 'GET /api/v1/villages/:id',
+        operation: 'read_detail',
       },
       timeout: '3s',
       redirects: 0,
     },
   );
   record(
-    history,
-    'read_population',
-    (r) => r.status === 200,
-    'approved population history returns HTTP 200',
+    detail,
+    'read_detail',
+    (r) => matchesVillageDetail(r, cfg),
+    'Village detail returns the exact synthetic Village and public projection',
   );
 }
 

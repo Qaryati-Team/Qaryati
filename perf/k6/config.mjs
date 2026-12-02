@@ -74,13 +74,19 @@ export function validatePerformanceEnv(env) {
       env.PERF_PUBLIC_READ_APPROVED !== 'yes' ||
       env.PERF_READ_ROUTES_IMPLEMENTED !== 'yes' ||
       typeof env.PERF_READ_VILLAGE_ID !== 'string' ||
-      !READ_VILLAGE_ID.test(env.PERF_READ_VILLAGE_ID)
+      !READ_VILLAGE_ID.test(env.PERF_READ_VILLAGE_ID) ||
+      ['.', '..'].includes(env.PERF_READ_VILLAGE_ID) ||
+      typeof env.PERF_READ_VILLAGE_DISPLAY_NAME !== 'string' ||
+      !env.PERF_READ_VILLAGE_DISPLAY_NAME ||
+      env.PERF_READ_VILLAGE_DISPLAY_NAME.trim() !==
+        env.PERF_READ_VILLAGE_DISPLAY_NAME
     ) {
       reject();
     }
     return Object.freeze({
       ...config,
       villageId: env.PERF_READ_VILLAGE_ID,
+      villageDisplayName: env.PERF_READ_VILLAGE_DISPLAY_NAME,
     });
   }
 
