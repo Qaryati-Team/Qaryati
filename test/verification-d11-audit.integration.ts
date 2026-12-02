@@ -15,6 +15,8 @@ import { KnowledgeClaimId } from '../src/modules/knowledge/domain';
 import { KnowledgeStorage1795160000000 } from '../src/modules/knowledge/infrastructure/persistence/knowledge.migration';
 import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
 import { CitationEvidence1795340000000 } from '../src/modules/sources/infrastructure/persistence/citation-evidence.migration';
+import { VillageId } from '../src/modules/village/domain';
+import { PostgresVerificationAssessment } from '../src/modules/verification/infrastructure/persistence/postgres-verification-assessment';
 import { VerificationAssessment1795520000000 } from '../src/modules/verification/infrastructure/persistence/verification-assessment.migration';
 import {
   seedKnowledgeParents,
@@ -406,6 +408,28 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
     ).rejects.toMatchObject({ driverError: { code: '23503' } });
   });
 
+  it('rejects a substituted Audit reason in direct SQL', async () => {
+    await expect(
+      source.query(
+        `INSERT INTO verification_d11_audit_event
+          (id,action,assessment_id,actor_id,reason)
+         VALUES($1,'KnowledgeAssessmentRecorded',$2,$3,$4)`,
+        [
+          randomUUID(),
+          assessmentId,
+          SYNTHETIC_EDITOR,
+          'Substituted SQL reason',
+        ],
+      ),
+    ).rejects.toMatchObject({ driverError: { code: '23503' } });
+    expect(
+      await source.query(
+        'SELECT id FROM verification_d11_audit_event WHERE assessment_id=$1',
+        [assessmentId],
+      ),
+    ).toHaveLength(1);
+  });
+
   it('rejects whitespace-only reasons in both immutable assessment and D11 Audit SQL tables', async () => {
     const id = randomUUID();
     await work.run(async (tx) => {
@@ -453,7 +477,7 @@ integration('Verification D11 Audit — isolated real PostgreSQL', () => {
       source.query(
         `INSERT INTO verification_d11_audit_event
         (id,action,assessment_id,actor_id,reason)
-       VALUES($1,'KnowledgeAssessmentRecorded',$2,$3,'Duplicate')`,
+       VALUES($1,'KnowledgeAssessmentRecorded',$2,$3,'Synthetic decision')`,
         [randomUUID(), assessmentId, SYNTHETIC_EDITOR],
       ),
     ).rejects.toMatchObject({ driverError: { code: '23505' } });

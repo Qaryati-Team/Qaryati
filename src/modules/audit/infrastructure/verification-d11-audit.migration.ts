@@ -34,12 +34,13 @@ export class VerificationD11Audit1795840000000 implements MigrationInterface {
       CREATE FUNCTION verification_d11_check_target()
       RETURNS trigger LANGUAGE plpgsql AS $verification_d11$
       BEGIN
-        IF NOT EXISTS (
+        IF NEW.reason ~ '[^[:space:]]' AND NOT EXISTS (
           SELECT 1 FROM verification_assessment a
           WHERE a.id = NEW.assessment_id
             AND a.verifier_principal_id = NEW.actor_id
+            AND a.reason = NEW.reason
         ) THEN
-          RAISE EXCEPTION 'Verification D11 assessment/verifier mismatch'
+          RAISE EXCEPTION 'Verification D11 assessment/verifier/reason mismatch'
             USING ERRCODE = '23503';
         END IF;
         RETURN NEW;
