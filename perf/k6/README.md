@@ -131,9 +131,33 @@ env -i PATH="$PATH" HOME="$perf_dir" PERF_RUN_OPT_IN=yes PERF_SYNTHETIC_ONLY=yes
   k6 run --no-usage-report --out "json=$perf_dir/$trial.json" perf/k6/run.js
 ```
 
-For writes, use a separate fresh disposable cluster and the existing authorized test-session fixture, with Nominatim disabled. Once the human operator completes the write gate, run `PERF_MODE=write` with the two write opt-ins and the verified bearer in the private process environment. Use the same run settings for all trials and unique run IDs so the generated names identify each trial. Reset or reproduce starting database state for each like-for-like comparison.
+For writes, use a separate fresh disposable cluster with Nominatim disabled. Use a database name such as `qaryati_perf_write_<random>_test` and apply all migrations. The test-only setup below reuses the Village HTTP Contributor fixture. Run it in the same private namespace with the restricted application role and the base PERF-01 opt-ins already configured.
 
-For each write trial, reconcile accepted k6 operations with the persisted run-tagged names and their distinct Village IDs. Confirm exactly one `VillageCreated` Audit row per new Village, with the verified actor, matching change reason, and server-generated timestamp in the run window. Verify the change in total Village and Audit rows agrees with the run and check for missing or extra events. For reads, compare the database contents before and after and verify that the full public list and detail equal the expected fixture projection.
+```bash
+export VILLAGE_NOMINATIM_ENABLED=false
+export PERF_RUN_OPT_IN=yes PERF_SYNTHETIC_ONLY=yes PERF_DB_NAME="$DB_NAME"
+node -r ts-node/register test/support/prepare-village-write-fixture.ts seed "$perf_dir/bearer"
+node -r ts-node/register test/support/prepare-village-write-fixture.ts verify "$perf_dir/bearer"
+```
+
+The verifier authenticates the stored token and calls the actual Create Village policy, then prints database and authority metadata for human review. The fixture file holds the bearer with owner-only permissions. Use an independent database cloned from the unmodified synthetic template for each trial. Set `DB_NAME` and `PERF_DB_NAME` to the trial database, then repeat the `verify` command and API socket check. Preserve the same initial state, VUs, duration and startup checks across the baseline and post-change trials. Use distinct run IDs, keep the API and k6 process environments private and remove the credential with the disposable cluster.
+
+Once the human operator has verified the actual environment and enabled both write opt-ins, run the following from the clean private namespace.
+
+```bash
+(
+  set +x
+  export PERF_MODE=write PERF_BASE_URL=http://127.0.0.1:3000
+  export PERF_RUN_ID="write_$(openssl rand -hex 6)" PERF_VUS=3 PERF_SECONDS=30
+  export PERF_WRITE_BEARER="$(< "$perf_dir/bearer")"
+  unset DB_PASSWORD
+  k6 run --no-usage-report \
+    --system-tags status,method,name,scenario,expected_response,vu,iter \
+    --out "json=$perf_dir/$PERF_RUN_ID.json" perf/k6/run.js
+)
+```
+
+For each write trial, use the `vu` and `iter` metadata on accepted k6 operations to reconcile generated names with persisted names and distinct Village IDs. Confirm exactly one `VillageCreated` Audit row per new Village, with the verified actor, matching change reason, and server-generated timestamp in the run window. Verify the change in total Village and Audit rows agrees with the run and check for missing or extra events. For reads, compare the database contents before and after and verify that the full public list and detail equal the expected fixture projection.
 
 ## Refreshed health smoke — 2026-11-28
 
