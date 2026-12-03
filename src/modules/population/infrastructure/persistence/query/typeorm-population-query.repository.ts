@@ -10,14 +10,21 @@ import {
 
 const observationColumns = `
   p.id AS observation_id,
-  p.population_count::text AS population_count,
-  p.reference_period_state AS period_state,
-  p.reference_period_value AS period_value,
-  p.reference_period_precision AS period_precision,
-  p.source_state,
-  p.definition,
-  p.coverage,
-  to_char(p.recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS recorded_at
+  r.population_count::text AS population_count,
+  r.reference_period_state AS period_state,
+  r.reference_period_value AS period_value,
+  r.reference_period_precision AS period_precision,
+  r.source_state,
+  r.definition,
+  r.coverage,
+  to_char(r.recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS recorded_at
+`;
+
+// Retain an observation with a broken pointer so mapping fails closed.
+const revisionJoins = `
+  LEFT JOIN population_revision_head h ON h.observation_id = p.id
+  LEFT JOIN population_revision r
+    ON (r.observation_id, r.revision_number) = (h.observation_id, h.revision_number)
 `;
 
 export class TypeOrmPopulationQueryRepository implements PopulationQueryRepository {
@@ -31,8 +38,9 @@ export class TypeOrmPopulationQueryRepository implements PopulationQueryReposito
       SELECT v.id AS village_id, ${observationColumns}
       FROM village v
       LEFT JOIN population_observation p ON p.village_id = v.id
+      ${revisionJoins}
       WHERE v.id = $1
-      ORDER BY p.recorded_at ASC, p.id ASC
+      ORDER BY r.recorded_at ASC, p.id ASC
       `,
       [villageId.value],
     );
@@ -52,6 +60,7 @@ export class TypeOrmPopulationQueryRepository implements PopulationQueryReposito
       `
       SELECT p.village_id, ${observationColumns}
       FROM population_observation p
+      ${revisionJoins}
       WHERE p.village_id = $1 AND p.id = $2
       `,
       [villageId.value, observationId.value],

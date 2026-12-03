@@ -13,6 +13,7 @@ import {
 } from '../src/modules/population/domain';
 import {
   PopulationObservationMapper,
+  PopulationInitialRevision1800000000000,
   PopulationObservationPersistence1794780000000,
   PopulationObservationRow,
   PopulationPersistenceMappingError,
@@ -173,6 +174,21 @@ describe('Population observation persistence mapping', () => {
       ).sort(),
     ).toEqual(['constructor', 'findInVillage', 'insert']);
   });
+});
+
+describe('initial Population revision migration', () => {
+  it.each(['up', 'down'] as const)(
+    'refuses to %s outside a transaction',
+    async (direction) => {
+      await expect(
+        recordSql(
+          (runner) =>
+            new PopulationInitialRevision1800000000000()[direction](runner),
+          false,
+        ),
+      ).rejects.toThrow('requires a migration transaction');
+    },
+  );
 });
 
 describe('PopulationObservationPersistence1794780000000 SQL contract', () => {
