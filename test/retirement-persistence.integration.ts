@@ -399,7 +399,8 @@ integration(
             if (loaded.status !== 'current') throw new Error('Missing claim.');
             await store.markRetired(loaded.target, reason, principal, tx);
             const values = {
-              villageId: field === 'village' ? 'synthetic:foreign' : village.value,
+              villageId:
+                field === 'village' ? 'synthetic:foreign' : village.value,
               revision: field === 'revision' ? 2 : 1,
               actor: field === 'actor' ? authorId : actorId,
               reason: field === 'reason' ? 'Forged Audit reason' : reason,
