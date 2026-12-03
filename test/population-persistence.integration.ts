@@ -1,6 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { ConnectionIsNotSetError, DataSource } from 'typeorm';
+import {
+  AuthenticationService,
+  SessionIssuer,
+} from '../src/modules/identity/application/authentication';
+import { PolicyDecision } from '../src/modules/identity/application/policy';
+import {
+  AuthorityEntity,
+  IDENTITY_ENTITIES,
+  PrincipalEntity,
+} from '../src/modules/identity/infrastructure/entities';
+import { IdentityStore } from '../src/modules/identity/infrastructure/identity-store';
+import { IdentityAccess1794740000000 } from '../src/modules/identity/infrastructure/identity.migration';
 import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
 import {
   AdmitPopulationObservationCommand,
@@ -24,6 +36,10 @@ import {
   PopulationObservationPersistence1794780000000,
   TypeOrmPopulationObservationRepository,
 } from '../src/modules/population/infrastructure/persistence';
+import { PopulationObservationMapper } from '../src/modules/population/infrastructure/persistence/population-observation.mapper';
+import { PopulationSuccessorRevision1800010000000 } from '../src/modules/population/infrastructure/persistence/population-successor-revision.migration';
+import { TypeOrmPopulationSuccessorRepository } from '../src/modules/population/infrastructure/persistence/typeorm-population-successor.repository';
+import { citationPolicyRequest } from '../src/modules/sources/infrastructure/citation-identity-policy';
 import { TypeOrmPopulationQueryRepository } from '../src/modules/population/infrastructure/persistence/query/typeorm-population-query.repository';
 import { TypeOrmPopulationHistoryCandidateRepository } from '../src/modules/population/infrastructure/persistence/query/typeorm-population-history-candidate.repository';
 import {
@@ -713,11 +729,22 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
       const migrations =
         label === 'shared'
           ? [...MIGRATIONS, PopulationInitialRevision1800000000000]
-          : MIGRATIONS;
+          : label === 'successors'
+            ? [
+                IdentityAccess1794740000000,
+                ...MIGRATIONS,
+                PopulationInitialRevision1800000000000,
+                PopulationSuccessorRevision1800010000000,
+              ]
+            : MIGRATIONS;
       source = new DataSource({
         ...connectionOptions(),
         schema,
-        entities: [...VILLAGE_ENTITIES, ...POPULATION_ENTITIES],
+        entities: [
+          ...VILLAGE_ENTITIES,
+          ...POPULATION_ENTITIES,
+          ...IDENTITY_ENTITIES,
+        ],
         migrations,
         extra: {
           options: `-c search_path=${schema}`,
@@ -1009,6 +1036,226 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
       });
     },
     sharedTestTimeout(11),
+  );
+
+  it(
+    'stages immutable successors with the owning IAM transaction and rejects stale or failed writes',
+    async () => {
+      await inIsolatedSchema('successors', async (source) => {
+        const id = 'successor-observation';
+        const originalTime = '2026-01-02T03:04:05.000006Z';
+        await source.query(
+          `INSERT INTO population_observation (
+             id, village_id, population_count, reference_period_state,
+             reference_period_value, reference_period_precision, source_state,
+             contextual_evidence, recorded_at
+           ) VALUES ($1,$2,7,'known','2024','year','unknown','insufficient',$3)`,
+          [id, VILLAGE, originalTime],
+        );
+        const work = new IdentityUnitOfWork(source);
+        const iam = new IdentityStore(source, work);
+        const auth = new AuthenticationService(iam);
+        const principalId = randomUUID();
+        await source
+          .getRepository(PrincipalEntity)
+          .insert({ id: principalId, kind: 'human', disabled: false });
+        const issued = await new SessionIssuer(iam, () => true).issue(
+          principalId,
+          60000,
+        );
+        const authenticated = await auth.authenticate(`Bearer ${issued.token}`);
+        if (authenticated.status !== 'authenticated')
+          throw new Error('Synthetic authentication failed.');
+        const { principal } = authenticated;
+        const grants = source.getRepository(AuthorityEntity);
+        const grant = {
+          principalId,
+          responsibility: 'Contributor' as const,
+          validFrom: new Date(Date.now() - 1000),
+          expiresAt: new Date(Date.now() + 60000),
+        };
+        await grants.insert({
+          ...grant,
+          id: randomUUID(),
+          operation: 'Add / Correct Population',
+          permission: 'W',
+          informationType: 'Population Information',
+          scope: { kind: 'village', villageId: VILLAGE },
+        });
+        const repo = new TypeOrmPopulationSuccessorRepository(
+          work,
+          new PolicyDecision(auth, iam, work),
+        );
+        const candidate = (count: string) =>
+          PopulationObservationMapper.toDomain({
+            id,
+            villageId: VILLAGE,
+            populationCount: count,
+            referencePeriodState: 'known',
+            referencePeriodValue: '2024-02-29',
+            referencePeriodPrecision: 'day',
+            sourceState: 'unknown',
+            sourceReference: null,
+            citationContext: null,
+            contextualEvidence: 'insufficient',
+            definition: null,
+            coverage: null,
+          });
+        const large = '900719925474099312345678901';
+        await expect(
+          work.run((tx) => repo.stage(candidate(large), 1, principal, tx)),
+        ).rejects.toMatchObject({ outcome: 'denied' });
+        const { villageId } = candidate(large);
+        await grants.insert({
+          ...grant,
+          id: randomUUID(),
+          ...citationPolicyRequest({
+            kind: 'population-observation',
+            villageId,
+            observationId: PopulationObservationId.from(id),
+          }),
+        });
+        const readHead = (manager = source.manager) =>
+          manager.query(
+            'SELECT revision_number FROM population_revision_head WHERE observation_id = $1',
+            [id],
+          );
+        const readHistory = () =>
+          source.query(
+            `SELECT revision_number, predecessor_number, population_count::text,
+             reference_period_value, reference_period_precision,
+             to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS recorded_at
+           FROM population_revision WHERE observation_id = $1 ORDER BY revision_number`,
+            [id],
+          );
+        const original = await readHistory();
+        expect(original).toEqual([
+          {
+            revision_number: 1,
+            predecessor_number: null,
+            population_count: '7',
+            reference_period_value: '2024',
+            reference_period_precision: 'year',
+            recorded_at: originalTime,
+          },
+        ]);
+        expect(
+          await work.run(async (tx) => {
+            const staged = await repo.stage(candidate(large), 1, principal, tx);
+            expect(await readHead(work.manager(tx))).toEqual([
+              { revision_number: 2 },
+            ]);
+            expect(await readHead()).toEqual([{ revision_number: 1 }]);
+            expect(await readHistory()).toEqual(original);
+            return staged;
+          }),
+        ).toBe(2);
+        expect(await readHead()).toEqual([{ revision_number: 2 }]);
+        const history = await readHistory();
+        expect(history).toEqual([
+          ...original,
+          {
+            revision_number: 2,
+            predecessor_number: 1,
+            population_count: large,
+            reference_period_value: '2024-02-29',
+            reference_period_precision: 'day',
+            recorded_at: expect.stringMatching(/\.\d{6}Z$/),
+          },
+        ]);
+        const query = new ListPopulationHistoryHandler(
+          new TypeOrmPopulationQueryRepository(source),
+        );
+        await expect(query.execute(VILLAGE)).resolves.toMatchObject({
+          status: 'found',
+          observations: [
+            {
+              observationId: id,
+              populationCount: large,
+              referencePeriod: {
+                value: '2024-02-29',
+                precision: 'day',
+              },
+            },
+          ],
+        });
+        await expect(
+          work.run(async (tx) => {
+            await expect(
+              repo.stage(candidate('33'), 1, principal, tx),
+            ).rejects.toMatchObject({ outcome: 'stale' });
+          }),
+        ).rejects.toThrow('Authorization denied.');
+        await expect(
+          work.run(async (tx) => {
+            await repo.stage(candidate('33'), 2, principal, tx);
+            work.registerAuthorization(tx, async () => {
+              await expect(
+                work.manager(tx).query('SELECT 1 / 0'),
+              ).rejects.toMatchObject({ code: '22012' });
+            });
+          }),
+        ).rejects.toMatchObject({ code: '25P02' });
+        expect(await readHistory()).toEqual(history);
+        expect(await readHead()).toEqual([{ revision_number: 2 }]);
+
+        const attempts = await Promise.allSettled([
+          work.run((tx) => repo.stage(candidate('40'), 2, principal, tx)),
+          work.run((tx) => repo.stage(candidate('41'), 2, principal, tx)),
+        ]);
+        expect(attempts).toEqual(
+          expect.arrayContaining([
+            { status: 'fulfilled', value: 3 },
+            {
+              status: 'rejected',
+              reason: expect.objectContaining({ outcome: 'stale' }),
+            },
+          ]),
+        );
+        expect(await readHead()).toEqual([{ revision_number: 3 }]);
+        expect(await readHistory()).toHaveLength(3);
+        const insertRevision = `
+          INSERT INTO population_revision (
+            observation_id, revision_number, village_id, population_count,
+            reference_period_state, reference_period_value, reference_period_precision,
+            source_state, contextual_evidence, recorded_at
+          )
+          SELECT observation_id, $2, village_id, 99,
+            reference_period_state, reference_period_value, reference_period_precision,
+            source_state, contextual_evidence, clock_timestamp()
+          FROM population_revision WHERE observation_id = $1 AND revision_number = 3
+        `;
+        await expect(
+          source.query(insertRevision, [id, 5]),
+        ).rejects.toMatchObject({
+          code: '23514',
+          message: 'Population successor does not follow the current head.',
+        });
+        await expect(
+          source.query(insertRevision, [id, 4]),
+        ).rejects.toMatchObject({
+          code: '23514',
+          message:
+            'Population successor was staged without advancing its head.',
+        });
+        expect(await readHead()).toEqual([{ revision_number: 3 }]);
+        expect(await readHistory()).toHaveLength(3);
+        await expect(
+          source.query(
+            'UPDATE population_revision_head SET revision_number = 2 WHERE observation_id = $1',
+            [id],
+          ),
+        ).rejects.toMatchObject({ code: '23514' });
+        await expect(
+          source.query(
+            'DELETE FROM population_revision WHERE observation_id = $1 AND revision_number = 1',
+            [id],
+          ),
+        ).rejects.toMatchObject({ code: '0A000' });
+        expect((await readHistory())[0]).toEqual(original[0]);
+      });
+    },
+    SHARED_SETUP_TIMEOUT + 40000,
   );
 
   it(
