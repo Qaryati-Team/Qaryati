@@ -447,8 +447,26 @@ jobs:
           const initialEvidence = 'Population initial admission PostgreSQL: 16/16 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(initialEvidence);
           const reservation = verifyReport('Population reservation', process.env.RESERVATION_JEST_REPORT,
-            process.env.RESERVATION_JEST_STATUS, 1, 58);
-          verifySuite(reservation, 'test/population-reservation.integration.ts', 58, [
+            process.env.RESERVATION_JEST_STATUS, 1, 76);
+          verifySuite(reservation, 'test/population-reservation.integration.ts', 76, [
+            'commits combined PA-08 admission with one original Source-use decision and no staged visibility',
+            'rolls back combined admission on protected-read denial',
+            'rolls back combined admission on assessor denial',
+            'rolls back combined admission on original Source-use expiry',
+            'rolls back combined admission on Source-use revocation during retrieval',
+            'rolls back combined admission on Source-use revocation before final authorization',
+            'rolls back combined admission on copied handoff',
+            'rolls back combined admission on forged handoff',
+            'rolls back combined admission on foreign handoff',
+            'rolls back combined admission on substituted binding',
+            'rolls back combined admission on substituted Citation event',
+            'rolls back combined admission on wrong physical transaction',
+            'rolls back combined admission on changed candidate',
+            'rolls back combined admission on changed evidence version',
+            'rolls back combined admission on invalid assessment binding',
+            'rolls back combined admission on invalid receipt binding',
+            'rolls back combined admission on required Audit failure',
+            'rolls back combined admission on caught required failure',
             'commits the original grant, observation, heads, distinct real D11 events and exact consumption once',
             'protects the reserved ObservationId from insertion without owning consumption',
             'rolls back grant and reservation on required issuance Audit failure',
@@ -482,7 +500,7 @@ jobs:
             'rejects direct SQL insertion with mismatched or invalid approval expiry',
             'rejects direct SQL consumption with an independently revoked original grant',
           ]);
-          const reservationEvidence = 'Population reservation PostgreSQL: 58/58 passed in exactly one suite; 0 failed/skipped/pending/todo.';
+          const reservationEvidence = 'Population reservation PostgreSQL: 76/76 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(reservationEvidence);
           const knowledgeRead = verifyReport('Knowledge read HTTP', process.env.KNOWLEDGE_READ_JEST_REPORT,
             process.env.KNOWLEDGE_READ_JEST_STATUS, 1, 13);
@@ -501,7 +519,7 @@ jobs:
             'fresh final authority rejects a separately committed revocation before detail disclosure',
             'returns one captured page snapshot while final authority sees fresh state after concurrent pointer changes',
           ]);
-          const knowledgeReadEvidence = 'Knowledge read HTTP PostgreSQL: 13/13 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 340.';
+          const knowledgeReadEvidence = 'Knowledge read HTTP PostgreSQL: 13/13 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(knowledgeReadEvidence);
           const knowledgeCreateHttp = verifyReport('Knowledge creation HTTP', process.env.KNOWLEDGE_CREATE_HTTP_JEST_REPORT,
             process.env.KNOWLEDGE_CREATE_HTTP_JEST_STATUS, 1, 15);
@@ -522,8 +540,14 @@ jobs:
             'rejects pointer-duplicate without any partial HTTP creation',
             'withholds the HTTP success receipt until actual PostgreSQL commit completes',
           ]);
-          const knowledgeCreateHttpEvidence = 'Knowledge creation HTTP PostgreSQL: 15/15 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 340.';
+          const knowledgeCreateHttpEvidence = 'Knowledge creation HTTP PostgreSQL: 15/15 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(knowledgeCreateHttpEvidence);
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n${knowledgeReadEvidence}\n${knowledgeCreateHttpEvidence}\n`);
+          const verifiedHere = [sec02, initial, reservation, knowledgeRead, knowledgeCreateHttp]
+            .reduce((total, report) => total + report.numPassedTests, 0);
+          // The separate village-read-postgres.yml gate verifies these eight cases.
+          const villageReadExpected = 8;
+          const dedicatedEvidence = `Dedicated PostgreSQL: ${verifiedHere} passed in this job; ${verifiedHere + villageReadExpected} expected across both jobs, including ${villageReadExpected} in Village Read.`;
+          console.log(dedicatedEvidence);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n${knowledgeReadEvidence}\n${knowledgeCreateHttpEvidence}\n${dedicatedEvidence}\n`);
           NODE
           exit "$population_status"
