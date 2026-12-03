@@ -24,7 +24,6 @@ const largeCount = '900719925474099312345678901';
 const knownYear = PopulationReferencePeriod.known({
   value: '2024',
   precision: PopulationReferencePeriodPrecision.Year,
-  qualifier: PopulationReferencePeriodQualifier.MidYear,
 });
 const protectedMetadata = {
   observationId: id.value,
@@ -45,6 +44,7 @@ const projection = {
   populationCount: largeCount,
   populationValueKind: PopulationValueKind.Projected,
   referencePeriod: knownYear,
+  referencePeriodQualifier: PopulationReferencePeriodQualifier.MidYear,
 };
 const unavailableProblem = {
   type: 'about:blank',
@@ -241,6 +241,7 @@ describe('fixture-only Population history HTTP collection', () => {
       {
         ...projection,
         populationValueKind: undefined,
+        referencePeriodQualifier: undefined,
         referencePeriod: PopulationReferencePeriod.known({
           value: '2024',
           precision: PopulationReferencePeriodPrecision.Year,
