@@ -110,6 +110,29 @@ describe('internal Population history queries', () => {
     );
   });
 
+  it('uses the exact current-head tuple for list and detail and fails closed on a missing revision', async () => {
+    const { list, get, query } = setup();
+    const missingRevision = { ...known, population_count: null };
+    query.mockResolvedValueOnce([known, missingRevision]);
+    query.mockResolvedValueOnce([missingRevision]);
+
+    await expect(list.execute(villageId)).resolves.toEqual({
+      status: 'repository-failure',
+    });
+    await expect(get.execute(villageId, observationId)).resolves.toEqual({
+      status: 'repository-failure',
+    });
+    for (const [sql] of query.mock.calls) {
+      expect(sql).toContain(
+        'population_revision_head h ON h.observation_id = p.id',
+      );
+      expect(sql).toContain(
+        '(r.observation_id, r.revision_number) = (h.observation_id, h.revision_number)',
+      );
+      expect(sql).toContain('r.population_count::text');
+    }
+  });
+
   it('returns independent conflicting and incomplete histories in repository order', async () => {
     const { list, query } = setup();
     query.mockResolvedValue([
@@ -173,7 +196,7 @@ describe('internal Population history queries', () => {
     }
     expect(query).toHaveBeenCalledTimes(1);
     expect(query).toHaveBeenCalledWith(
-      expect.stringContaining('ORDER BY p.recorded_at ASC, p.id ASC'),
+      expect.stringContaining('ORDER BY r.recorded_at ASC, p.id ASC'),
       [villageId],
     );
   });

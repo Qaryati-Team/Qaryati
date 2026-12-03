@@ -20,6 +20,7 @@ import {
 import { InitialPopulationUnitOfWork } from '../src/modules/population/infrastructure/initial-population-unit-of-work';
 import {
   POPULATION_ENTITIES,
+  PopulationInitialRevision1800000000000,
   TypeOrmPopulationObservationRepository,
 } from '../src/modules/population/infrastructure/persistence';
 import { SourceId } from '../src/modules/sources/domain/source-id';
@@ -123,7 +124,10 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
       ...options,
       schema,
       entities: [...POPULATION_ENTITIES],
-      migrations: [...DATABASE_MIGRATIONS],
+      migrations: [
+        ...DATABASE_MIGRATIONS,
+        PopulationInitialRevision1800000000000,
+      ],
       extra: {
         options: `-c search_path=${schema}`,
         max: 6,
@@ -394,6 +398,19 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
             expect(txReason).toBe(command.changeReason);
             const manager = work.manager(tx);
             const eventId = randomUUID();
+            expect(
+              await manager.query(
+                `SELECT r.revision_number, h.revision_number AS head,
+                 r.recorded_at = o.recorded_at AS same_recorded_at
+               FROM population_observation o
+               JOIN population_revision r ON r.observation_id = o.id
+               JOIN population_revision_head h ON h.observation_id = o.id
+               WHERE o.id = $1`,
+                [observation.id.value],
+              ),
+            ).toEqual([
+              { revision_number: 1, head: 1, same_recorded_at: true },
+            ]);
             await manager.query(
               'INSERT INTO fixture_citation_event VALUES ($1, $2, $3)',
               [eventId, observation.id.value, prepared.binding.sourceId.value],
@@ -485,6 +502,8 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
       `
       SELECT consumed,
         (SELECT count(*)::int FROM population_observation WHERE id = $1) AS observations,
+        (SELECT count(*)::int FROM population_revision WHERE observation_id = $1) AS revisions,
+        (SELECT count(*)::int FROM population_revision_head WHERE observation_id = $1) AS revision_heads,
         (SELECT count(*)::int FROM fixture_citation_event WHERE observation_id = $1) AS citations,
         (SELECT count(*)::int FROM fixture_evidence_head WHERE observation_id = $1) AS heads,
         (SELECT count(*)::int FROM fixture_admission_audit WHERE observation_id = $1) AS admission_audits,
@@ -500,6 +519,8 @@ describePostgres('Initial Population orchestration on PostgreSQL', () => {
     return {
       consumed: Boolean(n),
       observations: n,
+      revisions: n,
+      revision_heads: n,
       citations: n,
       heads: n,
       admission_audits: n,
