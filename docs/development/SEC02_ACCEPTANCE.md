@@ -1,15 +1,16 @@
 # SEC-02 acceptance for Issue #70
 
 The approved baseline for the combined PostgreSQL verification is
-[`c8343c93db972f7e1d9dc6b4358e7475c534cec2`](https://github.com/Qaryati-Team/Qaryati/commit/c8343c93db972f7e1d9dc6b4358e7475c534cec2).
+[`889ec7f515265e56663d90d8d0aebe1f32fcda12`](https://github.com/Qaryati-Team/Qaryati/commit/889ec7f515265e56663d90d8d0aebe1f32fcda12).
 This baseline includes guarded Knowledge Citation HTTP [#159](https://github.com/Qaryati-Team/Qaryati/pull/159),
 Controlled Retirement regressions [#160](https://github.com/Qaryati-Team/Qaryati/pull/160),
 Population projection semantics [#162](https://github.com/Qaryati-Team/Qaryati/pull/162),
-Population History authentication [#164](https://github.com/Qaryati-Team/Qaryati/pull/164)
+Population History authentication [#164](https://github.com/Qaryati-Team/Qaryati/pull/164),
 Knowledge detail projection privacy [#165](https://github.com/Qaryati-Team/Qaryati/pull/165),
 initial Population revision persistence [#166](https://github.com/Qaryati-Team/Qaryati/pull/166),
-native composed reservation verification [#167](https://github.com/Qaryati-Team/Qaryati/pull/167)
-and the separately merged Population successor persistence [#168](https://github.com/Qaryati-Team/Qaryati/pull/168).
+native composed reservation verification [#167](https://github.com/Qaryati-Team/Qaryati/pull/167),
+Population successor persistence [#168](https://github.com/Qaryati-Team/Qaryati/pull/168)
+and Controlled Retirement D11 provenance rollback [#169](https://github.com/Qaryati-Team/Qaryati/pull/169).
 It includes the [#154 Source-use handoff merge](https://github.com/Qaryati-Team/Qaryati/pull/154)
 at `9591196c1643a33a56a264bdf3013ee6a66fa826`.
 The [Project Lead's Issue #70 decision](https://github.com/Qaryati-Team/Qaryati/issues/70#issuecomment-7354850764)
@@ -112,14 +113,14 @@ persisted Audit and receipt integrity review to Member 4.
 ## Combined local verification
 
 The combined tests originated in `32ddc5a31a6d78df0908ab5584c3bb464d42a2b3`.
-The branch reconciled #167 with the previous PR head `cb714d0f99ff921c9c433f4e32e5585ec170fa88`
-in `a3e454d726ded0d6ed403e1c730c8e40dedb1335`, then incorporated the separately
-merged #168. Local verification used the resulting commit
-`1dcad8c5e35f6dcd99a825e186f47a34970d2ed9`. The CI
-gate retains all 76 reservation cases, requires the 18 named combined regressions,
-and retains the upstream Knowledge Citation HTTP suite and its required regression
-names. The synchronized Population and Knowledge regressions run in the full
-Jest, general PostgreSQL and dedicated PostgreSQL suites listed below.
+The branch reconciled #167 in `a3e454d726ded0d6ed403e1c730c8e40dedb1335` and
+incorporated #168. Local verification used `6e7201e01f43369a3d414de535fd343d8398a1c8`,
+which brings the #169 baseline into the existing branch and retains the previous
+PR head `61ed7bca7a68eefc89ca37e2e78acc1eb13a77b4` as its first parent.
+The CI gate retains all 76 reservation cases, the 18 named combined regressions,
+and the required Knowledge Citation HTTP regressions. The general PostgreSQL
+run includes #169's four Controlled Retirement rollback cases for mismatched
+D11 actor, reason, Village and meaning revision.
 PostgreSQL 18.7 ran in a disposable container with a private loopback network,
 no published ports, and temporary database storage. The CI database and role
 checks ran before the suites. The dedicated CI report verifiers checked
@@ -144,15 +145,16 @@ Typecheck, build, ESLint, repository formatting and Git whitespace checks passed
 | Knowledge Create HTTP PostgreSQL | 15 | 15 | 0 | 0 |
 | Village Read PostgreSQL | 8 | 8 | 0 | 0 |
 | **Dedicated PostgreSQL total (15 suites)** | **359** | **359** | **0** | **0** |
-| General PostgreSQL (15 enabled suites out of 36) | 274 | 274 | 0 | 436 |
+| General PostgreSQL (15 enabled suites out of 36) | 278 | 278 | 0 | 436 |
 | Population persistence and projection (included in general PostgreSQL) | 31 | 31 | 0 | 0 |
+| Controlled Retirement persistence, including all four #169 cases (included in general PostgreSQL) | 32 | 32 | 0 | 0 |
 | Identity, Village Audit and Population D11 (included in general PostgreSQL) | 44 | 44 | 0 | 0 |
 | Additional opt-in Citation and Knowledge PostgreSQL (seven suites) | 111 | 111 | 0 | 0 |
 
 The backend dedicated job accounts for 351 passes, and the separate Village
 Read job accounts for the other eight. The general run follows the standard
 CI opt-ins. Its 436 skips each ran in a dedicated or additional opt-in run.
-Matching test paths and names across runs verified that all 710 distinct
+Matching test paths and names across runs verified that all 714 distinct
 PostgreSQL cases passed at least once across all 36 suites.
 
 The [updated PR](https://github.com/Qaryati-Team/Qaryati/pull/158) tracks hosted
@@ -164,9 +166,14 @@ the revision head within the owning transaction, including when a required
 participant failure is caught. The Project Lead requires current-base hosted CI
 and independent confirmation on the integrated head before acceptance.
 [Project Lead coordination](https://github.com/Qaryati-Team/Qaryati/pull/158#issuecomment-7379812737) ·
-[Member 4 checkpoint](https://github.com/Qaryati-Team/Qaryati/pull/158#pullrequestreview-6171679990)
+[Project Lead re-review](https://github.com/Qaryati-Team/Qaryati/pull/158#pullrequestreview-6176381368) ·
+[Member 4 checkpoint on the previous head](https://github.com/Qaryati-Team/Qaryati/pull/158#pullrequestreview-6176519255)
 
 ## Prior verification
+
+The [previous integrated checkpoint](https://github.com/Qaryati-Team/Qaryati/pull/158#issuecomment-7388582585)
+recorded 2,254 Jest passes, 359 dedicated PostgreSQL passes and 274 general
+PostgreSQL passes with 436 general skips on `61ed7bc` against `c8343c9`.
 
 The [previous hosted checkpoint](https://github.com/Qaryati-Team/Qaryati/pull/158#issuecomment-7377916556)
 confirmed 2,251 Jest passes and 359 dedicated PostgreSQL passes for
