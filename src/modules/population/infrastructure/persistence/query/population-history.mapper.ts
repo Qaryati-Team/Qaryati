@@ -39,6 +39,10 @@ export function mapPopulationHistoryRow(
 
   const referencePeriod = mapReferencePeriod(row);
   const populationValueKind = mapPopulationValueKind(row.population_value_kind);
+  const referencePeriodQualifier = mapReferencePeriodQualifier(
+    row.period_qualifier,
+    referencePeriod,
+  );
   const incompletenessReasons: PopulationIncompletenessReason[] = [];
   if (
     row.source_state === PopulationSourceState.Unknown &&
@@ -60,6 +64,9 @@ export function mapPopulationHistoryRow(
     populationCount: PopulationCount.from(row.population_count).toString(),
     ...(populationValueKind === undefined ? {} : { populationValueKind }),
     referencePeriod,
+    ...(referencePeriodQualifier === undefined
+      ? {}
+      : { referencePeriodQualifier }),
     ...(row.definition === null
       ? {}
       : { definition: PopulationDefinition.from(row.definition).value }),
@@ -82,9 +89,6 @@ function mapReferencePeriod(
     return PopulationReferencePeriod.known({
       value: row.period_value,
       precision: row.period_precision,
-      ...(row.period_qualifier == null
-        ? {}
-        : { qualifier: mapReferencePeriodQualifier(row.period_qualifier) }),
     });
   }
   if (
@@ -115,9 +119,15 @@ function mapPopulationValueKind(
 }
 
 function mapReferencePeriodQualifier(
-  value: string,
-): PopulationReferencePeriodQualifier {
-  if (value === PopulationReferencePeriodQualifier.MidYear) {
+  value: string | null | undefined,
+  period: PopulationReferencePeriod,
+): PopulationReferencePeriodQualifier | undefined {
+  if (value == null) return undefined;
+  if (
+    value === PopulationReferencePeriodQualifier.MidYear &&
+    period.isKnown &&
+    period.precision === PopulationReferencePeriodPrecision.Year
+  ) {
     return PopulationReferencePeriodQualifier.MidYear;
   }
   throw invalidRow();
