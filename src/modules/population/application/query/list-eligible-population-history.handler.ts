@@ -2,6 +2,7 @@ import { VillageId } from '../../../village/domain';
 import {
   PopulationObservationId,
   PopulationReferencePeriod,
+  PopulationValueKind,
 } from '../../domain';
 
 type Eligibility = 'eligible' | 'ineligible' | 'unavailable';
@@ -17,6 +18,7 @@ export interface PopulationHistoryEligibility {
     readonly record: Eligibility;
     readonly populationCount: Eligibility;
     readonly referencePeriod: Eligibility;
+    readonly populationValueKind: Eligibility;
     readonly sourceUseRights: Eligibility;
     readonly disclosureRights: Eligibility;
   }>;
@@ -24,6 +26,7 @@ export interface PopulationHistoryEligibility {
 
 export interface EligiblePopulationHistoryItem {
   readonly populationCount: string;
+  readonly populationValueKind?: PopulationValueKind;
   readonly referencePeriod: PopulationReferencePeriod;
 }
 
@@ -55,6 +58,7 @@ function observationDecisions(
     decisions.record,
     decisions.populationCount,
     decisions.referencePeriod,
+    decisions.populationValueKind,
     decisions.sourceUseRights,
     decisions.disclosureRights,
   ];
