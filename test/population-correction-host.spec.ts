@@ -1,4 +1,5 @@
 import type { DataSource, EntityManager } from 'typeorm';
+import { AuthorizationDeniedError } from '../src/modules/identity/domain/authorization';
 import { IdentityUnitOfWork } from '../src/modules/identity/infrastructure/unit-of-work';
 import type {
   CorrectionParticipation,
@@ -155,20 +156,15 @@ describe('Population correction host foundation', () => {
     expect(manager).not.toHaveBeenCalled();
   });
 
-  it('rejects copies, substituted candidates and foreign handles without touching the unrelated unit', async () => {
+  it('rejects copied and foreign handles without touching either unit', async () => {
     const f = await fixture();
     const repo = new TypeOrmPopulationSuccessorRepository(f.work);
     f.append.mockImplementation(async (handle, binding, tx) => {
       const manager = jest.spyOn(f.work, 'manager');
+      const deny = jest.spyOn(f.work, 'deny');
       try {
         await expect(
           recognizePopulationCorrection({ ...handle }, tx, binding),
-        ).resolves.toBeUndefined();
-        await expect(
-          recognizePopulationCorrection(handle, tx, {
-            ...binding,
-            candidate: observation(),
-          }),
         ).resolves.toBeUndefined();
         await f.work.run(async (foreign) => {
           await expect(
@@ -181,12 +177,25 @@ describe('Population correction host foundation', () => {
             repo.stage({} as CorrectionParticipation, binding, foreign),
           ).rejects.toMatchObject({ outcome: 'denied' });
           expect(manager).not.toHaveBeenCalled();
+          expect(deny).not.toHaveBeenCalled();
         });
       } finally {
         manager.mockRestore();
+        deny.mockRestore();
       }
     });
     await expect(f.execute()).resolves.toBe(5);
+  });
+
+  it('marks the owner rollback-only when effects handle a substituted binding denial', async () => {
+    const f = await fixture();
+    f.append.mockImplementation(async (handle, binding, tx) => {
+      const substituted = { ...binding, candidate: observation() };
+      await expect(
+        recognizePopulationCorrection(handle, tx, substituted),
+      ).resolves.toBeUndefined();
+    });
+    await expect(f.execute()).rejects.toThrow(AuthorizationDeniedError);
   });
 
   it('marks the owner rollback-only on replay even if the staging error is caught', async () => {

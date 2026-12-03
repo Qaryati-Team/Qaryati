@@ -93,7 +93,11 @@ export async function recognizePopulationCorrection(
   expected: PopulationCorrectionBinding,
 ): Promise<PopulationCorrectionBinding | undefined> {
   const state = participations.get(handle);
-  if (!state || state.tx !== tx || state.binding !== expected) return undefined;
+  if (!state || state.tx !== tx) return undefined;
+  if (state.binding !== expected) {
+    state.work.deny(tx);
+    return undefined;
+  }
   try {
     await assertPhysical(state.work, tx, state.physical);
     return state.binding;
