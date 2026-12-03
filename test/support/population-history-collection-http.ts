@@ -27,12 +27,13 @@ export function populationHistoryPath(villageId: string): string {
 
 export async function mountPopulationHistoryCollection(
   repository: PopulationHistoryCandidateRepository,
+  authentication: AuthenticationService,
   eligibility?: PopulationHistoryEligibility,
 ): Promise<NestExpressApplication> {
   const module = await Test.createTestingModule({
     controllers: [PopulationHistoryCollectionController],
     providers: [
-      { provide: AuthenticationService, useValue: {} },
+      { provide: AuthenticationService, useValue: authentication },
       { provide: APP_GUARD, useClass: AuthenticationGuard },
       {
         provide: ListEligiblePopulationHistoryHandler,
@@ -47,7 +48,7 @@ export async function mountPopulationHistoryCollection(
     logger: false,
   });
   configureApp(app);
-  // Express can reject a malformed Village ID before the controller sets its header.
+  // Set no-store even when routing or authentication rejects the request.
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (
       (req.method === 'GET' || req.method === 'HEAD') &&

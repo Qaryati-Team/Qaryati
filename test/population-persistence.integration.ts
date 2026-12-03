@@ -50,6 +50,7 @@ import {
   type SchemaAdministration,
 } from './support/owned-schema';
 import { settleAll, throwCollected } from './support/settle-all';
+import { identityFixture } from './support/identity-fixture';
 import {
   eligiblePopulationFixture,
   mountPopulationHistoryCollection,
@@ -862,7 +863,8 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
                 }
               : eligiblePopulationFixture,
         );
-        const app = await mountPopulationHistoryCollection(repository, {
+        const { auth, issued } = await identityFixture();
+        const app = await mountPopulationHistoryCollection(repository, auth, {
           village: async () => 'eligible',
           observation: seen,
         });
@@ -870,6 +872,7 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
           const http = request(app.getHttpServer());
           const response = await http
             .get(populationHistoryPath(village))
+            .set('Authorization', `Bearer ${issued.token}`)
             .expect(200);
           const expected = [
             {
@@ -915,6 +918,7 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
           ).not.toContain('collection-other');
           await http
             .get(populationHistoryPath(emptyVillage))
+            .set('Authorization', `Bearer ${issued.token}`)
             .expect(200, { items: [] });
         } finally {
           await app.close();
@@ -935,7 +939,8 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
           source,
         );
         const readEligible = jest.spyOn(repository, 'readEligible');
-        const app = await mountPopulationHistoryCollection(repository, {
+        const { auth, issued } = await identityFixture();
+        const app = await mountPopulationHistoryCollection(repository, auth, {
           village: async () => 'eligible',
           observation: async () => ({
             ...eligiblePopulationFixture,
@@ -945,6 +950,7 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
         try {
           const response = await request(app.getHttpServer())
             .get(populationHistoryPath(village))
+            .set('Authorization', `Bearer ${issued.token}`)
             .expect(503);
           expect(response.body).not.toHaveProperty('items');
           expect(readEligible).not.toHaveBeenCalled();
