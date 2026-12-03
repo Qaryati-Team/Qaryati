@@ -491,7 +491,7 @@
         "tags": ["Population"],
         "summary": "List eligible historical population observations",
         "operationId": "listPopulationObservations",
-        "description": "Approved for isolated synthetic fixtures only. No runtime registration, public ordering guarantee, or real-data disclosure approval. Unsupported query parameters are rejected.",
+        "description": "Authenticated course-scope contract candidate: existing bearer session and R permission with affirmative record/field eligibility and applicable U04 final recheck. This operation remains fixture-only and is not runtime-registered. No anonymous route, protected/non-public read or source attribution is approved. Unsupported query parameters are rejected.",
         "parameters": [
           {
             "in": "path",
@@ -503,7 +503,7 @@
             "description": "Opaque Village identity."
           }
         ],
-        "security": [],
+        "security": [{ "ProposedBearer": [] }],
         "responses": {
           "200": {
             "description": "Eligible history, including an empty collection.",
@@ -3012,6 +3012,11 @@
                   "type": "string",
                   "pattern": "^[0-9]+$"
                 },
+                "populationValueKind": {
+                  "type": "string",
+                  "enum": ["observed", "estimated", "projected"],
+                  "description": "Describes whether the value is observed, estimated or projected; it does not establish source verification or disclosure rights."
+                },
                 "referencePeriod": {
                   "oneOf": [
                     {
@@ -3026,6 +3031,11 @@
                         "precision": {
                           "type": "string",
                           "enum": ["year", "month", "day"]
+                        },
+                        "qualifier": {
+                          "type": "string",
+                          "enum": ["mid-year"],
+                          "description": "Optional source-stated period qualifier. Mid-year is valid only with year precision and does not imply an exact calendar day."
                         }
                       },
                       "required": ["state", "value", "precision"],
