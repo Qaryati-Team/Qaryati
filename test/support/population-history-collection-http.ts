@@ -16,6 +16,7 @@ export const eligiblePopulationFixture = {
   record: 'eligible',
   populationCount: 'eligible',
   referencePeriod: 'eligible',
+  populationValueKind: 'eligible',
   sourceUseRights: 'eligible',
   disclosureRights: 'eligible',
 } as const;
