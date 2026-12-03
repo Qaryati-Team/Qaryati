@@ -20,6 +20,7 @@ import {
 } from '../src/modules/population/domain';
 import {
   POPULATION_ENTITIES,
+  PopulationInitialRevision1800000000000,
   PopulationObservationPersistence1794780000000,
   TypeOrmPopulationObservationRepository,
 } from '../src/modules/population/infrastructure/persistence';
@@ -216,10 +217,13 @@ const SCHEMA_CLOSE_BUDGET_MS = POOL_CLOSE_ALLOWANCE_MS + ADMIN_ROUND_TRIP_MS;
  *   "count is 0" on an empty table.
  * - Observations are append-only in the database itself, so no case can
  *   alter or remove another case's rows.
- * Watchdog setup budget: open 195500 + failure close 10500 = 206000 -> 260000.
+ * The shared schema also applies the opt-in Revision 1 migration.
  */
+const REVISION_MIGRATION_STATEMENTS = 16;
 const SHARED_SETUP_TIMEOUT = watchdog(
-  SCHEMA_OPEN_BUDGET_MS + SCHEMA_CLOSE_BUDGET_MS,
+  SCHEMA_OPEN_BUDGET_MS +
+    REVISION_MIGRATION_STATEMENTS * SCHEMA_QUERY_TIMEOUT_MS +
+    SCHEMA_CLOSE_BUDGET_MS,
 );
 /**
  * A shared-schema case: one possible re-acquisition (pg-pool reaps clients
@@ -706,11 +710,15 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
       // Refuses a pre-existing name; creates the schema and its marker in one
       // statement, so only a schema carrying this marker is ever dropped.
       await owned.create();
+      const migrations =
+        label === 'shared'
+          ? [...MIGRATIONS, PopulationInitialRevision1800000000000]
+          : MIGRATIONS;
       source = new DataSource({
         ...connectionOptions(),
         schema,
         entities: [...VILLAGE_ENTITIES, ...POPULATION_ENTITIES],
-        migrations: MIGRATIONS,
+        migrations,
         extra: {
           options: `-c search_path=${schema}`,
           max: 8,
@@ -722,7 +730,7 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
       });
       await source.initialize();
       if (migrate) {
-        expect(await source.runMigrations()).toHaveLength(MIGRATIONS.length);
+        expect(await source.runMigrations()).toHaveLength(migrations.length);
         await insertVillage(source, VILLAGE);
       }
       await work(source);
@@ -820,6 +828,188 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
     await insertVillage(source, id);
     return id;
   }
+
+  function applyRevisionMigration(source: DataSource) {
+    return source.transaction(async ({ queryRunner }) => {
+      if (!queryRunner) throw new Error('Expected a migration transaction.');
+      await new PopulationInitialRevision1800000000000().up(queryRunner);
+    });
+  }
+
+  it(
+    'backfills exact Revision 1 meaning and its head from the original observation',
+    async () => {
+      await inIsolatedSchema('revision_backfill', async (source) => {
+        const id = 'original-revision';
+        const large = '900719925474099312345678901';
+        await source.query(
+          `INSERT INTO population_observation (
+             id, village_id, population_count, reference_period_state,
+             reference_period_value, reference_period_precision, source_state,
+             source_reference, citation_context, contextual_evidence,
+             definition, coverage, recorded_at
+           ) VALUES ($1, $2, $3, 'known', '2024-02-29', 'day', 'traceable',
+             'original reference', 'original context', 'sufficient',
+             ' original definition ', ' original coverage ', '2026-01-02T03:04:05.000006Z')`,
+          [id, VILLAGE, large],
+        );
+        await applyRevisionMigration(source);
+
+        expect(
+          await source.query(
+            `SELECT r.revision_number, h.revision_number AS head,
+              (to_jsonb(r) - 'observation_id' - 'revision_number') =
+              (to_jsonb(p) - 'id') AS exact_meaning
+           FROM population_observation p
+           JOIN population_revision r ON r.observation_id = p.id
+           JOIN population_revision_head h ON h.observation_id = p.id
+           WHERE p.id = $1`,
+            [id],
+          ),
+        ).toEqual([{ revision_number: 1, head: 1, exact_meaning: true }]);
+        const history = new ListPopulationHistoryHandler(
+          new TypeOrmPopulationQueryRepository(source),
+        );
+        await expect(history.execute(VILLAGE)).resolves.toMatchObject({
+          status: 'found',
+          observations: [
+            {
+              observationId: id,
+              populationCount: large,
+              referencePeriod: { value: '2024-02-29', precision: 'day' },
+              recordedAt: '2026-01-02T03:04:05.000006Z',
+            },
+          ],
+        });
+
+        // Simulate a damaged head in a transaction that will roll back.
+        const rollback = new Error('Rollback the simulated missing head.');
+        await expect(
+          source.transaction(async (manager) => {
+            await manager.query(
+              'ALTER TABLE population_revision_head DISABLE TRIGGER trg_population_revision_immutable',
+            );
+            await manager.query(
+              'DELETE FROM population_revision_head WHERE observation_id = $1',
+              [id],
+            );
+            const query = new ListPopulationHistoryHandler(
+              new TypeOrmPopulationQueryRepository(manager),
+            );
+            await expect(query.execute(VILLAGE)).resolves.toEqual({
+              status: 'repository-failure',
+            });
+            throw rollback;
+          }),
+        ).rejects.toBe(rollback);
+      });
+    },
+    SHARED_SETUP_TIMEOUT,
+  );
+
+  it(
+    'rolls back the revision migration when a legacy timestamp is invalid',
+    async () => {
+      await inIsolatedSchema('revision_invalid', async (source) => {
+        await source.query(
+          `INSERT INTO population_observation (
+             id, village_id, population_count, reference_period_state,
+             reference_period_value, reference_period_precision, source_state,
+             contextual_evidence, recorded_at
+           ) VALUES ('invalid-legacy', $1, 0, 'known', '2024', 'year',
+             'unknown', 'insufficient', 'infinity')`,
+          [VILLAGE],
+        );
+        await expect(applyRevisionMigration(source)).rejects.toMatchObject({
+          driverError: {
+            code: '23514',
+            constraint: 'ck_population_revision_recorded_at',
+          },
+        });
+        expect(
+          await source.query(
+            `SELECT to_regclass('population_revision') IS NULL AS revisions_absent,
+             to_regclass('population_revision_head') IS NULL AS heads_absent,
+             (SELECT recorded_at = 'infinity' FROM population_observation
+              WHERE id = 'invalid-legacy') AS original_preserved`,
+          ),
+        ).toEqual([
+          {
+            revisions_absent: true,
+            heads_absent: true,
+            original_preserved: true,
+          },
+        ]);
+      });
+    },
+    SHARED_SETUP_TIMEOUT,
+  );
+
+  it(
+    'rejects duplicate, invalid and mutated Revision 1 rows and heads',
+    async () => {
+      await inSharedSchema(async (source) => {
+        const id = 'revision-constraints';
+        await source.query(
+          `INSERT INTO population_observation (
+             id, village_id, population_count, reference_period_state,
+             reference_period_value, reference_period_precision, source_state,
+             contextual_evidence
+           ) VALUES ($1, $2, 0, 'known', '2024', 'year', 'unknown', 'insufficient')`,
+          [id, VILLAGE],
+        );
+        const cases = [
+          [
+            'INSERT INTO population_revision SELECT * FROM population_revision WHERE observation_id = $1',
+            '23505',
+          ],
+          ['INSERT INTO population_revision_head VALUES ($1, 1)', '23505'],
+          [
+            'INSERT INTO population_revision_head VALUES ($1, 2)',
+            '23503',
+            'missing-observation',
+          ],
+          [
+            'INSERT INTO population_revision_head VALUES ($1, 1)',
+            '23503',
+            'missing-observation',
+          ],
+          [
+            `INSERT INTO population_revision
+             SELECT (jsonb_populate_record(NULL::population_revision,
+               to_jsonb(r) || jsonb_build_object('revision_number', 2))).*
+             FROM population_revision r WHERE observation_id = $1`,
+            '23514',
+          ],
+          [
+            'UPDATE population_revision SET revision_number = 2 WHERE observation_id = $1',
+            '0A000',
+          ],
+          [
+            'DELETE FROM population_revision WHERE observation_id = $1',
+            '0A000',
+          ],
+          [
+            'DELETE FROM population_revision_head WHERE observation_id = $1',
+            '0A000',
+          ],
+        ] as const;
+        for (const [sql, code, observationId = id] of cases) {
+          await expect(
+            source.query(sql, [observationId]),
+          ).rejects.toMatchObject({
+            driverError: { code },
+          });
+        }
+        await expect(
+          source.query(
+            'TRUNCATE population_revision_head, population_revision',
+          ),
+        ).rejects.toMatchObject({ driverError: { code: '0A000' } });
+      });
+    },
+    sharedTestTimeout(11),
+  );
 
   it(
     'serves only eligible observations for the exact Village with precise counts and reference periods',

@@ -172,6 +172,34 @@ RESTRICT`.
 - **Reversal:** `down()` refuses to run while any observation exists, so
   historical evidence is never destroyed.
 
+### Initial revision persistence (POP-REV-02)
+
+`PopulationInitialRevision1800000000000` is an opt-in migration. It locks
+observation writes during backfill, validates original observation meaning
+through `PopulationObservationMapper` and `PopulationRevision.initial()`, then
+copies the stored values and exact `recorded_at` in SQL. Any invalid historical
+state aborts the migration transaction.
+
+`population_revision` stores the immutable snapshot under
+`(observation_id, revision_number)`. `population_revision_head` references that
+exact pair. The schema accepts only Revision 1 and protects the initial head
+from mutation. An observation insert stages both rows in the existing SQL
+transaction before Citation and Admission Audit run. Reservation and final
+participant rechecks retain their existing order and roll back all staged rows
+on failure. Initial storage does not include actor or Citation membership
+fields. Existing observation-level Citation evidence stays attached to its
+original target.
+
+Internal list and detail queries read meaning through the current head and
+treat a missing revision as a repository failure. Result shapes, exact
+decimal counts and reference-period semantics are preserved. The optional
+value-kind and mid-year projection fields remain supported by the read
+contract and absent for rows without persisted projection metadata.
+
+The migration is outside `DATABASE_MIGRATIONS`. Successor corrections,
+exact-revision Citation membership, correction Audit and runtime activation
+remain separate work.
+
 The PostgreSQL suite (`test/population-persistence.integration.ts`) runs only
 against a database whose name ends in `_test`. Each lifecycle uses a uniquely
 named schema. It is created together with a random ownership marker (its
