@@ -14,9 +14,21 @@ export enum PopulationReferencePeriodPrecision {
   Day = 'day',
 }
 
+export enum PopulationReferencePeriodQualifier {
+  MidYear = 'mid-year',
+}
+
+/** Describes how a population value was produced, not its verification or disclosure rights. */
+export enum PopulationValueKind {
+  Observed = 'observed',
+  Estimated = 'estimated',
+  Projected = 'projected',
+}
+
 export interface KnownPopulationReferencePeriod {
   readonly value: string;
   readonly precision: PopulationReferencePeriodPrecision;
+  readonly qualifier?: PopulationReferencePeriodQualifier;
 }
 
 const factoryCreatedReferencePeriods = new WeakSet<object>();
@@ -27,6 +39,7 @@ export class PopulationReferencePeriod {
     readonly state: PopulationReferencePeriodState,
     readonly value?: string,
     readonly precision?: PopulationReferencePeriodPrecision,
+    readonly qualifier?: PopulationReferencePeriodQualifier,
   ) {
     Object.freeze(this);
   }
@@ -40,11 +53,12 @@ export class PopulationReferencePeriod {
 
     const valueInput = input.value;
     const precision = input.precision;
+    const qualifier = input.qualifier;
     const value = requirePopulationNonBlank(
       valueInput,
       'Population reference period',
     );
-    if (!isValidPeriod(value, precision)) {
+    if (!isValidPeriod(value, precision) || !isValidQualifier(qualifier, precision)) {
       throw invalidReferencePeriod();
     }
 
@@ -52,6 +66,7 @@ export class PopulationReferencePeriod {
       PopulationReferencePeriodState.Known,
       value,
       precision,
+      qualifier,
     );
   }
 
@@ -77,7 +92,8 @@ export class PopulationReferencePeriod {
     return (
       this.state === other.state &&
       this.value === other.value &&
-      this.precision === other.precision
+      this.precision === other.precision &&
+      this.qualifier === other.qualifier
     );
   }
 
@@ -85,8 +101,14 @@ export class PopulationReferencePeriod {
     state: PopulationReferencePeriodState,
     value?: string,
     precision?: PopulationReferencePeriodPrecision,
+    qualifier?: PopulationReferencePeriodQualifier,
   ): PopulationReferencePeriod {
-    const period = new PopulationReferencePeriod(state, value, precision);
+    const period = new PopulationReferencePeriod(
+      state,
+      value,
+      precision,
+      qualifier,
+    );
     factoryCreatedReferencePeriods.add(period);
     return period;
   }
@@ -170,6 +192,17 @@ function isValidPeriod(
     default:
       return false;
   }
+}
+
+function isValidQualifier(
+  qualifier: PopulationReferencePeriodQualifier | undefined,
+  precision: PopulationReferencePeriodPrecision,
+): boolean {
+  if (qualifier === undefined) return true;
+  return (
+    qualifier === PopulationReferencePeriodQualifier.MidYear &&
+    precision === PopulationReferencePeriodPrecision.Year
+  );
 }
 
 function isValidCalendarDay(value: string): boolean {
