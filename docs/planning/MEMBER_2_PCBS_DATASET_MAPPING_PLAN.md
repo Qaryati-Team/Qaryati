@@ -29,15 +29,15 @@ Counts are written as canonical decimal strings for exact transport. Commas are 
 
 | Exact PCBS locality label | PCBS locality code | Reference year | Population count | Value kind | Period precision | Qualifier |
 |---|---:|---:|---:|---|---|---|
-| Tayasir | 50550 | 2017 | 2853 | projected | year | mid-year |
-| Tayasir | 50550 | 2019 | 2981 | projected | year | mid-year |
-| Tayasir | 50550 | 2021 | 3114 | projected | year | mid-year |
-| Bardala | 50420 | 2017 | 1593 | projected | year | mid-year |
-| Bardala | 50420 | 2019 | 1665 | projected | year | mid-year |
-| Bardala | 50420 | 2021 | 1739 | projected | year | mid-year |
-| 'Ein el Beida | 50450 | 2017 | 1128 | projected | year | mid-year |
-| 'Ein el Beida | 50450 | 2019 | 1179 | projected | year | mid-year |
-| 'Ein el Beida | 50450 | 2021 | 1231 | projected | year | mid-year |
+| Tayasir | 50550 | 2017 | "2853" | projected | year | mid-year |
+| Tayasir | 50550 | 2019 | "2981" | projected | year | mid-year |
+| Tayasir | 50550 | 2021 | "3114" | projected | year | mid-year |
+| Bardala | 50420 | 2017 | "1593" | projected | year | mid-year |
+| Bardala | 50420 | 2019 | "1665" | projected | year | mid-year |
+| Bardala | 50420 | 2021 | "1739" | projected | year | mid-year |
+| 'Ein el Beida | 50450 | 2017 | "1128" | projected | year | mid-year |
+| 'Ein el Beida | 50450 | 2019 | "1179" | projected | year | mid-year |
+| 'Ein el Beida | 50450 | 2021 | "1231" | projected | year | mid-year |
 
 These are nine projected values from one PCBS table, not nine observed census counts or independent measurements. The source specifies **mid-year**; it does not establish an exact calendar day. Do not convert a year to 1 January, 1 July, or another day.
 
@@ -63,7 +63,7 @@ The stable external lookup keys for this source are:
 | PCBS:50420 | Bardala | 50420 | **UNRESOLVED** | Needs exact identity evidence and independent review |
 | PCBS:50450 | 'Ein el Beida | 50450 | **UNRESOLVED** | Needs exact identity evidence and independent review |
 
-PCBS:<code> is a proposed **external source mapping key only**. It is not a Qaryati VillageId, a database primary key, or proof that a matching Qaryati Village exists.
+The PCBS-prefixed keys listed above are proposed **external source mapping keys only**. They are not Qaryati VillageIds, database primary keys, or proof that matching Qaryati Villages exist.
 
 ### 2.2 Qaryati identity rules
 
