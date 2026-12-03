@@ -37,7 +37,12 @@ export class PopulationHistoryCollectionController {
       case 'found':
         return {
           items: result.items.map(
-            ({ populationCount, populationValueKind, referencePeriod }) => ({
+            ({
+              populationCount,
+              populationValueKind,
+              referencePeriod,
+              referencePeriodQualifier,
+            }) => ({
               populationCount,
               ...(populationValueKind === undefined
                 ? {}
@@ -47,9 +52,9 @@ export class PopulationHistoryCollectionController {
                     state: referencePeriod.state,
                     value: referencePeriod.value,
                     precision: referencePeriod.precision,
-                    ...(referencePeriod.qualifier === undefined
+                    ...(referencePeriodQualifier === undefined
                       ? {}
-                      : { qualifier: referencePeriod.qualifier }),
+                      : { qualifier: referencePeriodQualifier }),
                   }
                 : { state: referencePeriod.state },
             }),
