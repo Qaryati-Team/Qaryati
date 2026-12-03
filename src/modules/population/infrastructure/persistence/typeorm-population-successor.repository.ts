@@ -1,25 +1,17 @@
-import type {
-  TransactionContext,
-  TrustedPrincipal,
-} from '../../../../common/application/security-context';
-import type { PolicyDecision } from '../../../identity/application/policy';
+import type { TransactionContext } from '../../../../common/application/security-context';
 import type { IdentityUnitOfWork } from '../../../identity/infrastructure/unit-of-work';
-import { citationPolicyRequest } from '../../../sources/infrastructure/citation-identity-policy';
-import { PopulationObservation } from '../../domain';
+import type {
+  CorrectionParticipation,
+  PopulationCorrectionBinding,
+  PopulationCorrectionStage,
+} from '../../application/population-correction.ports';
 import { comparePopulationObservationSemantics } from '../../domain/population-equivalence';
-import { PolicyPopulationAuthorization } from '../population-policy.adapter';
+import { claimPopulationCorrectionStage } from '../population-correction-host';
 import type { PopulationObservationRow } from './population-observation.entities';
 import { PopulationObservationMapper } from './population-observation.mapper';
 
 type Failure =
-  | 'denied'
-  | 'invalid'
-  | 'stale'
-  | 'unchanged'
-  | 'indeterminate'
-  | 'unavailable';
-const MAX_REVISION = 2147483647;
-
+  'denied' | 'stale' | 'unchanged' | 'indeterminate' | 'unavailable';
 export class PopulationSuccessorError extends Error {
   constructor(readonly outcome: Failure) {
     super(`Population successor: ${outcome}.`);
@@ -31,58 +23,32 @@ export class PopulationSuccessorError extends Error {
  * The host must require exact-revision Citation and both D11 participants before
  * committing. The returned revision number identifies a staged row.
  */
-export class TypeOrmPopulationSuccessorRepository {
-  private readonly populationPolicy: PolicyPopulationAuthorization;
-
-  constructor(
-    private readonly work: IdentityUnitOfWork,
-    private readonly policy: PolicyDecision,
-  ) {
-    this.populationPolicy = new PolicyPopulationAuthorization(policy);
-  }
+export class TypeOrmPopulationSuccessorRepository implements PopulationCorrectionStage {
+  constructor(private readonly work: IdentityUnitOfWork) {}
 
   async stage(
-    candidate: PopulationObservation,
-    expectedRevision: number,
-    principal: TrustedPrincipal,
+    handle: CorrectionParticipation,
+    expected: PopulationCorrectionBinding,
     transaction: TransactionContext,
   ): Promise<number> {
-    const manager = this.work.manager(transaction);
-    try {
-      if (
-        !PopulationObservation.isFactoryCreated(candidate) ||
-        !Number.isInteger(expectedRevision) ||
-        expectedRevision < 1 ||
-        expectedRevision >= MAX_REVISION
-      )
-        throw new PopulationSuccessorError('invalid');
-
-      // Both original IAM decisions acquire the shared IAM lock before target reads.
-      const { id, villageId } = candidate;
-      const population = await this.populationPolicy.authorizeForCommit(
-        {
-          operation: 'Add / Correct Population',
-          permission: 'W',
-          informationType: 'Population Information',
-          scope: { kind: 'village', villageId: villageId.value },
-        },
-        principal,
+    if (
+      !(await claimPopulationCorrectionStage(
+        handle,
         transaction,
-      );
-      if (
-        population.effect !== 'allow' ||
-        (
-          await this.policy.evaluate(
-            citationPolicyRequest({
-              kind: 'population-observation',
-              villageId,
-              observationId: id,
-            }),
-            { principal, transaction },
-          )
-        ).effect !== 'allow'
-      )
-        throw new PopulationSuccessorError('denied');
+        expected,
+        this.work,
+      ))
+    )
+      throw new PopulationSuccessorError('denied');
+
+    try {
+      const manager = this.work.manager(transaction);
+      const {
+        candidate,
+        expectedPredecessor: expectedRevision,
+        plannedSuccessor: revision,
+      } = expected;
+      const { id, villageId } = candidate;
 
       const [observation] = await manager.query<{ id: string }[]>(
         'SELECT id FROM population_observation WHERE id = $1 AND village_id = $2 FOR UPDATE',
@@ -119,7 +85,6 @@ export class TypeOrmPopulationSuccessorRepository {
       if (comparison.kind === 'indeterminate')
         throw new PopulationSuccessorError('indeterminate');
 
-      const revision = expectedRevision + 1;
       const row = PopulationObservationMapper.toRow(candidate);
       await manager.query(
         `
