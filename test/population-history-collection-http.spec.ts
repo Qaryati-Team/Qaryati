@@ -8,6 +8,8 @@ import {
   PopulationObservationId,
   PopulationReferencePeriod,
   PopulationReferencePeriodPrecision,
+  PopulationReferencePeriodQualifier,
+  PopulationValueKind,
 } from '../src/modules/population/domain';
 import {
   eligiblePopulationFixture,
@@ -22,6 +24,7 @@ const largeCount = '900719925474099312345678901';
 const knownYear = PopulationReferencePeriod.known({
   value: '2024',
   precision: PopulationReferencePeriodPrecision.Year,
+  qualifier: PopulationReferencePeriodQualifier.MidYear,
 });
 const protectedMetadata = {
   observationId: id.value,
@@ -40,6 +43,7 @@ const protectedMetadata = {
 const projection = {
   ...protectedMetadata,
   populationCount: largeCount,
+  populationValueKind: PopulationValueKind.Projected,
   referencePeriod: knownYear,
 };
 const unavailableProblem = {
@@ -100,10 +104,12 @@ describe('fixture-only Population history HTTP collection', () => {
         items: [
           {
             populationCount: largeCount,
+            populationValueKind: 'projected',
             referencePeriod: {
               state: 'known',
               value: '2024',
               precision: 'year',
+              qualifier: 'mid-year',
             },
           },
         ],
@@ -321,6 +327,7 @@ describe('fixture-only Population history HTTP collection', () => {
       ['retired', 'record'],
       ['count', 'populationCount'],
       ['period', 'referencePeriod'],
+      ['value-kind', 'populationValueKind'],
       ['source-use', 'sourceUseRights'],
       ['rights', 'disclosureRights'],
     ] as const;
@@ -341,7 +348,13 @@ describe('fixture-only Population history HTTP collection', () => {
       items: [
         {
           populationCount: largeCount,
-          referencePeriod: { state: 'known', value: '2024', precision: 'year' },
+          populationValueKind: 'projected',
+          referencePeriod: {
+            state: 'known',
+            value: '2024',
+            precision: 'year',
+            qualifier: 'mid-year',
+          },
         },
       ],
     });
