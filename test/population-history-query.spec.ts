@@ -262,6 +262,7 @@ describe('internal Population history queries', () => {
     { population_count: '1.2' },
     { period_value: '1945-01' },
     { population_value_kind: 'unverified' },
+    { period_qualifier: 'quarter-start' },
     {
       period_value: '1945-01',
       period_precision: PopulationReferencePeriodPrecision.Month,
