@@ -188,6 +188,7 @@ jobs:
             test/initial-population-citation-participation.integration.ts \
             test/initial-population-protected-evidence.integration.ts \
             test/knowledge-material-revision-integration.integration.ts \
+            test/knowledge-citation-http.integration.ts \
             --verbose --json --outputFile="$SEC02_JEST_REPORT" || jest_status=$?
           export SEC02_JEST_STATUS="$jest_status"
           POP_INITIAL_JEST_REPORT="$(mktemp "$RUNNER_TEMP/pop-initial-jest.XXXXXX.json")"
@@ -252,7 +253,25 @@ jobs:
               assert.equal(matches[0].status, 'passed', title);
             }
           }
-          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 9, 215);
+          const sec02 = verifyReport('SEC-02', process.env.SEC02_JEST_REPORT, process.env.SEC02_JEST_STATUS, 10, 231);
+          verifySuite(sec02, 'test/knowledge-citation-http.integration.ts', 16, [
+            'commits current Citation and exactly one real typed Audit with exact persisted SourceId',
+            'rejects source-denied and preserves durable state',
+            'rejects source-expired and preserves durable state',
+            'rejects source-revoked and preserves durable state',
+            'rejects retired and preserves durable state',
+            'rejects audit-failure and preserves durable state',
+            'rejects stale revision without durable writes',
+            'rejects stale evidence without durable writes',
+            'rejects wrong Village before returning protected Citation data',
+            'serializes same-head Citation writers on two independent PostgreSQL connections',
+            'withholds the HTTP receipt until the real transaction commits',
+            'rejects foreign transaction recognition without rolling back the original owner',
+            'rejects a substituted transaction runner while preserving independent committed state',
+            'observes a material revision writer blocking Citation before rejecting the stale revision',
+            'rolls back staged Citation, Audit and original IAM grant-revoked mutation at finalization',
+            'rolls back staged Citation, Audit and original IAM grant-expired mutation at finalization',
+          ]);
           verifySuite(sec02, 'test/knowledge-creation-integration.integration.ts', 17, [
             'SEC-02 rolls back all integrated writes when Knowledge W expires before final authorization',
             'SEC-02 rolls back all integrated writes when Source Attribution W expires before final authorization',
@@ -423,7 +442,7 @@ jobs:
             'rolls back PA-08 when the final assessment participant catches a SQL failure',
             'serializes two attempts on one reservation and returns success only after commit',
           ]);
-          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10, Initial Population Citation participation 27/27, Protected Population Evidence 20/20, Material Revision Writer 46/46 passed; total 215/215; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
+          const evidence = `SEC-02 PostgreSQL: Knowledge 17/17, Population Authorization 34/34, Population Citation 22/22, Knowledge/Citation cross-component 5/5, Current Meaning Provider 34/34, Material Revision Preparation 10/10, Initial Population Citation participation 27/27, Protected Population Evidence 20/20, Material Revision Writer 46/46, Knowledge Citation HTTP 16/16 passed; total 231/231; 0 failed/skipped/pending/todo.\nActions/checkout SHA: ${process.env.EXECUTED_SHA}\nPR head SHA: ${process.env.REVIEW_HEAD_SHA}\n`;
           console.log(evidence);
           const initialEvidence = 'Population initial admission PostgreSQL: 16/16 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(initialEvidence);
@@ -500,7 +519,7 @@ jobs:
             'fresh final authority rejects a separately committed revocation before detail disclosure',
             'returns one captured page snapshot while final authority sees fresh state after concurrent pointer changes',
           ]);
-          const knowledgeReadEvidence = 'Knowledge read HTTP PostgreSQL: 13/13 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 343.';
+          const knowledgeReadEvidence = 'Knowledge read HTTP PostgreSQL: 13/13 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(knowledgeReadEvidence);
           const knowledgeCreateHttp = verifyReport('Knowledge creation HTTP', process.env.KNOWLEDGE_CREATE_HTTP_JEST_REPORT,
             process.env.KNOWLEDGE_CREATE_HTTP_JEST_STATUS, 1, 15);
@@ -521,8 +540,14 @@ jobs:
             'rejects pointer-duplicate without any partial HTTP creation',
             'withholds the HTTP success receipt until actual PostgreSQL commit completes',
           ]);
-          const knowledgeCreateHttpEvidence = 'Knowledge creation HTTP PostgreSQL: 15/15 passed in exactly one suite; 0 failed/skipped/pending/todo. Dedicated target including separate Village Read: 343.';
+          const knowledgeCreateHttpEvidence = 'Knowledge creation HTTP PostgreSQL: 15/15 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(knowledgeCreateHttpEvidence);
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n${knowledgeReadEvidence}\n${knowledgeCreateHttpEvidence}\n`);
+          const verifiedHere = [sec02, initial, reservation, knowledgeRead, knowledgeCreateHttp]
+            .reduce((total, report) => total + report.numPassedTests, 0);
+          // The separate village-read-postgres.yml gate verifies these eight cases.
+          const villageReadExpected = 8;
+          const dedicatedEvidence = `Dedicated PostgreSQL: ${verifiedHere} passed in this job; ${verifiedHere + villageReadExpected} expected across both jobs, including ${villageReadExpected} in Village Read.`;
+          console.log(dedicatedEvidence);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n${knowledgeReadEvidence}\n${knowledgeCreateHttpEvidence}\n${dedicatedEvidence}\n`);
           NODE
           exit "$population_status"
