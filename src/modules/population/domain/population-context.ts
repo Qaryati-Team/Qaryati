@@ -14,6 +14,19 @@ export enum PopulationReferencePeriodPrecision {
   Day = 'day',
 }
 
+export enum PopulationReferencePeriodQualifier {
+  MidYear = 'mid-year',
+}
+
+/**
+ * Describes how a population value was produced, not its verification or disclosure rights.
+ */
+export enum PopulationValueKind {
+  Observed = 'observed',
+  Estimated = 'estimated',
+  Projected = 'projected',
+}
+
 export interface KnownPopulationReferencePeriod {
   readonly value: string;
   readonly precision: PopulationReferencePeriodPrecision;

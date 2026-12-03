@@ -8,7 +8,6 @@ import {
   Query,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { PublicRoute } from '../../../../common/http-access';
 import { ListEligiblePopulationHistoryHandler } from '../../application/query/list-eligible-population-history.handler';
 
 @Controller('villages/:villageId/population-observations')
@@ -16,7 +15,6 @@ export class PopulationHistoryCollectionController {
   constructor(private readonly history: ListEligiblePopulationHistoryHandler) {}
 
   @Get()
-  @PublicRoute()
   @Header('Cache-Control', 'no-store')
   async list(
     @Param('villageId') villageId: string,
@@ -34,16 +32,29 @@ export class PopulationHistoryCollectionController {
         throw new ServiceUnavailableException();
       case 'found':
         return {
-          items: result.items.map(({ populationCount, referencePeriod }) => ({
-            populationCount,
-            referencePeriod: referencePeriod.isKnown
-              ? {
-                  state: referencePeriod.state,
-                  value: referencePeriod.value,
-                  precision: referencePeriod.precision,
-                }
-              : { state: referencePeriod.state },
-          })),
+          items: result.items.map(
+            ({
+              populationCount,
+              populationValueKind,
+              referencePeriod,
+              referencePeriodQualifier,
+            }) => ({
+              populationCount,
+              ...(populationValueKind === undefined
+                ? {}
+                : { populationValueKind }),
+              referencePeriod: referencePeriod.isKnown
+                ? {
+                    state: referencePeriod.state,
+                    value: referencePeriod.value,
+                    precision: referencePeriod.precision,
+                    ...(referencePeriodQualifier === undefined
+                      ? {}
+                      : { qualifier: referencePeriodQualifier }),
+                  }
+                : { state: referencePeriod.state },
+            }),
+          ),
         };
     }
   }

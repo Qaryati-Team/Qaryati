@@ -3,7 +3,9 @@ import { GetPopulationObservationHandler } from '../src/modules/population/appli
 import { ListPopulationHistoryHandler } from '../src/modules/population/application/query/list-population-history.handler';
 import {
   PopulationReferencePeriodPrecision,
+  PopulationReferencePeriodQualifier,
   PopulationReferencePeriodState,
+  PopulationValueKind,
 } from '../src/modules/population/domain';
 import { PopulationHistoryRow } from '../src/modules/population/infrastructure/persistence/query/population-history.mapper';
 import { TypeOrmPopulationQueryRepository } from '../src/modules/population/infrastructure/persistence/query/typeorm-population-query.repository';
@@ -176,6 +178,33 @@ describe('internal Population history queries', () => {
     );
   });
 
+  it('preserves projected value kind and mid-year qualifier when present', async () => {
+    const { list, query } = setup();
+    query.mockResolvedValueOnce([
+      {
+        ...known,
+        population_value_kind: PopulationValueKind.Projected,
+        period_qualifier: PopulationReferencePeriodQualifier.MidYear,
+      },
+    ]);
+
+    const result = await list.execute(villageId);
+    expect(result).toMatchObject({
+      status: 'found',
+      observations: [
+        {
+          populationValueKind: PopulationValueKind.Projected,
+          referencePeriod: {
+            state: PopulationReferencePeriodState.Known,
+            value: '1945',
+            precision: PopulationReferencePeriodPrecision.Year,
+          },
+          referencePeriodQualifier: PopulationReferencePeriodQualifier.MidYear,
+        },
+      ],
+    });
+  });
+
   it('binds both IDs for detail and omits source and citation columns', async () => {
     const { get, query } = setup();
     query.mockResolvedValueOnce([{ ...known, source_state: 'traceable' }]);
@@ -232,6 +261,19 @@ describe('internal Population history queries', () => {
     { population_count: '-1' },
     { population_count: '1.2' },
     { period_value: '1945-01' },
+    { population_value_kind: 'unverified' },
+    { period_qualifier: 'quarter-start' },
+    {
+      period_value: '1945-01',
+      period_precision: PopulationReferencePeriodPrecision.Month,
+      period_qualifier: PopulationReferencePeriodQualifier.MidYear,
+    },
+    {
+      period_state: 'unknown',
+      period_value: null,
+      period_precision: null,
+      period_qualifier: PopulationReferencePeriodQualifier.MidYear,
+    },
     { period_state: 'unknown', period_value: null, period_precision: null },
     { ...unknown, period_value: '1945' },
     { source_state: 'unrecognized' },

@@ -1,14 +1,18 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import type {
-  PopulationHistoryCandidateRepository,
-  PopulationHistoryEligibility,
+import {
+  ListEligiblePopulationHistoryHandler,
+  type PopulationHistoryCandidateRepository,
+  type PopulationHistoryEligibility,
 } from '../src/modules/population/application/query/list-eligible-population-history.handler';
 import {
   PopulationObservationId,
   PopulationReferencePeriod,
   PopulationReferencePeriodPrecision,
+  PopulationReferencePeriodQualifier,
+  PopulationValueKind,
 } from '../src/modules/population/domain';
+import { identityFixture } from './support/identity-fixture';
 import {
   eligiblePopulationFixture,
   mountPopulationHistoryCollection,
@@ -40,7 +44,9 @@ const protectedMetadata = {
 const projection = {
   ...protectedMetadata,
   populationCount: largeCount,
+  populationValueKind: PopulationValueKind.Projected,
   referencePeriod: knownYear,
+  referencePeriodQualifier: PopulationReferencePeriodQualifier.MidYear,
 };
 const unavailableProblem = {
   type: 'about:blank',
@@ -51,6 +57,7 @@ const unavailableProblem = {
 
 describe('fixture-only Population history HTTP collection', () => {
   let app: NestExpressApplication | undefined;
+  let fixture: Awaited<ReturnType<typeof identityFixture>>;
 
   const villageEligibility = jest.fn<
     ReturnType<PopulationHistoryEligibility['village']>,
@@ -71,7 +78,8 @@ describe('fixture-only Population history HTTP collection', () => {
   const eligibility = { village: villageEligibility, observation };
   const repository = { listCandidateIds, readEligible };
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    fixture = await identityFixture();
     villageEligibility.mockReset().mockResolvedValue('eligible');
     observation.mockReset().mockResolvedValue(eligiblePopulationFixture);
     listCandidateIds.mockReset().mockResolvedValue([id]);
@@ -86,12 +94,17 @@ describe('fixture-only Population history HTTP collection', () => {
   async function start(withEligibility = true) {
     app = await mountPopulationHistoryCollection(
       repository,
+      fixture.auth,
       withEligibility ? eligibility : undefined,
     );
-    return request(app.getHttpServer());
+    const http = request(app.getHttpServer());
+    return {
+      get: (url: string) =>
+        http.get(url).set('Authorization', `Bearer ${fixture.issued.token}`),
+    };
   }
 
-  it('serves an anonymous eligible collection and exposes exactly the approved fields', async () => {
+  it('projects eligible history for a valid synthetic session', async () => {
     const http = await start();
     await http
       .get(path)
@@ -100,10 +113,12 @@ describe('fixture-only Population history HTTP collection', () => {
         items: [
           {
             populationCount: largeCount,
+            populationValueKind: 'projected',
             referencePeriod: {
               state: 'known',
               value: '2024',
               precision: 'year',
+              qualifier: 'mid-year',
             },
           },
         ],
@@ -230,6 +245,106 @@ describe('fixture-only Population history HTTP collection', () => {
     },
   );
 
+  it('omits optional projection semantics when a legacy fixture does not supply them', async () => {
+    readEligible.mockResolvedValueOnce([
+      {
+        ...projection,
+        populationValueKind: undefined,
+        referencePeriodQualifier: undefined,
+        referencePeriod: PopulationReferencePeriod.known({
+          value: '2024',
+          precision: PopulationReferencePeriodPrecision.Year,
+        }),
+      },
+    ]);
+    const http = await start();
+    await http.get(path).expect(200, {
+      items: [
+        {
+          populationCount: largeCount,
+          referencePeriod: {
+            state: 'known',
+            value: '2024',
+            precision: 'year',
+          },
+        },
+      ],
+    });
+  });
+
+  it.each([
+    [
+      'mid-year with month precision',
+      {
+        referencePeriod: PopulationReferencePeriod.known({
+          value: '2024-06',
+          precision: PopulationReferencePeriodPrecision.Month,
+        }),
+      },
+    ],
+    [
+      'mid-year with day precision',
+      {
+        referencePeriod: PopulationReferencePeriod.known({
+          value: '2024-06-30',
+          precision: PopulationReferencePeriodPrecision.Day,
+        }),
+      },
+    ],
+    [
+      'mid-year with an unknown reference period',
+      { referencePeriod: PopulationReferencePeriod.unknown() },
+    ],
+    [
+      'mid-year with a reference period not created by the factory',
+      {
+        referencePeriod: {
+          ...knownYear,
+          isKnown: true,
+        } as PopulationReferencePeriod,
+      },
+    ],
+    [
+      'an invalid value kind',
+      { populationValueKind: 'forecast' as PopulationValueKind },
+    ],
+    [
+      'an invalid qualifier',
+      {
+        referencePeriodQualifier:
+          'end-year' as PopulationReferencePeriodQualifier,
+      },
+    ],
+  ] as const)('returns 503 for %s', async (_scenario, metadata) => {
+    readEligible.mockResolvedValueOnce([{ ...projection, ...metadata }]);
+
+    const http = await start();
+    await http
+      .get(path)
+      .expect('Cache-Control', 'no-store')
+      .expect('Content-Type', /problem\+json/)
+      .expect(503, unavailableProblem);
+  });
+
+  it('returns 503 without partial items when one of two projections has invalid metadata', async () => {
+    const secondId = PopulationObservationId.from('second-fixture');
+    listCandidateIds.mockResolvedValueOnce([id, secondId]);
+    readEligible.mockResolvedValueOnce([
+      projection,
+      {
+        ...projection,
+        referencePeriod: PopulationReferencePeriod.unknown(),
+      },
+    ]);
+
+    const http = await start();
+    await http
+      .get(path)
+      .expect('Cache-Control', 'no-store')
+      .expect('Content-Type', /problem\+json/)
+      .expect(503, unavailableProblem);
+  });
+
   it('returns an empty collection for an eligible Village with no observations', async () => {
     listCandidateIds.mockResolvedValue([]);
     const http = await start();
@@ -321,6 +436,7 @@ describe('fixture-only Population history HTTP collection', () => {
       ['retired', 'record'],
       ['count', 'populationCount'],
       ['period', 'referencePeriod'],
+      ['value-kind', 'populationValueKind'],
       ['source-use', 'sourceUseRights'],
       ['rights', 'disclosureRights'],
     ] as const;
@@ -341,7 +457,13 @@ describe('fixture-only Population history HTTP collection', () => {
       items: [
         {
           populationCount: largeCount,
-          referencePeriod: { state: 'known', value: '2024', precision: 'year' },
+          populationValueKind: 'projected',
+          referencePeriod: {
+            state: 'known',
+            value: '2024',
+            precision: 'year',
+            qualifier: 'mid-year',
+          },
         },
       ],
     });
@@ -390,13 +512,97 @@ describe('fixture-only Population history HTTP collection', () => {
     expect(listCandidateIds).not.toHaveBeenCalled();
   });
 
-  it('returns sanitized 503 when the eligibility provider is absent', async () => {
-    const http = await start(false);
-    await http
-      .get(path)
-      .expect('Content-Type', /problem\+json/)
-      .expect(503, unavailableProblem);
-    expect(listCandidateIds).not.toHaveBeenCalled();
+  describe('authentication boundary', () => {
+    let execute: jest.SpyInstance;
+
+    beforeEach(() => {
+      execute = jest.spyOn(
+        ListEligiblePopulationHistoryHandler.prototype,
+        'execute',
+      );
+    });
+
+    afterEach(() => {
+      execute.mockRestore();
+    });
+
+    async function expectUnauthorized(pending: request.Test) {
+      const response = await pending
+        .expect('Cache-Control', 'no-store')
+        .expect('Content-Type', /application\/problem\+json/)
+        .expect(401, {
+          type: 'about:blank',
+          title: 'Unauthorized',
+          status: 401,
+          detail: 'Unauthorized',
+        });
+      expect(response.body).not.toHaveProperty('items');
+      expect(execute).not.toHaveBeenCalled();
+      expect(villageEligibility).not.toHaveBeenCalled();
+      expect(observation).not.toHaveBeenCalled();
+      expect(listCandidateIds).not.toHaveBeenCalled();
+      expect(readEligible).not.toHaveBeenCalled();
+    }
+
+    it('rejects a request without Authorization', async () => {
+      const http = await start();
+      await expectUnauthorized(http.get(path).unset('Authorization'));
+    });
+
+    it('rejects a malformed bearer token', async () => {
+      const http = await start();
+      await expectUnauthorized(
+        http.get(path).set('Authorization', 'Bearer invalid'),
+      );
+    });
+
+    it('rejects a well-formed unknown bearer token', async () => {
+      const suffix = fixture.issued.token.endsWith('A') ? 'B' : 'A';
+      const unknown = fixture.issued.token.slice(0, -1) + suffix;
+      const http = await start();
+      await expectUnauthorized(
+        http.get(path).set('Authorization', `Bearer ${unknown}`),
+      );
+    });
+
+    it('rejects an expired session', async () => {
+      const session = [...fixture.sessions.values()].find(
+        ({ id }) => id === fixture.issued.sessionId,
+      );
+      if (!session) throw new Error('Issued fixture session is missing.');
+      session.expiresAt = new Date(0);
+
+      const http = await start();
+      await expectUnauthorized(http.get(path));
+    });
+
+    it('rejects a revoked session', async () => {
+      await fixture.store.revokeSession(fixture.issued.sessionId);
+      const http = await start();
+      await expectUnauthorized(http.get(path));
+    });
+
+    it('authenticates a valid session and returns sanitized 503 without an eligibility provider', async () => {
+      const http = await start(false);
+      const findActive = jest.mocked(fixture.store.findActive);
+      findActive.mockClear();
+
+      const response = await http
+        .get(path)
+        .expect('Cache-Control', 'no-store')
+        .expect('Content-Type', /application\/problem\+json/)
+        .expect(503, unavailableProblem);
+
+      expect(findActive).toHaveBeenCalledTimes(1);
+      expect(execute).toHaveBeenCalledTimes(1);
+      expect(execute).toHaveBeenCalledWith(village);
+      expect(findActive.mock.invocationCallOrder[0]).toBeLessThan(
+        execute.mock.invocationCallOrder[0],
+      );
+      expect(response.body).not.toHaveProperty('items');
+      expect(listCandidateIds).not.toHaveBeenCalled();
+      expect(readEligible).not.toHaveBeenCalled();
+    });
   });
 
   it('returns 503 when Village eligibility cannot be resolved', async () => {
@@ -411,6 +617,7 @@ describe('fixture-only Population history HTTP collection', () => {
     'record',
     'populationCount',
     'referencePeriod',
+    'populationValueKind',
     'sourceUseRights',
     'disclosureRights',
   ] as const)(
