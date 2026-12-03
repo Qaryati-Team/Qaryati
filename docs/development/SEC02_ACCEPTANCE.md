@@ -1,10 +1,12 @@
 # SEC-02 acceptance for Issue #70
 
 The approved baseline for the combined PostgreSQL verification is
-[`884f1fe74f73a6e41f1e278007e0aefca62c3e1c`](https://github.com/Qaryati-Team/Qaryati/commit/884f1fe74f73a6e41f1e278007e0aefca62c3e1c).
-This baseline includes the guarded Knowledge Citation HTTP boundary from
-[PR #159](https://github.com/Qaryati-Team/Qaryati/pull/159) and the Controlled
-Retirement application tests from [PR #160](https://github.com/Qaryati-Team/Qaryati/pull/160).
+[`02ac8fdbd08c3e7825b435dacfd75ace5fb280a6`](https://github.com/Qaryati-Team/Qaryati/commit/02ac8fdbd08c3e7825b435dacfd75ace5fb280a6).
+This baseline includes guarded Knowledge Citation HTTP [#159](https://github.com/Qaryati-Team/Qaryati/pull/159),
+Controlled Retirement regressions [#160](https://github.com/Qaryati-Team/Qaryati/pull/160),
+Population projection semantics [#162](https://github.com/Qaryati-Team/Qaryati/pull/162),
+Population History authentication [#164](https://github.com/Qaryati-Team/Qaryati/pull/164)
+and Knowledge detail projection privacy [#165](https://github.com/Qaryati-Team/Qaryati/pull/165).
 It includes the [#154 Source-use handoff merge](https://github.com/Qaryati-Team/Qaryati/pull/154)
 at `9591196c1643a33a56a264bdf3013ee6a66fa826`.
 The [Project Lead's Issue #70 decision](https://github.com/Qaryati-Team/Qaryati/issues/70#issuecomment-7354850764)
@@ -87,14 +89,21 @@ persisted Audit and receipt integrity review to Member 4.
   Member 4's independent persisted Audit and receipt integrity confirmation
   remains a prerequisite for combined acceptance. Keep Issue #70 open and
   preserve parent #26's existing acceptance history.
+  The final [Population course disposition](https://github.com/Qaryati-Team/Qaryati/issues/27#issuecomment-7375406543)
+  keeps real-data U02/D15 unapproved and U04 restricted to internal research.
+  The final [Knowledge course disposition](https://github.com/Qaryati-Team/Qaryati/issues/28#issuecomment-7375408121)
+  keeps operational authority and runtime composition blocked.
 
 ## Combined local verification
 
 The combined tests originated in `32ddc5a31a6d78df0908ab5584c3bb464d42a2b3`.
-Local synchronization checks used `e22ba7d9c28b34fe7a545a7275420d112e7743a3`,
-which brings approved main into the existing PR branch. The CI gate retains all
-76 reservation cases, requires the 18 named combined regressions, and retains
-the upstream Knowledge Citation HTTP suite and its required regression names.
+Local verification used `bb7491df3c5aaaa7026826e75efff02d4ada3221`,
+which brings approved `main` into the existing PR branch and preserves the prior
+PR head `a4e4a2e9797ea8719b30dfd96bbe7fa79ef01b95` as its first parent. The CI
+gate retains all 76 reservation cases, requires the 18 named combined regressions,
+and retains the upstream Knowledge Citation HTTP suite and its required regression
+names. The synchronized Population and Knowledge regressions run in the full
+Jest, general PostgreSQL and dedicated PostgreSQL suites listed below.
 PostgreSQL 18.7 ran in a disposable container with a private loopback network,
 no published ports, and temporary database storage. The CI database and role
 checks ran before the suites. The dedicated CI report verifiers checked
@@ -104,7 +113,10 @@ Typecheck, build, ESLint, repository formatting and Git whitespace checks passed
 
 | Local test group | Executed | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: | ---: |
-| Full Jest (64 suites) | 2,232 | 2,232 | 0 | 0 |
+| Full Jest (64 suites) | 2,251 | 2,251 | 0 | 0 |
+| Population History collection HTTP (included in full Jest) | 44 | 44 | 0 | 0 |
+| Population History query and projection (included in full Jest) | 21 | 21 | 0 | 0 |
+| Knowledge Read HTTP and projection privacy (included in full Jest) | 26 | 26 | 0 | 0 |
 | Dedicated SEC-02 PostgreSQL (ten suites) | 231 | 231 | 0 | 0 |
 | Knowledge Citation HTTP from PR #159 (included in the 231 above) | 16 | 16 | 0 | 0 |
 | Native initial Citation (included in the 231 above) | 27 | 27 | 0 | 0 |
@@ -116,16 +128,31 @@ Typecheck, build, ESLint, repository formatting and Git whitespace checks passed
 | Knowledge Create HTTP PostgreSQL | 15 | 15 | 0 | 0 |
 | Village Read PostgreSQL | 8 | 8 | 0 | 0 |
 | **Dedicated PostgreSQL total (15 suites)** | **359** | **359** | **0** | **0** |
-| Selected Identity, Village Audit and Population D11 PostgreSQL (three suites) | 44 | 44 | 0 | 0 |
+| General PostgreSQL (15 enabled suites out of 36) | 270 | 270 | 0 | 436 |
+| Population persistence and projection (included in general PostgreSQL) | 27 | 27 | 0 | 0 |
+| Identity, Village Audit and Population D11 (included in general PostgreSQL) | 44 | 44 | 0 | 0 |
+| Additional opt-in Citation and Knowledge PostgreSQL (seven suites) | 111 | 111 | 0 | 0 |
 
 The backend dedicated job accounts for 351 passes, and the separate Village
-Read job accounts for the other eight.
+Read job accounts for the other eight. The general run follows the standard
+CI opt-ins. Its 436 skips each ran in a dedicated or additional opt-in run.
+Matching test paths and names across runs verified that all 706 distinct
+PostgreSQL cases passed at least once across all 36 suites.
 
 The [updated PR](https://github.com/Qaryati-Team/Qaryati/pull/158) tracks hosted
-checks and Member 4's independent review of persisted D11 Audit and PA-08 receipt
-integrity. Member 4's confirmation is still required for combined acceptance.
+checks for the published head and Member 4's independent review of persisted D11
+Audit and PA-08 receipt integrity. The review must confirm exact Citation event,
+evidence head, actor, Source, Village and Observation binding, plus commit and
+rollback of both typed Audit writes and reservation consumption within the
+owning transaction, including when a required participant failure is caught.
+The [Project Lead's review clarification](https://github.com/Qaryati-Team/Qaryati/pull/158#issuecomment-7373113916)
+requires current-base hosted CI and this independent confirmation before approval.
 
 ## Prior verification
+
+The [previous synchronization report](https://github.com/Qaryati-Team/Qaryati/pull/158#issuecomment-7369984316)
+recorded 2,232 local Jest passes, 359 dedicated PostgreSQL passes and 44 additional
+Identity and Audit PostgreSQL passes at the `884f1fe` baseline.
 
 The [Project Lead's pre-synchronization review](https://github.com/Qaryati-Team/Qaryati/pull/158#issuecomment-7368577171)
 recorded hosted evidence for `5bb5538da08fbde9dd6763f9aa6073738dd6ddf5`.
