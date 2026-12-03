@@ -54,6 +54,7 @@ import { InitialPopulationUnitOfWork } from '../src/modules/population/infrastru
 import { PolicyPopulationAuthorization } from '../src/modules/population/infrastructure/population-policy.adapter';
 import {
   POPULATION_ENTITIES,
+  PopulationInitialRevision1800000000000,
   TypeOrmPopulationObservationRepository,
 } from '../src/modules/population/infrastructure/persistence';
 import type { CitationSourceUseBinding } from '../src/modules/sources/application/citation-source-use.ports';
@@ -179,6 +180,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         PopulationD11Audit1795820000000,
         PopulationReservation1795900000000,
         PopulationReservationD11Audit1795920000000,
+        PopulationInitialRevision1800000000000,
       ],
       extra: {
         options: `-c search_path=${schema}`,
@@ -614,8 +616,8 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         },
       },
     });
-    const admit = (reserved: ReservedPopulationTarget) =>
-      handler.executeReserved(command, recipient.context, reserved);
+    const admit = (reserved: ReservedPopulationTarget, input = command) =>
+      handler.executeReserved(input, recipient.context, reserved);
     const binding = (reserved: ReservedPopulationTarget) =>
       Object.freeze({
         ...reserved,
@@ -648,6 +650,16 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         grant: string;
         grantRevoked: boolean;
         observation: boolean;
+        revision: {
+          number: number;
+          count: string;
+          periodState: string;
+          periodValue: string | null;
+          periodPrecision: string | null;
+          recordedAt: string;
+          recordedAtPreserved: boolean;
+        } | null;
+        revisionHead: number | null;
         head: string | null;
         citation: string | null;
         audit: number;
@@ -656,6 +668,15 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     >(
       `SELECT r.state, r.grant_id AS grant, g.revoked AS "grantRevoked",
       EXISTS (SELECT 1 FROM population_observation WHERE id = r.observation_id) AS observation,
+      (SELECT jsonb_build_object(
+         'number', rev.revision_number, 'count', rev.population_count::text,
+         'periodState', rev.reference_period_state, 'periodValue', rev.reference_period_value,
+         'periodPrecision', rev.reference_period_precision,
+         'recordedAt', to_char(rev.recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+         'recordedAtPreserved', rev.recorded_at = o.recorded_at)
+       FROM population_revision rev LEFT JOIN population_observation o ON o.id = rev.observation_id
+       WHERE rev.observation_id = r.observation_id) AS revision,
+      (SELECT h.revision_number FROM population_revision_head h WHERE h.observation_id = r.observation_id) AS "revisionHead",
       (SELECT h.evidence_version FROM population_citation_head h WHERE h.observation_id = r.observation_id) AS head,
       (SELECT e.event_id FROM population_citation_event e WHERE e.observation_id = r.observation_id) AS citation,
       (SELECT count(*)::int FROM population_d11_audit_event a
@@ -673,6 +694,8 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     state: 'available',
     grantRevoked: false,
     observation: false,
+    revision: null,
+    revisionHead: null,
     head: null,
     citation: null,
     audit: 0,
@@ -749,15 +772,31 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
 
   it('commits the original grant, observation, heads, distinct real D11 events and exact consumption once', async () => {
     const consumption = hold('consumption');
+    const count = '900719925474099312345678901';
+    let staged: Awaited<ReturnType<typeof state>> | undefined;
     const f = await fixture({
       realD11Audit: true,
       nativeCitation: true,
-      auditHook: consumption.auditHook,
+      async auditHook(event, tx) {
+        if (event.operation !== 'consumption') return;
+        const manager = work.manager(tx);
+        expect(manager.queryRunner?.isTransactionActive).toBe(true);
+        staged = await state(event, manager);
+        await consumption.auditHook(event, tx);
+      },
     });
     const reserved = await f.issue();
     const original = await state(reserved);
     expect(original).toMatchObject(available);
-    const admission = f.admit(reserved);
+    const admission = f.admit(reserved, {
+      ...command,
+      count,
+      referencePeriod: {
+        state: 'known',
+        value: '2024-02-29',
+        precision: PopulationReferencePeriodPrecision.Day,
+      },
+    });
     let settled = false;
     void admission.then(
       () => {
@@ -770,6 +809,23 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     let receipt: Awaited<typeof admission>;
     try {
       await bounded(consumption.entered.promise);
+      expect(staged).toMatchObject({
+        state: 'consumed',
+        observation: true,
+        revision: {
+          number: 1,
+          count,
+          periodState: 'known',
+          periodValue: '2024-02-29',
+          periodPrecision: 'day',
+          recordedAt: expect.stringMatching(/\.\d{6}Z$/),
+          recordedAtPreserved: true,
+        },
+        revisionHead: 1,
+        head: '1',
+        citation: expect.any(String),
+        audit: 2,
+      });
       expect(await state(reserved)).toEqual(original);
       expect(await lifecycleActions(reserved.reservationId)).toEqual([
         'PopulationReservationGrantAssigned',
@@ -785,6 +841,8 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       grant: original.grant,
       grantRevoked: false,
       observation: true,
+      revision: staged?.revision,
+      revisionHead: 1,
       head: '1',
       citation: receipt.citation.eventId,
       audit: 2,
@@ -1671,6 +1729,9 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     expect(DATABASE_MIGRATIONS).not.toContain(
       PopulationReservation1795900000000,
     );
+    expect(DATABASE_MIGRATIONS).not.toContain(
+      PopulationInitialRevision1800000000000,
+    );
     const f = await fixture();
     const reserved = await f.issue();
     const { grant } = await state(reserved);
@@ -1848,7 +1909,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
     'rolls back every composed effect on %s after business writes',
     async (kind) => {
       let live = true;
-      let stagedEvidence: unknown;
+      let stagedEvidence: Awaited<ReturnType<typeof state>> | undefined;
       let stagedLifecycle: string[] | undefined;
       let injected = false;
       let finalSqlCode: unknown;
@@ -1863,16 +1924,7 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
         auditHook: async (event, tx) => {
           if (event.operation !== 'consumption') return;
           const manager = work.manager(tx);
-          const [staged] = await manager.query<
-            { observation: boolean; head: boolean; d11: number }[]
-          >(
-            `SELECT EXISTS(SELECT 1 FROM population_observation WHERE id=$1) AS observation,
-            EXISTS(SELECT 1 FROM population_citation_head WHERE observation_id=$1 AND evidence_version=1) AS head,
-            (SELECT count(*)::int FROM population_d11_audit_event a WHERE a.observation_id=$1 OR a.citation_event_id IN
-              (SELECT ev.event_id FROM population_citation_event ev WHERE ev.observation_id=$1)) AS d11`,
-            [event.target.observationId.value],
-          );
-          stagedEvidence = staged;
+          stagedEvidence = await state(event, manager);
           stagedLifecycle = await lifecycleActions(
             event.reservationId,
             manager,
@@ -1919,7 +1971,15 @@ describePg('Member 1 Population reservations on PostgreSQL', () => {
       await expect(f.admit(reserved)).rejects.toMatchObject({
         outcome: 'unavailable',
       });
-      expect(stagedEvidence).toEqual({ observation: true, head: true, d11: 2 });
+      expect(stagedEvidence).toMatchObject({
+        state: 'consumed',
+        observation: true,
+        revision: { number: 1, recordedAtPreserved: true },
+        revisionHead: 1,
+        head: '1',
+        citation: expect.any(String),
+        audit: 2,
+      });
       expect(stagedLifecycle).toEqual([
         'PopulationReservationConsumed',
         'PopulationReservationGrantAssigned',
