@@ -198,8 +198,8 @@ describe('internal Population history queries', () => {
             state: PopulationReferencePeriodState.Known,
             value: '1945',
             precision: PopulationReferencePeriodPrecision.Year,
-            qualifier: PopulationReferencePeriodQualifier.MidYear,
           },
+          referencePeriodQualifier: PopulationReferencePeriodQualifier.MidYear,
         },
       ],
     });
