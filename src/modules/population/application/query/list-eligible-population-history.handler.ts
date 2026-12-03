@@ -2,6 +2,7 @@ import { VillageId } from '../../../village/domain';
 import {
   PopulationObservationId,
   PopulationReferencePeriod,
+  PopulationReferencePeriodQualifier,
   PopulationValueKind,
 } from '../../domain';
 
@@ -28,6 +29,7 @@ export interface EligiblePopulationHistoryItem {
   readonly populationCount: string;
   readonly populationValueKind?: PopulationValueKind;
   readonly referencePeriod: PopulationReferencePeriod;
+  readonly referencePeriodQualifier?: PopulationReferencePeriodQualifier;
 }
 
 export interface PopulationHistoryCandidateRepository {
