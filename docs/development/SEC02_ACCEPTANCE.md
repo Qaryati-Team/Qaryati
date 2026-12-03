@@ -21,14 +21,14 @@ persisted Audit and receipt integrity review to Member 4.
 | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Agree on transaction ownership, expiry, revocation, commit uncertainty and rollback   | [Identity transaction contract](IDENTITY_ACCESS.md#transaction-consistency-and-remaining-joint-decisions), [bounded POP-02 approval](https://github.com/Qaryati-Team/Qaryati/issues/71#issuecomment-7216124211), and [lifecycle ordering](https://github.com/Qaryati-Team/Qaryati/issues/71#issuecomment-7226469825) | The combined case exercises the approved handoff and original decision expiry and revocation.                              |
 | Harden protected CreateVillage                                                        | `village-http.integration.ts`, `audit.integration.ts` exercise the existing Identity, Village and typed Audit composition.                                                                                                                                                                                           | Covered                                                                                                           |
-| Wire available scoped host adapters                                                   | `population-authorization.integration.ts` covers [#106](https://github.com/Qaryati-Team/Qaryati/pull/106). `population-reservation.integration.ts` composes native Citation, reservation, protected evidence, PA-08 and both Audit providers.                                                                                                   | Verified locally for the isolated combined host. Member 4 review is pending.                                          |
+| Wire available scoped host adapters                                                   | `population-authorization.integration.ts` covers [#106](https://github.com/Qaryati-Team/Qaryati/pull/106). `population-reservation.integration.ts` composes native Citation, reservation, protected evidence, PA-08 and both Audit providers.                                                                                                   | Verified for the isolated combined host; Member 4 independent review [APPROVED on final head](https://github.com/Qaryati-Team/Qaryati/pull/158#pullrequestreview-6176843132).                                          |
 | Require real Audit and fail closed on failure                                         | `audit.integration.ts`, `population-d11-audit.integration.ts`, and `population-reservation.integration.ts` exercise typed Audit and rollback.                                                                                                                                                                        | Covered for these hosts                                                                                           |
 | Trace executable host evidence to PM, PA and ST                                       | [Coverage limits and traceability](IDENTITY_ACCESS.md#executable-validation-and-coverage-limits). `identity.spec.ts` and #94 cover the permission matrix at the policy layer.                                                                                                                                        | Covered for these hosts                                                                                           |
 | Record provisioning and disclosure gates                                              | [Identity runtime boundaries](IDENTITY_ACCESS.md#runtime-boundaries) and the [D15/U02 disposition](https://github.com/Qaryati-Team/Qaryati/issues/27#issuecomment-7346440586)                                                                                                                                        | Covered                                                                                                           |
 | Exercise security negatives                                                           | `identity.spec.ts`, `identity-http.spec.ts`, `audit.integration.ts`, `population-authorization.integration.ts`, and `population-reservation.integration.ts` cover forgery, scope, revocation, expiry and required Audit failures.                                                                                    | Covered                                                                                                           |
 | Prove PostgreSQL ordering, expiry, owner closure and atomic rollback                  | `audit.integration.ts` covers owner closure and lost commit acknowledgement without replay. `population-reservation.integration.ts` covers revocation and consumption ordering and rollback with the real native Citation and protected-evidence path.                                                                                      | Covered for these hosts                                                                                           |
 | Keep one transaction and avoid independent Audit commits, provisioning and disclosure | The Audit and reservation suites verify transaction ownership and visibility. The reservation success case checks from another connection before releasing the admission.                                                                                                                                            | Covered for these hosts                                                                                           |
-| Run the checks and report exact evidence                                              | See verification below and the hosted results in the PR description.                                                                                                                                                                                                                                                 | Local results below. Independent review is pending. |
+| Run the checks and report exact evidence                                              | See verification below and the hosted results in the PR description.                                                                                                                                                                                                                                                 | Local and hosted evidence below; Member 4 independent review completed on the integrated head. |
 | Preserve parent #26 acceptance history                                                | Parent #26 was administratively closed with outstanding documented criteria.                                                                                                                                                                                                                                         | Covered                                                                                                           |
 
 ## PostgreSQL coverage and runtime boundaries
@@ -102,9 +102,10 @@ persisted Audit and receipt integrity review to Member 4.
   and protected-read rights, and U02 public classification remain pending.
   Production PA-08 also requires the authorized assessor disposition and
   durable Citation-to-evidence-version linkage. PA-07 stays outside this scope.
-  Member 4's independent persisted Audit and receipt integrity confirmation
-  remains a prerequisite for combined acceptance. Keep Issue #70 open and
-  preserve parent #26's existing acceptance history.
+  Member 4's independent persisted Audit and receipt integrity review is
+  [COMPLETE for the bounded synthetic combined test composition](https://github.com/Qaryati-Team/Qaryati/pull/158#pullrequestreview-6176843132).
+  This does not remove the operational authorization, real-source or runtime
+  blockers. Keep Issue #70 open and preserve parent #26's acceptance history.
   The final [Population course disposition](https://github.com/Qaryati-Team/Qaryati/issues/27#issuecomment-7375406543)
   keeps real-data U02/D15 unapproved and U04 restricted to internal research.
   The final [Knowledge course disposition](https://github.com/Qaryati-Team/Qaryati/issues/28#issuecomment-7375408121)
@@ -157,17 +158,19 @@ CI opt-ins. Its 436 skips each ran in a dedicated or additional opt-in run.
 Matching test paths and names across runs verified that all 714 distinct
 PostgreSQL cases passed at least once across all 36 suites.
 
-The [updated PR](https://github.com/Qaryati-Team/Qaryati/pull/158) tracks hosted
-checks for the published head and Member 4's independent review of persisted D11
-Audit and PA-08 receipt integrity. The review must confirm exact Citation event,
-evidence head, actor, Source, Village and Observation binding, plus commit and
-rollback of both typed Audit writes, reservation consumption, Revision 1 and
-the revision head within the owning transaction, including when a required
-participant failure is caught. The Project Lead requires current-base hosted CI
-and independent confirmation on the integrated head before acceptance.
-[Project Lead coordination](https://github.com/Qaryati-Team/Qaryati/pull/158#issuecomment-7379812737) ·
-[Project Lead re-review](https://github.com/Qaryati-Team/Qaryati/pull/158#pullrequestreview-6176381368) ·
-[Member 4 checkpoint on the previous head](https://github.com/Qaryati-Team/Qaryati/pull/158#pullrequestreview-6176519255)
+[PR #158](https://github.com/Qaryati-Team/Qaryati/pull/158) is **MERGED** after
+current-base hosted verification and Member 4's [independent APPROVED review](https://github.com/Qaryati-Team/Qaryati/pull/158#pullrequestreview-6176843132)
+on exact head `1dd30bee604dfa7afc6e9a5404a0f487ab744e6b` against
+approved baseline `889ec7f515265e56663d90d8d0aebe1f32fcda12`.
+The review confirms the persisted PA-08 receipt's Citation event, evidence head,
+actor, Source, Village and Observation binding, plus owning-transaction
+commit/rollback of both typed D11 Audit writes, reservation consumption,
+Revision 1 and its current head, including caught required failures.
+The [Project Lead's post-merge checkpoint](https://github.com/Qaryati-Team/Qaryati/issues/70#issuecomment-7389769999)
+confirms the accepted test-only scope and requires this documentation update.
+The review and merge do **not** establish operational U01/U02/U04 authority,
+production source rights, actual runtime activation or full Issue #70 acceptance.
+[Historical Member 4 checkpoint](https://github.com/Qaryati-Team/Qaryati/pull/158#pullrequestreview-6176519255)
 
 ## Prior verification
 
