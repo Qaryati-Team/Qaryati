@@ -2,6 +2,7 @@ import { VillageId } from '../../../village/domain';
 import {
   PopulationObservationId,
   PopulationReferencePeriod,
+  PopulationReferencePeriodPrecision,
   PopulationReferencePeriodQualifier,
   PopulationValueKind,
 } from '../../domain';
@@ -66,6 +67,27 @@ function observationDecisions(
   ];
 }
 
+function hasValidProjectionMetadata({
+  populationValueKind,
+  referencePeriod,
+  referencePeriodQualifier,
+}: EligiblePopulationHistoryItem): boolean {
+  if (
+    populationValueKind !== undefined &&
+    !Object.values(PopulationValueKind).includes(populationValueKind)
+  ) {
+    return false;
+  }
+
+  return (
+    referencePeriodQualifier === undefined ||
+    (referencePeriodQualifier === PopulationReferencePeriodQualifier.MidYear &&
+      PopulationReferencePeriod.isFactoryCreated(referencePeriod) &&
+      referencePeriod.isKnown &&
+      referencePeriod.precision === PopulationReferencePeriodPrecision.Year)
+  );
+}
+
 export class ListEligiblePopulationHistoryHandler {
   constructor(
     private readonly repository: PopulationHistoryCandidateRepository,
@@ -122,6 +144,9 @@ export class ListEligiblePopulationHistoryHandler {
         if (decisions.some((decision) => decision !== 'eligible')) {
           return { status: 'unavailable' };
         }
+      }
+      if (!items.every(hasValidProjectionMetadata)) {
+        return { status: 'unavailable' };
       }
       return { status: 'found', items };
     } catch {

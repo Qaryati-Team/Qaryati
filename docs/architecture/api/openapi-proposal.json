@@ -3081,7 +3081,17 @@
                         }
                       },
                       "required": ["state", "value", "precision"],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "if": {
+                        "required": ["qualifier"]
+                      },
+                      "then": {
+                        "properties": {
+                          "precision": {
+                            "const": "year"
+                          }
+                        }
+                      }
                     },
                     {
                       "type": "object",

@@ -263,6 +263,79 @@ describe('fixture-only Population history HTTP collection', () => {
     });
   });
 
+  it.each([
+    [
+      'mid-year with month precision',
+      {
+        referencePeriod: PopulationReferencePeriod.known({
+          value: '2024-06',
+          precision: PopulationReferencePeriodPrecision.Month,
+        }),
+      },
+    ],
+    [
+      'mid-year with day precision',
+      {
+        referencePeriod: PopulationReferencePeriod.known({
+          value: '2024-06-30',
+          precision: PopulationReferencePeriodPrecision.Day,
+        }),
+      },
+    ],
+    [
+      'mid-year with an unknown reference period',
+      { referencePeriod: PopulationReferencePeriod.unknown() },
+    ],
+    [
+      'mid-year with a reference period not created by the factory',
+      {
+        referencePeriod: {
+          ...knownYear,
+          isKnown: true,
+        } as PopulationReferencePeriod,
+      },
+    ],
+    [
+      'an invalid value kind',
+      { populationValueKind: 'forecast' as PopulationValueKind },
+    ],
+    [
+      'an invalid qualifier',
+      {
+        referencePeriodQualifier:
+          'end-year' as PopulationReferencePeriodQualifier,
+      },
+    ],
+  ] as const)('returns 503 for %s', async (_scenario, metadata) => {
+    readEligible.mockResolvedValueOnce([{ ...projection, ...metadata }]);
+
+    const http = await start();
+    await http
+      .get(path)
+      .expect('Cache-Control', 'no-store')
+      .expect('Content-Type', /problem\+json/)
+      .expect(503, unavailableProblem);
+  });
+
+  it('returns 503 without partial items when one of two projections has invalid metadata', async () => {
+    const secondId = PopulationObservationId.from('second-fixture');
+    listCandidateIds.mockResolvedValueOnce([id, secondId]);
+    readEligible.mockResolvedValueOnce([
+      projection,
+      {
+        ...projection,
+        referencePeriod: PopulationReferencePeriod.unknown(),
+      },
+    ]);
+
+    const http = await start();
+    await http
+      .get(path)
+      .expect('Cache-Control', 'no-store')
+      .expect('Content-Type', /problem\+json/)
+      .expect(503, unavailableProblem);
+  });
+
   it('returns an empty collection for an eligible Village with no observations', async () => {
     listCandidateIds.mockResolvedValue([]);
     const http = await start();
