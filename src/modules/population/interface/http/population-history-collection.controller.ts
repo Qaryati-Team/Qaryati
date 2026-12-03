@@ -16,6 +16,8 @@ export class PopulationHistoryCollectionController {
   constructor(private readonly history: ListEligiblePopulationHistoryHandler) {}
 
   @Get()
+  // Fixture-only bypass: this controller is not registered in AppModule.
+  // Remove it before any authenticated runtime composition.
   @PublicRoute()
   @Header('Cache-Control', 'no-store')
   async list(
