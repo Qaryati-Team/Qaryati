@@ -1,7 +1,10 @@
 # SEC-02 acceptance for Issue #70
 
 The approved baseline for the combined PostgreSQL verification is
-[`f07259aad81250e55bc1e3250cf8878691cd6083`](https://github.com/Qaryati-Team/Qaryati/commit/f07259aad81250e55bc1e3250cf8878691cd6083).
+[`884f1fe74f73a6e41f1e278007e0aefca62c3e1c`](https://github.com/Qaryati-Team/Qaryati/commit/884f1fe74f73a6e41f1e278007e0aefca62c3e1c).
+This baseline includes the guarded Knowledge Citation HTTP boundary from
+[PR #159](https://github.com/Qaryati-Team/Qaryati/pull/159) and the Controlled
+Retirement application tests from [PR #160](https://github.com/Qaryati-Team/Qaryati/pull/160).
 It includes the [#154 Source-use handoff merge](https://github.com/Qaryati-Team/Qaryati/pull/154)
 at `9591196c1643a33a56a264bdf3013ee6a66fa826`.
 The [Project Lead's Issue #70 decision](https://github.com/Qaryati-Team/Qaryati/issues/70#issuecomment-7354850764)
@@ -87,7 +90,11 @@ persisted Audit and receipt integrity review to Member 4.
 
 ## Combined local verification
 
-Implementation commit `32ddc5a31a6d78df0908ab5584c3bb464d42a2b3`.
+The combined tests originated in `32ddc5a31a6d78df0908ab5584c3bb464d42a2b3`.
+Local synchronization checks used `e22ba7d9c28b34fe7a545a7275420d112e7743a3`,
+which brings approved main into the existing PR branch. The CI gate retains all
+76 reservation cases, requires the 18 named combined regressions, and retains
+the upstream Knowledge Citation HTTP suite and its required regression names.
 PostgreSQL 18.7 ran in a disposable container with a private loopback network,
 no published ports, and temporary database storage. The CI database and role
 checks ran before the suites. The dedicated CI report verifiers checked
@@ -97,24 +104,33 @@ Typecheck, build, ESLint, repository formatting and Git whitespace checks passed
 
 | Local test group | Executed | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: | ---: |
-| Full Jest (61 suites) | 2,183 | 2,183 | 0 | 0 |
-| Dedicated SEC-02 PostgreSQL (nine suites) | 215 | 215 | 0 | 0 |
-| Native initial Citation (included in the 215 above) | 27 | 27 | 0 | 0 |
-| Protected evidence (included in the 215 above) | 20 | 20 | 0 | 0 |
+| Full Jest (64 suites) | 2,232 | 2,232 | 0 | 0 |
+| Dedicated SEC-02 PostgreSQL (ten suites) | 231 | 231 | 0 | 0 |
+| Knowledge Citation HTTP from PR #159 (included in the 231 above) | 16 | 16 | 0 | 0 |
+| Native initial Citation (included in the 231 above) | 27 | 27 | 0 | 0 |
+| Protected evidence (included in the 231 above) | 20 | 20 | 0 | 0 |
 | Full Population reservation PostgreSQL | 76 | 76 | 0 | 0 |
-| Combined cases, separately name-filtered from the reservation suite | 18 | 18 | 0 | 58 filtered out |
+| Combined regressions (included in the 76 above) | 18 | 18 | 0 | 0 |
 | Initial Population admission PostgreSQL | 16 | 16 | 0 | 0 |
 | Knowledge Read HTTP PostgreSQL | 13 | 13 | 0 | 0 |
 | Knowledge Create HTTP PostgreSQL | 15 | 15 | 0 | 0 |
 | Village Read PostgreSQL | 8 | 8 | 0 | 0 |
-| **Dedicated PostgreSQL total (14 suites)** | **343** | **343** | **0** | **0** |
+| **Dedicated PostgreSQL total (15 suites)** | **359** | **359** | **0** | **0** |
 | Selected Identity, Village Audit and Population D11 PostgreSQL (three suites) | 44 | 44 | 0 | 0 |
 
-The final counts follow correction of SQL-trace assertions and local runner
-configuration for the existing schema opt-ins and loopback test sockets.
-Exact-head GitHub Actions and Member 4's independent review remain pending.
+The backend dedicated job accounts for 351 passes, and the separate Village
+Read job accounts for the other eight.
+
+The [updated PR](https://github.com/Qaryati-Team/Qaryati/pull/158) tracks hosted
+checks and Member 4's independent review of persisted D11 Audit and PA-08 receipt
+integrity. Member 4's confirmation is still required for combined acceptance.
 
 ## Prior verification
+
+The [Project Lead's pre-synchronization review](https://github.com/Qaryati-Team/Qaryati/pull/158#issuecomment-7368577171)
+recorded hosted evidence for `5bb5538da08fbde9dd6763f9aa6073738dd6ddf5`.
+That checkpoint recorded 2,186 Jest passes, 76 reservation passes, 215 SEC-02
+passes and 270 general integration passes with 420 general integration skips.
 
 The [#149 hosted backend run](https://github.com/Qaryati-Team/Qaryati/actions/runs/46884530157)
 and [Village read run](https://github.com/Qaryati-Team/Qaryati/actions/runs/46884530133)
