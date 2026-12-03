@@ -234,6 +234,50 @@ describe('Controlled Retirement application with synthetic T_C authority', () =>
     expect(f.commits).not.toHaveBeenCalled();
   });
 
+  it('blocks protected retirement target reads without transaction participation', async () => {
+    const f = await fixture();
+    f.participation.verify.mockResolvedValue(false);
+    expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
+      status: 'unavailable',
+    });
+    expect(f.targets.loadLocked).not.toHaveBeenCalled();
+    expect(f.writer.markRetired).not.toHaveBeenCalled();
+    expect(f.audit.append).not.toHaveBeenCalled();
+    expect(f.commits).not.toHaveBeenCalled();
+  });
+
+  it('rolls back staged retirement if participation is lost after Audit', async () => {
+    const f = await fixture();
+    f.audit.append.mockImplementation(async () => {
+      f.participation.verify.mockResolvedValue(false);
+    });
+    expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
+      status: 'unavailable',
+    });
+    expect(f.writer.markRetired).toHaveBeenCalledTimes(1);
+    expect(f.audit.append).toHaveBeenCalledTimes(1);
+    expect(f.commits).not.toHaveBeenCalled();
+  });
+
+  it('rolls back if the target claim changes after mandatory Audit', async () => {
+    const f = await fixture();
+    f.audit.append.mockImplementation(async () => {
+      f.targets.loadLocked.mockResolvedValue({
+        status: 'current',
+        target: {
+          ...f.subject,
+          claimId: KnowledgeClaimId.from('knowledge::synthetic/foreign'),
+        },
+      });
+    });
+    expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
+      status: 'unavailable',
+    });
+    expect(f.writer.markRetired).toHaveBeenCalledTimes(1);
+    expect(f.audit.append).toHaveBeenCalledTimes(1);
+    expect(f.commits).not.toHaveBeenCalled();
+  });
+
   it('rolls back if T_C is revoked after the required audit', async () => {
     const f = await fixture();
     f.audit.append.mockImplementation(async () => {
