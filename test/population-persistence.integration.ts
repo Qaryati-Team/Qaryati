@@ -39,6 +39,9 @@ import {
 import { PopulationObservationMapper } from '../src/modules/population/infrastructure/persistence/population-observation.mapper';
 import { PopulationSuccessorRevision1800010000000 } from '../src/modules/population/infrastructure/persistence/population-successor-revision.migration';
 import { TypeOrmPopulationSuccessorRepository } from '../src/modules/population/infrastructure/persistence/typeorm-population-successor.repository';
+import { PopulationCorrectionHost } from '../src/modules/population/infrastructure/population-correction-host';
+import { PolicyPopulationAuthorization } from '../src/modules/population/infrastructure/population-policy.adapter';
+import { SourceId } from '../src/modules/sources/domain';
 import { citationPolicyRequest } from '../src/modules/sources/infrastructure/citation-identity-policy';
 import { TypeOrmPopulationQueryRepository } from '../src/modules/population/infrastructure/persistence/query/typeorm-population-query.repository';
 import { TypeOrmPopulationHistoryCandidateRepository } from '../src/modules/population/infrastructure/persistence/query/typeorm-population-history-candidate.repository';
@@ -1069,7 +1072,6 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
         const authenticated = await auth.authenticate(`Bearer ${issued.token}`);
         if (authenticated.status !== 'authenticated')
           throw new Error('Synthetic authentication failed.');
-        const { principal } = authenticated;
         const grants = source.getRepository(AuthorityEntity);
         const grant = {
           principalId,
@@ -1085,10 +1087,65 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
           informationType: 'Population Information',
           scope: { kind: 'village', villageId: VILLAGE },
         });
-        const repo = new TypeOrmPopulationSuccessorRepository(
-          work,
-          new PolicyDecision(auth, iam, work),
-        );
+        const repo = new TypeOrmPopulationSuccessorRepository(work);
+        const policy = new PolicyDecision(auth, iam, work);
+        const correctionSource = SourceId.from('synthetic-correction-source');
+        const runCorrection = (
+          observation: ReturnType<typeof PopulationObservationMapper.toDomain>,
+          expected: number,
+          afterStage?: (tx: TransactionContext) => Promise<void>,
+          caughtOutcome?: 'stale' | 'unchanged' | 'indeterminate',
+        ) =>
+          new PopulationCorrectionHost(
+            work,
+            auth,
+            new PolicyPopulationAuthorization(policy),
+            {
+              async prepare(request, tx) {
+                const { id, villageId } = request.candidate;
+                const decision = await policy.evaluate(
+                  citationPolicyRequest({
+                    kind: 'population-observation',
+                    villageId,
+                    observationId: id,
+                  }),
+                  { principal: request.principal, transaction: tx },
+                );
+                if (decision.effect !== 'allow') return undefined;
+                // Source-use and Citation/Audit are fixture-only in this persistence suite.
+                return {
+                  request,
+                  expectedEvidenceVersion: 0,
+                  recheck: async () => true,
+                };
+              },
+            },
+            {
+              async stage(handle, binding, tx) {
+                if (!caughtOutcome) return repo.stage(handle, binding, tx);
+                const manager = work.manager(tx);
+                const before = await readHead(manager);
+                const history = await readHistory(manager);
+                await expect(
+                  repo.stage(handle, binding, tx),
+                ).rejects.toMatchObject({ outcome: caughtOutcome });
+                expect(await readHead(manager)).toEqual(before);
+                expect(await readHistory(manager)).toEqual(history);
+                return binding.plannedSuccessor;
+              },
+            },
+            {
+              append: async (_handle, _binding, tx) => {
+                await afterStage?.(tx);
+              },
+            },
+          ).execute(
+            observation,
+            correctionSource,
+            expected,
+            'Synthetic correction',
+            authenticated.context,
+          );
         const candidate = (
           count: string,
           overrides: Partial<
@@ -1111,9 +1168,9 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
             ...overrides,
           });
         const large = '900719925474099312345678901';
-        await expect(
-          work.run((tx) => repo.stage(candidate(large), 1, principal, tx)),
-        ).rejects.toMatchObject({ outcome: 'denied' });
+        await expect(runCorrection(candidate(large), 1)).rejects.toThrow(
+          'Correction preparation unavailable.',
+        );
         const { villageId } = candidate(large);
         await grants.insert({
           ...grant,
@@ -1168,27 +1225,18 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
         ] as const;
         for (const [outcome, observation] of refusals) {
           await expect(
-            work.run(async (tx) => {
-              await expect(
-                repo.stage(observation, 1, principal, tx),
-              ).rejects.toMatchObject({ outcome });
-              const manager = work.manager(tx);
-              expect(await readHead(manager)).toEqual([{ revision_number: 1 }]);
-              expect(await readHistory(manager)).toEqual(original);
-            }),
+            runCorrection(observation, 1, undefined, outcome),
           ).rejects.toThrow('Authorization denied.');
           expect(await readHead()).toEqual([{ revision_number: 1 }]);
           expect(await readHistory()).toEqual(original);
         }
         expect(
-          await work.run(async (tx) => {
-            const staged = await repo.stage(candidate(large), 1, principal, tx);
+          await runCorrection(candidate(large), 1, async (tx) => {
             expect(await readHead(work.manager(tx))).toEqual([
               { revision_number: 2 },
             ]);
             expect(await readHead()).toEqual([{ revision_number: 1 }]);
             expect(await readHistory()).toEqual(original);
-            return staged;
           }),
         ).toBe(2);
         expect(await readHead()).toEqual([{ revision_number: 2 }]);
@@ -1221,15 +1269,10 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
           ],
         });
         await expect(
-          work.run(async (tx) => {
-            await expect(
-              repo.stage(candidate('33'), 1, principal, tx),
-            ).rejects.toMatchObject({ outcome: 'stale' });
-          }),
+          runCorrection(candidate('33'), 1, undefined, 'stale'),
         ).rejects.toThrow('Authorization denied.');
         await expect(
-          work.run(async (tx) => {
-            await repo.stage(candidate('33'), 2, principal, tx);
+          runCorrection(candidate('33'), 2, async (tx) => {
             work.registerAuthorization(tx, async () => {
               await expect(
                 work.manager(tx).query('SELECT 1 / 0'),
@@ -1237,12 +1280,17 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
             });
           }),
         ).rejects.toMatchObject({ code: '25P02' });
+        await expect(
+          runCorrection(candidate('34'), 2, async () => {
+            throw new Error('Required correction effects failed.');
+          }),
+        ).rejects.toThrow('Required correction effects failed.');
         expect(await readHistory()).toEqual(history);
         expect(await readHead()).toEqual([{ revision_number: 2 }]);
 
         const attempts = await Promise.allSettled([
-          work.run((tx) => repo.stage(candidate('40'), 2, principal, tx)),
-          work.run((tx) => repo.stage(candidate('41'), 2, principal, tx)),
+          runCorrection(candidate('40'), 2),
+          runCorrection(candidate('41'), 2),
         ]);
         expect(attempts).toEqual(
           expect.arrayContaining([
