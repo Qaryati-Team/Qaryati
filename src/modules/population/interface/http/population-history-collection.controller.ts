@@ -34,16 +34,24 @@ export class PopulationHistoryCollectionController {
         throw new ServiceUnavailableException();
       case 'found':
         return {
-          items: result.items.map(({ populationCount, referencePeriod }) => ({
-            populationCount,
-            referencePeriod: referencePeriod.isKnown
-              ? {
-                  state: referencePeriod.state,
-                  value: referencePeriod.value,
-                  precision: referencePeriod.precision,
-                }
-              : { state: referencePeriod.state },
-          })),
+          items: result.items.map(
+            ({ populationCount, populationValueKind, referencePeriod }) => ({
+              populationCount,
+              ...(populationValueKind === undefined
+                ? {}
+                : { populationValueKind }),
+              referencePeriod: referencePeriod.isKnown
+                ? {
+                    state: referencePeriod.state,
+                    value: referencePeriod.value,
+                    precision: referencePeriod.precision,
+                    ...(referencePeriod.qualifier === undefined
+                      ? {}
+                      : { qualifier: referencePeriod.qualifier }),
+                  }
+                : { state: referencePeriod.state },
+            }),
+          ),
         };
     }
   }
