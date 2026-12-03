@@ -389,6 +389,52 @@ integration(
       },
     );
 
+    it.each(['actor', 'reason', 'village', 'revision'] as const)(
+      'rejects direct SQL D11 %s substitution and rolls back retirement',
+      async (field) => {
+        const reason = 'Synthetic direct SQL retirement';
+        await expect(
+          work.run(async (tx) => {
+            const loaded = await store.loadLocked(village, claim, tx);
+            if (loaded.status !== 'current') throw new Error('Missing claim.');
+            await store.markRetired(loaded.target, reason, principal, tx);
+            const values = {
+              villageId: field === 'village' ? 'synthetic:foreign' : village.value,
+              revision: field === 'revision' ? 2 : 1,
+              actor: field === 'actor' ? authorId : actorId,
+              reason: field === 'reason' ? 'Forged Audit reason' : reason,
+            };
+            try {
+              await work.manager(tx).query(
+                `INSERT INTO knowledge_retirement_d11_audit_event
+                   (id, action, retired_claim_id, village_id,
+                    meaning_revision, actor_id, reason)
+                 VALUES ($1, 'KnowledgeRetired', $2, $3, $4, $5, $6)`,
+                [
+                  randomUUID(),
+                  claim.value,
+                  values.villageId,
+                  values.revision,
+                  values.actor,
+                  values.reason,
+                ],
+              );
+            } catch {
+              // The owning PostgreSQL transaction remains aborted even if
+              // an unsafe caller tries to swallow this mandatory D11 failure.
+            }
+          }),
+        ).rejects.toThrow();
+        expect(await rows()).toEqual([]);
+        expect(
+          await source.query(
+            'SELECT id FROM knowledge_retirement_d11_audit_event WHERE retired_claim_id=$1',
+            [claim.value],
+          ),
+        ).toEqual([]);
+      },
+    );
+
     it.each(['UPDATE', 'DELETE', 'TRUNCATE'] as const)(
       'rejects %s of actual retirement D11 Audit and retains history',
       async (operation) => {
