@@ -11,6 +11,7 @@ import {
   PopulationObservationId,
   PopulationReferencePeriod,
   PopulationReferencePeriodPrecision,
+  PopulationReferencePeriodQualifier,
   PopulationReferencePeriodState,
   PopulationRejectionReason,
   PopulationSourceContext,
@@ -140,6 +141,44 @@ describe('Population Domain Core', () => {
       expect(period.precision).toBe(precision);
       expect(period.isKnown).toBe(true);
     });
+
+    it('preserves a mid-year qualifier without inventing a calendar day', () => {
+      const period = PopulationReferencePeriod.known({
+        value: '2021',
+        precision: PopulationReferencePeriodPrecision.Year,
+        qualifier: PopulationReferencePeriodQualifier.MidYear,
+      });
+
+      expect(period.value).toBe('2021');
+      expect(period.precision).toBe(PopulationReferencePeriodPrecision.Year);
+      expect(period.qualifier).toBe(PopulationReferencePeriodQualifier.MidYear);
+      expect(
+        period.equals(
+          PopulationReferencePeriod.known({
+            value: '2021',
+            precision: PopulationReferencePeriodPrecision.Year,
+          }),
+        ),
+      ).toBe(false);
+    });
+
+    it.each([
+      ['2021-06', PopulationReferencePeriodPrecision.Month],
+      ['2021-06-15', PopulationReferencePeriodPrecision.Day],
+    ] as const)(
+      'rejects a mid-year qualifier at %s precision %s',
+      (value, precision) => {
+        expect(() =>
+          PopulationReferencePeriod.known({
+            value,
+            precision,
+            qualifier: PopulationReferencePeriodQualifier.MidYear,
+          }),
+        ).toThrow(
+          'Population reference period must match its supported precision.',
+        );
+      },
+    );
 
     it('represents an unknown period without inventing a date or precision', () => {
       const period = PopulationReferencePeriod.unknown();
