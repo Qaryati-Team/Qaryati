@@ -389,6 +389,77 @@ integration(
       },
     );
 
+    it.each(['actor', 'reason', 'village', 'revision'] as const)(
+      'rejects direct SQL D11 %s substitution and rolls back retirement',
+      async (field) => {
+        const reason = 'Synthetic direct SQL retirement';
+        let caughtInsertError: unknown;
+        await expect(
+          work.run(async (tx) => {
+            const loaded = await store.loadLocked(village, claim, tx);
+            if (loaded.status !== 'current') throw new Error('Missing claim.');
+            await store.markRetired(loaded.target, reason, principal, tx);
+            expect(
+              await work.manager(tx).query(
+                `SELECT claim_id, village_id, meaning_revision::text AS meaning_revision,
+                        retired_by, reason
+                   FROM knowledge_retirement WHERE claim_id=$1`,
+                [claim.value],
+              ),
+            ).toEqual([
+              {
+                claim_id: claim.value,
+                village_id: village.value,
+                meaning_revision: '1',
+                retired_by: actorId,
+                reason,
+              },
+            ]);
+            const values = {
+              villageId:
+                field === 'village' ? 'synthetic:foreign' : village.value,
+              revision: field === 'revision' ? 2 : 1,
+              actor: field === 'actor' ? authorId : actorId,
+              reason: field === 'reason' ? 'Forged Audit reason' : reason,
+            };
+            try {
+              await work.manager(tx).query(
+                `INSERT INTO knowledge_retirement_d11_audit_event
+                   (id, action, retired_claim_id, village_id,
+                    meaning_revision, actor_id, reason)
+                 VALUES ($1, 'KnowledgeRetired', $2, $3, $4, $5, $6)`,
+                [
+                  randomUUID(),
+                  claim.value,
+                  values.villageId,
+                  values.revision,
+                  values.actor,
+                  values.reason,
+                ],
+              );
+            } catch (error) {
+              // Capture instead of swallowing: assertions below must prove
+              // the exact SQL trigger denial and final aborted owner unit.
+              caughtInsertError = error;
+            }
+          }),
+        ).rejects.toMatchObject({ driverError: { code: '25P02' } });
+        expect(caughtInsertError).toMatchObject({
+          driverError: {
+            code: '23503',
+            message: 'Knowledge retirement D11 target/provenance mismatch',
+          },
+        });
+        expect(await rows()).toEqual([]);
+        expect(
+          await source.query(
+            'SELECT id FROM knowledge_retirement_d11_audit_event WHERE retired_claim_id=$1',
+            [claim.value],
+          ),
+        ).toEqual([]);
+      },
+    );
+
     it.each(['UPDATE', 'DELETE', 'TRUNCATE'] as const)(
       'rejects %s of actual retirement D11 Audit and retains history',
       async (operation) => {
