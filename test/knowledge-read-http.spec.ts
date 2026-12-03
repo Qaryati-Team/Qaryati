@@ -56,6 +56,14 @@ describe('Unregistered Knowledge HTTP routes', () => {
     expect(query.claimId.value).toBe('claim:opaque');
   });
   it('returns detail without source, provenance or Audit fields', async () => {
+    const protectedFields = {
+      privateLocator: 'synthetic-private-locator',
+      sourceContact: 'synthetic-private-contact',
+      actorId: 'synthetic-private-actor',
+      provenance: 'synthetic-protected-provenance',
+      audit: 'synthetic-protected-audit',
+    };
+    reads.detail.mockResolvedValueOnce({ ...claim, ...protectedFields });
     const response = await request(app.getHttpServer())
       .get(root + '/claim:opaque')
       .auth(knowledgeReadToken, { type: 'bearer' })
@@ -66,6 +74,8 @@ describe('Unregistered Knowledge HTTP routes', () => {
       meaningRevision: 3,
       statement: 'Synthetic heritage',
     });
+    for (const sentinel of Object.values(protectedFields))
+      expect(JSON.stringify(response.body)).not.toContain(sentinel);
   });
   it('rejects unauthenticated access before calling reads', async () => {
     const response = await request(app.getHttpServer()).get(root).expect(401);
