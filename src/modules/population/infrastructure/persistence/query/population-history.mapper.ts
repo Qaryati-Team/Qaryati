@@ -8,8 +8,10 @@ import {
   PopulationObservationId,
   PopulationReferencePeriod,
   PopulationReferencePeriodPrecision,
+  PopulationReferencePeriodQualifier,
   PopulationReferencePeriodState,
   PopulationSourceState,
+  PopulationValueKind,
 } from '../../../domain';
 
 export interface PopulationHistoryRow {
@@ -19,6 +21,9 @@ export interface PopulationHistoryRow {
   readonly period_state: string | null;
   readonly period_value: string | null;
   readonly period_precision: PopulationReferencePeriodPrecision | null;
+  /** Optional fields are accepted only when supplied by an approved read adapter. */
+  readonly period_qualifier?: string | null;
+  readonly population_value_kind?: string | null;
   readonly source_state: string | null;
   readonly definition: string | null;
   readonly coverage: string | null;
@@ -33,6 +38,7 @@ export function mapPopulationHistoryRow(
   }
 
   const referencePeriod = mapReferencePeriod(row);
+  const populationValueKind = mapPopulationValueKind(row.population_value_kind);
   const incompletenessReasons: PopulationIncompletenessReason[] = [];
   if (
     row.source_state === PopulationSourceState.Unknown &&
@@ -52,6 +58,7 @@ export function mapPopulationHistoryRow(
     observationId: PopulationObservationId.from(row.observation_id).value,
     villageId: VillageId.from(row.village_id).value,
     populationCount: PopulationCount.from(row.population_count).toString(),
+    ...(populationValueKind === undefined ? {} : { populationValueKind }),
     referencePeriod,
     ...(row.definition === null
       ? {}
@@ -75,14 +82,43 @@ function mapReferencePeriod(
     return PopulationReferencePeriod.known({
       value: row.period_value,
       precision: row.period_precision,
+      ...(row.period_qualifier == null
+        ? {}
+        : { qualifier: mapReferencePeriodQualifier(row.period_qualifier) }),
     });
   }
   if (
     row.period_state === PopulationReferencePeriodState.Unknown &&
     row.period_value === null &&
-    row.period_precision === null
+    row.period_precision === null &&
+    row.period_qualifier == null
   ) {
     return PopulationReferencePeriod.unknown();
+  }
+  throw invalidRow();
+}
+
+function mapPopulationValueKind(
+  value: string | null | undefined,
+): PopulationValueKind | undefined {
+  if (value == null) return undefined;
+  switch (value) {
+    case PopulationValueKind.Observed:
+      return PopulationValueKind.Observed;
+    case PopulationValueKind.Estimated:
+      return PopulationValueKind.Estimated;
+    case PopulationValueKind.Projected:
+      return PopulationValueKind.Projected;
+    default:
+      throw invalidRow();
+  }
+}
+
+function mapReferencePeriodQualifier(
+  value: string,
+): PopulationReferencePeriodQualifier {
+  if (value === PopulationReferencePeriodQualifier.MidYear) {
+    return PopulationReferencePeriodQualifier.MidYear;
   }
   throw invalidRow();
 }
