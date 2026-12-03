@@ -533,7 +533,7 @@
                 }
               }
             },
-"content": {
+            "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
@@ -551,7 +551,7 @@
                 }
               }
             },
-"content": {
+            "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
@@ -569,7 +569,7 @@
                 }
               }
             },
-"content": {
+            "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
@@ -587,7 +587,7 @@
                 }
               }
             },
-"content": {
+            "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemResponse"
