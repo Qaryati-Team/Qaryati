@@ -95,7 +95,7 @@ function mapReferencePeriod(
     row.period_state === PopulationReferencePeriodState.Unknown &&
     row.period_value === null &&
     row.period_precision === null &&
-    row.period_qualifier == null
+    (row.period_qualifier === null || row.period_qualifier === undefined)
   ) {
     return PopulationReferencePeriod.unknown();
   }
@@ -105,7 +105,7 @@ function mapReferencePeriod(
 function mapPopulationValueKind(
   value: string | null | undefined,
 ): PopulationValueKind | undefined {
-  if (value == null) return undefined;
+  if (value === null || value === undefined) return undefined;
   switch (value) {
     case PopulationValueKind.Observed:
       return PopulationValueKind.Observed;
