@@ -393,11 +393,28 @@ integration(
       'rejects direct SQL D11 %s substitution and rolls back retirement',
       async (field) => {
         const reason = 'Synthetic direct SQL retirement';
+        let caughtInsertError: unknown;
         await expect(
           work.run(async (tx) => {
             const loaded = await store.loadLocked(village, claim, tx);
             if (loaded.status !== 'current') throw new Error('Missing claim.');
             await store.markRetired(loaded.target, reason, principal, tx);
+            expect(
+              await work.manager(tx).query(
+                `SELECT claim_id, village_id, meaning_revision::text AS meaning_revision,
+                        retired_by, reason
+                   FROM knowledge_retirement WHERE claim_id=$1`,
+                [claim.value],
+              ),
+            ).toEqual([
+              {
+                claim_id: claim.value,
+                village_id: village.value,
+                meaning_revision: '1',
+                retired_by: actorId,
+                reason,
+              },
+            ]);
             const values = {
               villageId:
                 field === 'village' ? 'synthetic:foreign' : village.value,
@@ -420,12 +437,19 @@ integration(
                   values.reason,
                 ],
               );
-            } catch {
-              // The owning PostgreSQL transaction remains aborted even if
-              // an unsafe caller tries to swallow this mandatory D11 failure.
+            } catch (error) {
+              // Capture instead of swallowing: assertions below must prove
+              // the exact SQL trigger denial and final aborted owner unit.
+              caughtInsertError = error;
             }
           }),
-        ).rejects.toThrow();
+        ).rejects.toMatchObject({ driverError: { code: '25P02' } });
+        expect(caughtInsertError).toMatchObject({
+          driverError: {
+            code: '23503',
+            message: 'Knowledge retirement D11 target/provenance mismatch',
+          },
+        });
         expect(await rows()).toEqual([]);
         expect(
           await source.query(
