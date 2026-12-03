@@ -8,6 +8,8 @@ import {
   PopulationObservationId,
   PopulationReferencePeriod,
   PopulationReferencePeriodPrecision,
+  PopulationReferencePeriodQualifier,
+  PopulationValueKind,
 } from '../src/modules/population/domain';
 import {
   eligiblePopulationFixture,
@@ -40,7 +42,9 @@ const protectedMetadata = {
 const projection = {
   ...protectedMetadata,
   populationCount: largeCount,
+  populationValueKind: PopulationValueKind.Projected,
   referencePeriod: knownYear,
+  referencePeriodQualifier: PopulationReferencePeriodQualifier.MidYear,
 };
 const unavailableProblem = {
   type: 'about:blank',
@@ -91,7 +95,7 @@ describe('fixture-only Population history HTTP collection', () => {
     return request(app.getHttpServer());
   }
 
-  it('serves an anonymous eligible collection and exposes exactly the approved fields', async () => {
+  it('projects eligible history in the isolated fixture harness (authentication is not exercised)', async () => {
     const http = await start();
     await http
       .get(path)
@@ -100,10 +104,12 @@ describe('fixture-only Population history HTTP collection', () => {
         items: [
           {
             populationCount: largeCount,
+            populationValueKind: 'projected',
             referencePeriod: {
               state: 'known',
               value: '2024',
               precision: 'year',
+              qualifier: 'mid-year',
             },
           },
         ],
@@ -230,6 +236,106 @@ describe('fixture-only Population history HTTP collection', () => {
     },
   );
 
+  it('omits optional projection semantics when a legacy fixture does not supply them', async () => {
+    readEligible.mockResolvedValueOnce([
+      {
+        ...projection,
+        populationValueKind: undefined,
+        referencePeriodQualifier: undefined,
+        referencePeriod: PopulationReferencePeriod.known({
+          value: '2024',
+          precision: PopulationReferencePeriodPrecision.Year,
+        }),
+      },
+    ]);
+    const http = await start();
+    await http.get(path).expect(200, {
+      items: [
+        {
+          populationCount: largeCount,
+          referencePeriod: {
+            state: 'known',
+            value: '2024',
+            precision: 'year',
+          },
+        },
+      ],
+    });
+  });
+
+  it.each([
+    [
+      'mid-year with month precision',
+      {
+        referencePeriod: PopulationReferencePeriod.known({
+          value: '2024-06',
+          precision: PopulationReferencePeriodPrecision.Month,
+        }),
+      },
+    ],
+    [
+      'mid-year with day precision',
+      {
+        referencePeriod: PopulationReferencePeriod.known({
+          value: '2024-06-30',
+          precision: PopulationReferencePeriodPrecision.Day,
+        }),
+      },
+    ],
+    [
+      'mid-year with an unknown reference period',
+      { referencePeriod: PopulationReferencePeriod.unknown() },
+    ],
+    [
+      'mid-year with a reference period not created by the factory',
+      {
+        referencePeriod: {
+          ...knownYear,
+          isKnown: true,
+        } as PopulationReferencePeriod,
+      },
+    ],
+    [
+      'an invalid value kind',
+      { populationValueKind: 'forecast' as PopulationValueKind },
+    ],
+    [
+      'an invalid qualifier',
+      {
+        referencePeriodQualifier:
+          'end-year' as PopulationReferencePeriodQualifier,
+      },
+    ],
+  ] as const)('returns 503 for %s', async (_scenario, metadata) => {
+    readEligible.mockResolvedValueOnce([{ ...projection, ...metadata }]);
+
+    const http = await start();
+    await http
+      .get(path)
+      .expect('Cache-Control', 'no-store')
+      .expect('Content-Type', /problem\+json/)
+      .expect(503, unavailableProblem);
+  });
+
+  it('returns 503 without partial items when one of two projections has invalid metadata', async () => {
+    const secondId = PopulationObservationId.from('second-fixture');
+    listCandidateIds.mockResolvedValueOnce([id, secondId]);
+    readEligible.mockResolvedValueOnce([
+      projection,
+      {
+        ...projection,
+        referencePeriod: PopulationReferencePeriod.unknown(),
+      },
+    ]);
+
+    const http = await start();
+    await http
+      .get(path)
+      .expect('Cache-Control', 'no-store')
+      .expect('Content-Type', /problem\+json/)
+      .expect(503, unavailableProblem);
+  });
+
   it('returns an empty collection for an eligible Village with no observations', async () => {
     listCandidateIds.mockResolvedValue([]);
     const http = await start();
@@ -321,6 +427,7 @@ describe('fixture-only Population history HTTP collection', () => {
       ['retired', 'record'],
       ['count', 'populationCount'],
       ['period', 'referencePeriod'],
+      ['value-kind', 'populationValueKind'],
       ['source-use', 'sourceUseRights'],
       ['rights', 'disclosureRights'],
     ] as const;
@@ -341,7 +448,13 @@ describe('fixture-only Population history HTTP collection', () => {
       items: [
         {
           populationCount: largeCount,
-          referencePeriod: { state: 'known', value: '2024', precision: 'year' },
+          populationValueKind: 'projected',
+          referencePeriod: {
+            state: 'known',
+            value: '2024',
+            precision: 'year',
+            qualifier: 'mid-year',
+          },
         },
       ],
     });
@@ -411,6 +524,7 @@ describe('fixture-only Population history HTTP collection', () => {
     'record',
     'populationCount',
     'referencePeriod',
+    'populationValueKind',
     'sourceUseRights',
     'disclosureRights',
   ] as const)(

@@ -1,13 +1,17 @@
 import {
   PopulationIncompletenessReason,
   PopulationReferencePeriod,
+  PopulationReferencePeriodQualifier,
+  PopulationValueKind,
 } from '../../domain';
 
 export interface PopulationObservationReadModel {
   readonly observationId: string;
   readonly villageId: string;
   readonly populationCount: string;
+  readonly populationValueKind?: PopulationValueKind;
   readonly referencePeriod: PopulationReferencePeriod;
+  readonly referencePeriodQualifier?: PopulationReferencePeriodQualifier;
   readonly definition?: string;
   readonly coverage?: string;
   readonly incompletenessReasons: readonly PopulationIncompletenessReason[];

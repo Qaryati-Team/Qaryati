@@ -16,6 +16,8 @@ export class PopulationHistoryCollectionController {
   constructor(private readonly history: ListEligiblePopulationHistoryHandler) {}
 
   @Get()
+  // Fixture-only bypass: this controller is not registered in AppModule.
+  // Remove it before any authenticated runtime composition.
   @PublicRoute()
   @Header('Cache-Control', 'no-store')
   async list(
@@ -34,16 +36,29 @@ export class PopulationHistoryCollectionController {
         throw new ServiceUnavailableException();
       case 'found':
         return {
-          items: result.items.map(({ populationCount, referencePeriod }) => ({
-            populationCount,
-            referencePeriod: referencePeriod.isKnown
-              ? {
-                  state: referencePeriod.state,
-                  value: referencePeriod.value,
-                  precision: referencePeriod.precision,
-                }
-              : { state: referencePeriod.state },
-          })),
+          items: result.items.map(
+            ({
+              populationCount,
+              populationValueKind,
+              referencePeriod,
+              referencePeriodQualifier,
+            }) => ({
+              populationCount,
+              ...(populationValueKind === undefined
+                ? {}
+                : { populationValueKind }),
+              referencePeriod: referencePeriod.isKnown
+                ? {
+                    state: referencePeriod.state,
+                    value: referencePeriod.value,
+                    precision: referencePeriod.precision,
+                    ...(referencePeriodQualifier === undefined
+                      ? {}
+                      : { qualifier: referencePeriodQualifier }),
+                  }
+                : { state: referencePeriod.state },
+            }),
+          ),
         };
     }
   }

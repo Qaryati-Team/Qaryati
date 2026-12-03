@@ -2,6 +2,9 @@ import { VillageId } from '../../../village/domain';
 import {
   PopulationObservationId,
   PopulationReferencePeriod,
+  PopulationReferencePeriodPrecision,
+  PopulationReferencePeriodQualifier,
+  PopulationValueKind,
 } from '../../domain';
 
 type Eligibility = 'eligible' | 'ineligible' | 'unavailable';
@@ -17,6 +20,7 @@ export interface PopulationHistoryEligibility {
     readonly record: Eligibility;
     readonly populationCount: Eligibility;
     readonly referencePeriod: Eligibility;
+    readonly populationValueKind: Eligibility;
     readonly sourceUseRights: Eligibility;
     readonly disclosureRights: Eligibility;
   }>;
@@ -24,7 +28,9 @@ export interface PopulationHistoryEligibility {
 
 export interface EligiblePopulationHistoryItem {
   readonly populationCount: string;
+  readonly populationValueKind?: PopulationValueKind;
   readonly referencePeriod: PopulationReferencePeriod;
+  readonly referencePeriodQualifier?: PopulationReferencePeriodQualifier;
 }
 
 export interface PopulationHistoryCandidateRepository {
@@ -55,9 +61,31 @@ function observationDecisions(
     decisions.record,
     decisions.populationCount,
     decisions.referencePeriod,
+    decisions.populationValueKind,
     decisions.sourceUseRights,
     decisions.disclosureRights,
   ];
+}
+
+function hasValidProjectionMetadata({
+  populationValueKind,
+  referencePeriod,
+  referencePeriodQualifier,
+}: EligiblePopulationHistoryItem): boolean {
+  if (
+    populationValueKind !== undefined &&
+    !Object.values(PopulationValueKind).includes(populationValueKind)
+  ) {
+    return false;
+  }
+
+  return (
+    referencePeriodQualifier === undefined ||
+    (referencePeriodQualifier === PopulationReferencePeriodQualifier.MidYear &&
+      PopulationReferencePeriod.isFactoryCreated(referencePeriod) &&
+      referencePeriod.isKnown &&
+      referencePeriod.precision === PopulationReferencePeriodPrecision.Year)
+  );
 }
 
 export class ListEligiblePopulationHistoryHandler {
@@ -116,6 +144,9 @@ export class ListEligiblePopulationHistoryHandler {
         if (decisions.some((decision) => decision !== 'eligible')) {
           return { status: 'unavailable' };
         }
+      }
+      if (!items.every(hasValidProjectionMetadata)) {
+        return { status: 'unavailable' };
       }
       return { status: 'found', items };
     } catch {
