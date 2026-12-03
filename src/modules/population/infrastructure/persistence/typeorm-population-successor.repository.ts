@@ -11,7 +11,13 @@ import { PolicyPopulationAuthorization } from '../population-policy.adapter';
 import type { PopulationObservationRow } from './population-observation.entities';
 import { PopulationObservationMapper } from './population-observation.mapper';
 
-type Failure = 'denied' | 'invalid' | 'stale' | 'unchanged' | 'unavailable';
+type Failure =
+  | 'denied'
+  | 'invalid'
+  | 'stale'
+  | 'unchanged'
+  | 'indeterminate'
+  | 'unavailable';
 const MAX_REVISION = 2147483647;
 
 export class PopulationSuccessorError extends Error {
@@ -104,14 +110,14 @@ export class TypeOrmPopulationSuccessorRepository {
       );
       if (!current || current.villageId !== villageId.value)
         throw new PopulationSuccessorError('unavailable');
-      if (
-        comparePopulationObservationSemantics(
-          candidate,
-          PopulationObservationMapper.toDomain(current),
-        ).kind !== 'not-equivalent'
-      ) {
+      const comparison = comparePopulationObservationSemantics(
+        candidate,
+        PopulationObservationMapper.toDomain(current),
+      );
+      if (comparison.kind === 'equivalent')
         throw new PopulationSuccessorError('unchanged');
-      }
+      if (comparison.kind === 'indeterminate')
+        throw new PopulationSuccessorError('indeterminate');
 
       const revision = expectedRevision + 1;
       const row = PopulationObservationMapper.toRow(candidate);

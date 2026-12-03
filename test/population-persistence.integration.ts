@@ -1048,8 +1048,11 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
           `INSERT INTO population_observation (
              id, village_id, population_count, reference_period_state,
              reference_period_value, reference_period_precision, source_state,
+             source_reference, citation_context, definition, coverage,
              contextual_evidence, recorded_at
-           ) VALUES ($1,$2,7,'known','2024','year','unknown','insufficient',$3)`,
+           ) VALUES ($1,$2,7,'known','2024','year','traceable',
+             'synthetic source','synthetic citation','residents','village limits',
+             'insufficient',$3)`,
           [id, VILLAGE, originalTime],
         );
         const work = new IdentityUnitOfWork(source);
@@ -1086,7 +1089,12 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
           work,
           new PolicyDecision(auth, iam, work),
         );
-        const candidate = (count: string) =>
+        const candidate = (
+          count: string,
+          overrides: Partial<
+            Parameters<typeof PopulationObservationMapper.toDomain>[0]
+          > = {},
+        ) =>
           PopulationObservationMapper.toDomain({
             id,
             villageId: VILLAGE,
@@ -1100,6 +1108,7 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
             contextualEvidence: 'insufficient',
             definition: null,
             coverage: null,
+            ...overrides,
           });
         const large = '900719925474099312345678901';
         await expect(
@@ -1120,8 +1129,8 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
             'SELECT revision_number FROM population_revision_head WHERE observation_id = $1',
             [id],
           );
-        const readHistory = () =>
-          source.query(
+        const readHistory = (manager = source.manager) =>
+          manager.query(
             `SELECT revision_number, predecessor_number, population_count::text,
              reference_period_value, reference_period_precision,
              to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS recorded_at
@@ -1139,6 +1148,38 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
             recorded_at: originalTime,
           },
         ]);
+        const sameMeaning = {
+          referencePeriodValue: '2024',
+          referencePeriodPrecision: 'year',
+          definition: 'residents',
+          coverage: 'village limits',
+        };
+        const refusals = [
+          [
+            'unchanged',
+            candidate('7', {
+              ...sameMeaning,
+              sourceState: 'traceable',
+              sourceReference: 'synthetic source',
+              citationContext: 'synthetic citation',
+            }),
+          ],
+          ['indeterminate', candidate('7', sameMeaning)],
+        ] as const;
+        for (const [outcome, observation] of refusals) {
+          await expect(
+            work.run(async (tx) => {
+              await expect(
+                repo.stage(observation, 1, principal, tx),
+              ).rejects.toMatchObject({ outcome });
+              const manager = work.manager(tx);
+              expect(await readHead(manager)).toEqual([{ revision_number: 1 }]);
+              expect(await readHistory(manager)).toEqual(original);
+            }),
+          ).rejects.toThrow('Authorization denied.');
+          expect(await readHead()).toEqual([{ revision_number: 1 }]);
+          expect(await readHistory()).toEqual(original);
+        }
         expect(
           await work.run(async (tx) => {
             const staged = await repo.stage(candidate(large), 1, principal, tx);
