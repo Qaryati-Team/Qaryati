@@ -95,7 +95,7 @@ describe('fixture-only Population history HTTP collection', () => {
     return request(app.getHttpServer());
   }
 
-  it('serves an anonymous eligible collection and exposes exactly the approved fields', async () => {
+  it('projects eligible history in the isolated fixture harness (authentication is not exercised)', async () => {
     const http = await start();
     await http
       .get(path)
@@ -235,6 +235,32 @@ describe('fixture-only Population history HTTP collection', () => {
       );
     },
   );
+
+  it('omits optional projection semantics when a legacy fixture does not supply them', async () => {
+    readEligible.mockResolvedValueOnce([
+      {
+        ...projection,
+        populationValueKind: undefined,
+        referencePeriod: PopulationReferencePeriod.known({
+          value: '2024',
+          precision: PopulationReferencePeriodPrecision.Year,
+        }),
+      },
+    ]);
+    const http = await start();
+    await http.get(path).expect(200, {
+      items: [
+        {
+          populationCount: largeCount,
+          referencePeriod: {
+            state: 'known',
+            value: '2024',
+            precision: 'year',
+          },
+        },
+      ],
+    });
+  });
 
   it('returns an empty collection for an eligible Village with no observations', async () => {
     listCandidateIds.mockResolvedValue([]);
@@ -424,6 +450,7 @@ describe('fixture-only Population history HTTP collection', () => {
     'record',
     'populationCount',
     'referencePeriod',
+    'populationValueKind',
     'sourceUseRights',
     'disclosureRights',
   ] as const)(
