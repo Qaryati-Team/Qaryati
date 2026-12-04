@@ -1,5 +1,19 @@
 # Documentation index
 
+## Current runtime checkpoint — 2026-12-04
+
+The verified default branch is `main` at `ed2a74436859e98cf55d91f480b3c34090f8fc09`. Use the [Runtime implementation status](architecture/RUNTIME_IMPLEMENTATION_STATUS.md) as the current source of truth for registered routes, security gates, persistence, external integration, k6 evidence and deployment boundaries.
+
+The current runtime composes Health, Identity, Village and Audit. Village create and revision-safe update are protected and integrated. Village list/detail controllers are registered but fail closed because no production `VILLAGE_READ_VISIBILITY` provider is composed and the default classification is `Unknown`. The authenticated Nominatim candidate-lookup route is implemented but its provider is disabled by default. Population History HTTP, Sources, Knowledge and Verification are not registered in `AppModule`.
+
+Population domain/persistence is present. PR #171 merged a bounded Population correction-host foundation, but it is not registered as an HTTP capability; the follow-on cross-module correction work remains open in PRs #172–#174. Issue #27 remains open. Do not interpret fixture-only tests or proposed OpenAPI operations as live runtime routes.
+
+PERF-01 has measured synthetic k6 evidence in [the benchmark report](../perf/k6/BASELINE.md): three baseline and three post-change trials for both read and authenticated write workloads. Read latency improved modestly; write average latency worsened while p95 improved slightly and throughput decreased. These are historical measurements on the exact commits listed in the report, not current-main or production benchmarks.
+
+The dated Phase 2/3/4 checkpoints below are preserved as historical decision records. When a dated statement conflicts with current code composition, use the runtime status document and exact current `main` as the implementation reference. Historical E12 restrictions do not override later E17-A2 implementation policy; U01/U02/U04/U05 and formal acceptance gates remain independently applicable.
+
+## Historical project and governance checkpoints
+
 The current delivery is backend-only under the [assignment scope baseline](requirements/SCOPE_BASELINE.md). [PR #65](https://github.com/Qaryati-Team/Qaryati/pull/65) records the earlier optional frontend implementation.
 
 **VIL-01 implementation checkpoint (verified November 14, 2026):** E15 became effective through human-merged governance [PR #36](https://github.com/Qaryati-Team/Qaryati/pull/36). Its narrowly authorized, framework-independent Village Context Domain Core was delivered through merged [PR #37](https://github.com/Qaryati-Team/Qaryati/pull/37), [PR #38](https://github.com/Qaryati-Team/Qaryati/pull/38), [PR #40](https://github.com/Qaryati-Team/Qaryati/pull/40) and [PR #41](https://github.com/Qaryati-Team/Qaryati/pull/41), including preserved partial unresolved-identity facts, immutable geographic snapshots and runtime domain validation. The latest [PR #41 CI run](https://github.com/Qaryati-Team/Qaryati/actions/runs/43503415242) passed typecheck, build, lint, format check, 3 Jest suites/40 tests, Docker Compose health and 2 PostgreSQL integration tests. GitHub records no submitted review approvals or inline review threads for PRs #37/#38/#40/#41; retrospective independent technical review remains outstanding and must not be backdated or attributed to a reviewer. The E15 Domain Core slice is complete, but Issue #27 remains **OPEN / PARTIALLY COMPLETE**. Population, APIs, persistence/migrations, authentication/sessions/grants, audit integration, real data, providers, frontend #32 and deployment remain outside E15 and require applicable approvals. Phase 2 Exit remains **NOT READY / FAIL**, final M3 remains **NOT ACCEPTED / REVIEW REQUIRED**, and U01/U02/U04/U05 remain unresolved.
@@ -24,6 +38,7 @@ Phase 4A foundation onboarding is in the [developer guide](development/ONBOARDIN
 
 | Document | Purpose |
 |---|---|
+| [Runtime implementation status](architecture/RUNTIME_IMPLEMENTATION_STATUS.md) | Current verified Main runtime, registered routes, fail-closed gates, migrations, Nominatim, PERF-01 results and deployment boundary. |
 | [Identity and Access development implementation](development/IDENTITY_ACCESS.md) | Executable Issue #26 session/authentication, scoped policy, transaction participation, pre-query eligibility, explicit migration and tests under E17-A2; no operational issuance or publication authority. |
 | [Scope baseline](requirements/SCOPE_BASELINE.md) | Objectives, boundaries, mandatory outcomes, deliverables and assumptions. |
 | [Functional requirements](requirements/FUNCTIONAL_REQUIREMENTS.md) | FR-001 through FR-026, priorities, acceptance scenarios and dependencies. |
