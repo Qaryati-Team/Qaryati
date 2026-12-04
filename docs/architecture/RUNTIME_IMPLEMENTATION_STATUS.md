@@ -100,6 +100,7 @@ The CI workflow defines a quality job (typecheck, build, lint, formatting, Jest)
 - The local Docker Compose path is implemented; production deployment remains unverified.
 - PERF-01 has measured read and authenticated write evidence, but the write results are mixed and should be presented honestly.
 - U01, U02, U04 and U05/formal acceptance gates remain distinct from code/test completion.
+- The last dependency audit recorded in the former README was dated 2026-11-12 (29 findings). No current `npm audit` was run for this documentation-only change; recheck the current lockfile before submission.
 - This file should be updated whenever a route is registered, a provider/permission gate changes, a migration is added, or new measured performance evidence is approved.
 
 ## References
