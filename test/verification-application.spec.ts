@@ -377,20 +377,23 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
     { authorPrincipalId: '' },
     { materialEditorPrincipalIds: [''] },
     { materialEditorPrincipalIds: 'synthetic-principal' },
-  ])('rejects malformed trusted target snapshots before persisted writes: %p', async (bad) => {
-    const f = await fixture();
-    f.targets.loadLocked.mockResolvedValue({
-      status: 'current',
-      villageId: f.input.villageId,
-      target: { ...f.target, ...bad },
-    } as unknown as Awaited<ReturnType<typeof f.targets.loadLocked>>);
-    expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
-      status: 'unavailable',
-    });
-    expect(f.writer.append).not.toHaveBeenCalled();
-    expect(f.audit.append).not.toHaveBeenCalled();
-    expect(f.commits).not.toHaveBeenCalled();
-  });
+  ])(
+    'rejects malformed trusted target snapshots before persisted writes: %p',
+    async (bad) => {
+      const f = await fixture();
+      f.targets.loadLocked.mockResolvedValue({
+        status: 'current',
+        villageId: f.input.villageId,
+        target: { ...f.target, ...bad },
+      } as unknown as Awaited<ReturnType<typeof f.targets.loadLocked>>);
+      expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
+        status: 'unavailable',
+      });
+      expect(f.writer.append).not.toHaveBeenCalled();
+      expect(f.audit.append).not.toHaveBeenCalled();
+      expect(f.commits).not.toHaveBeenCalled();
+    },
+  );
 
   it('rolls back after mandatory Audit if the original evidence decision is revoked', async () => {
     const f = await fixture();
