@@ -1,6 +1,6 @@
 # Backend developer onboarding
 
-The foundation runs one NestJS API and one PostgreSQL instance. Start with synthetic fixtures and the E14 scope described in the [root README](../../README.md).
+The current local topology runs one NestJS API and one PostgreSQL 18 instance. The application composes Identity, Village and Audit; see the [root README](../../README.md) and [runtime implementation status](../architecture/RUNTIME_IMPLEMENTATION_STATUS.md). Use synthetic fixtures unless a separate approved data-use decision applies.
 
 ## Prerequisites and clone
 
@@ -25,8 +25,10 @@ Replace `DB_PASSWORD` with a generated local development value. Keep `.env` priv
 | `DB_NAME` | Dedicated local database name | Required; `qaryati_dev` |
 | `DB_USER` | Local database username | Required; `qaryati_dev` |
 | `DB_PASSWORD` | Local database password | Required; replace the sample placeholder |
+| `VILLAGE_NOMINATIM_ENABLED` | Opt in to the bounded candidate-lookup provider | `false` by default |
+| `VILLAGE_NOMINATIM_BASE_URL` | HTTPS Nominatim-compatible provider base URL | `https://nominatim.openstreetmap.org` when enabled; optional otherwise |
 
-The API container receives `DB_HOST=db` and `DB_PORT=5432` explicitly. Host processes use `.env` directly. Names and passwords have no application defaults. Invalid or missing configuration stops startup and reports variable names without their values. This configuration targets local development. Production networking, TLS and deployment need their own review.
+The API container receives `DB_HOST=db` and `DB_PORT=5432` explicitly. Host processes use `.env` directly. Names and passwords have no application defaults. Invalid or missing configuration stops startup and reports variable names without their values. The Nominatim provider remains disabled unless explicitly enabled. When enabled, it returns unverified suggestions only; it does not persist or publish candidates. This configuration targets local development. Production networking, TLS and deployment need their own review.
 
 PostgreSQL's container initialization creates the local database and its development database account. This account is infrastructure for the isolated development database. Application principals, credentials and privileged application grants are outside this task.
 
