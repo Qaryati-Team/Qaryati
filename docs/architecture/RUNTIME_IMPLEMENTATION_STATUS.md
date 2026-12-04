@@ -2,9 +2,9 @@
 
 **Verified:** 2026-12-04
 **Repository:** Qaryati-Team/Qaryati
-**Verified main:** `ed2a74436859e98cf55d91f480b3c34090f8fc09` (merge commit for PR #171)
+**Application-code baseline:** `12da2e57c18583d1695eae9570a0dd794363e951` (merge commit for PR #174; this documentation synchronization is subsequent and does not change application code)
 
-This document is the current implementation/runtime checkpoint. Older Phase 3 design records remain useful as decision history, but statements such as “not implemented” or “not authorized under E12” must be read in their dated historical context. This document does not claim full assignment acceptance, production readiness, or completion of Issue #27.
+This document is the current implementation/runtime checkpoint. Older Phase 3 design records remain useful as decision history, but statements such as “not implemented” or “not authorized under E12” must be read in their dated historical context. Issue #27 is closed for the bounded university coursework delivery; that Project Lead decision does not claim operational readiness, public-disclosure approval, production deployment or an instructor-issued grade.
 
 ## 1. Runtime composition
 
@@ -29,7 +29,7 @@ The Village read controller is registered, but `VillageIntegrationModule` only t
 
 ### Population runtime boundary
 
-Population domain rules, observation persistence, revisions, and the seven-migration database configuration are present. There is still no Population HTTP controller/module registered in `AppModule`; the collection controller work remains fixture-only. PR #171 merged the bounded Population correction-host participation foundation, but it is also unregistered. The follow-on correction Source-use/Citation and D11 Audit contributions in PRs #172–#174 remain open and are not part of current `main`. Issue #27 remains open; do not describe the correction flow or Population History API as runtime-ready.
+Population domain rules, observation persistence, immutable revisions and the seven-migration application database configuration are present. There is still no Population HTTP controller/module registered in `AppModule`; the collection controller work remains fixture-only. The correction implementation is now merged across PRs #171–#174: host foundation, trusted post-stage recognition, correction-specific Source-use participation, exact-revision Citation and exact-revision D11 correction Audit. These are backend/domain capabilities with isolated test evidence, not live HTTP capabilities. The POP-REV migrations `1800010000000`, `1800020000000` and `1800030000000` remain opt-in/unregistered. Issue #27 was closed on 2026-12-04 for the bounded university coursework scope; do not interpret that closeout as runtime activation or Population History API readiness.
 
 ## 3. Authentication, authorization and disclosure
 
@@ -51,6 +51,8 @@ The runtime uses PostgreSQL with TypeORM. The current entity groups are Identity
 5. `PopulationObservationPersistence1794780000000`
 6. `VillageRevision1795800000000`
 7. `VillageUpdatedAudit1795810000000`
+
+The separate POP-REV correction migration chain (`1800010000000` → `1800020000000` → `1800030000000`) is retained as opt-in/unregistered work and is not part of `DATABASE_MIGRATIONS`. It was exercised only in isolated PostgreSQL acceptance tests; it is not automatically applied by the application.
 
 TypeORM has `synchronize: false` and `migrationsRun: false`; migrations are explicit, not applied automatically at application startup. The full proposed ERD is not the current physical schema: Sources, Knowledge/Citations, and Verification persistence are not registered in this runtime migration/entity set.
 
@@ -84,7 +86,7 @@ The detailed report is [perf/k6/BASELINE.md](../../perf/k6/BASELINE.md). It reco
 
 The measured optimization combined the two PostgreSQL transaction-setting statements into one, reducing serial database commands per read from six to five. The read averages and p95 improved in the recorded trials. The write path's average latency worsened, p95 improved slightly, and throughput fell; the report says the cause of that write-latency difference is undetermined. Do not describe PERF-01 as an improvement across all workloads.
 
-**Measurement limitation:** these are historical local synthetic measurements against the exact tested commits and fixture documented in `BASELINE.md`, not a benchmark of current `main` (`ed2a744`) or a production deployment. The read workload used a test-only visibility fixture; Nominatim was disabled. Database scaling and maximum throughput were not measured.
+**Measurement limitation:** these are historical local synthetic measurements against the exact tested commits and fixture documented in `BASELINE.md`, not a benchmark of the application-code baseline reviewed at `12da2e57` or a production deployment. The read workload used a test-only visibility fixture; Nominatim was disabled. Database scaling and maximum throughput were not measured.
 
 ## 7. Local deployment and CI
 
@@ -93,6 +95,9 @@ The measured optimization combined the two PostgreSQL transaction-setting statem
 The CI workflow defines a quality job (typecheck, build, lint, formatting, Jest) and a PostgreSQL 18 integration job. Test claims must always be tied to the exact PR head/run; this documentation task did not rerun application tests or claim a new current-main CI result.
 
 ## 8. Documentation and remaining acceptance gaps
+
+- Issue #27 is closed for the bounded university coursework delivery. The closeout and rubric evidence map are in [ISSUE_27_COURSEWORK_CLOSEOUT.md](../development/ISSUE_27_COURSEWORK_CLOSEOUT.md); the closeout does not waive runtime or governance restrictions.
+- The correction path has hosted isolated PostgreSQL evidence: [run #47299108548](https://github.com/Qaryati-Team/Qaryati/actions/runs/47299108548), restricted job [#144926996937](https://github.com/Qaryati-Team/Qaryati/actions/runs/47299108548/job/144926996937), Citation 12/12 and composed D11 16/16 (28/28, zero skips). The test Source-use provider is synthetic.
 
 - ADR-001/002/003 record accepted technical directions, not full M3/Phase 2 acceptance.
 - The complete conceptual/physical ERD remains a proposal; only the current Identity/Village/Audit/Population subset is represented in runtime entities and migrations.

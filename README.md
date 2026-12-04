@@ -1,6 +1,6 @@
 # Qaryati
 
-Qaryati is a backend-only, versioned REST platform for structured knowledge about Palestinian villages. The current repository checkpoint is `main` at `ed2a74436859e98cf55d91f480b3c34090f8fc09` (2026-12-04). This README describes the code actually composed in the application, not every proposed module or API.
+Qaryati is a backend-only, versioned REST platform for structured knowledge about Palestinian villages. The application-code baseline verified for this documentation update is `main` at `12da2e57c18583d1695eae9570a0dd794363e951` (2026-12-04, PR #174 merge); this follow-up is documentation-only. This README describes the code actually composed in the application, not every proposed module or API.
 
 **Current implementation truth:** [Runtime implementation status](docs/architecture/RUNTIME_IMPLEMENTATION_STATUS.md). UI development is outside the mandatory assignment scope; see the [scope baseline](docs/requirements/SCOPE_BASELINE.md).
 
@@ -36,7 +36,9 @@ All routes use the `/api/v1` prefix.
 | PATCH | `/villages/{villageId}` | Protected revision-safe update with atomic `VillageUpdated` audit. |
 | POST | `/villages/candidate-lookup` | Protected, bounded public-place candidate lookup; Nominatim is opt-in and disabled by default. |
 
-Population History HTTP, Knowledge, Sources/Citations, and Verification routes are **not registered in `AppModule`**. Population domain and persistence code exist, but must not be represented as a live HTTP API. PR #171 added a bounded correction-host foundation; it remains unregistered and its cross-module correction participants are still being integrated.
+Population History HTTP, Knowledge, Sources/Citations, and Verification routes are **not registered in `AppModule`**. Population domain and persistence code include immutable revisions and the bounded correction flow. PR #171 established the correction-host foundation; PR #172 added trusted post-stage recognition; PR #173 added correction-specific Source-use participation and exact-revision Citation; PR #174 added exact-revision D11 correction Audit. These implementations are merged, but the correction path and its migrations remain opt-in/unregistered; they are not live HTTP capabilities.
+
+**Issue #27 coursework closeout:** the Project Lead closed Issue #27 on 2026-12-04 as complete for the bounded university assignment scope. The composed correction evidence is 28/28 on isolated PostgreSQL 18 (Citation 12/12; D11 16/16), using a synthetic Source-use decision provider. This is not an instructor-issued grade or operational-readiness claim; U02/U04 remain restricted. See the [coursework closeout record](docs/development/ISSUE_27_COURSEWORK_CLOSEOUT.md).
 
 ## Authentication and data disclosure
 
@@ -89,7 +91,7 @@ PERF-01 has a retained local synthetic k6 report with three baseline and three p
 - [REST API contract](docs/architecture/api/REST_API_CONTRACT.md) and [OpenAPI draft](docs/architecture/api/openapi-proposal.json) — implemented boundaries versus proposals.
 - [ADR-001](docs/architecture/adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [ADR-002](docs/architecture/adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md), [ADR-003](docs/architecture/adr/ADR-003-AUTHENTICATION-AUTHORIZATION-AND-AUDIT.md) — accepted technical directions and their remaining gates.
 - [ERD and data integrity](docs/architecture/DATABASE_ERD_AND_DATA_INTEGRITY.md) — full design proposal, with current migration coverage called out.
-- [Developer onboarding](docs/development/ONBOARDING.md) and [documentation index](docs/README.md).
+- [Developer onboarding](docs/development/ONBOARDING.md), [documentation index](docs/README.md), and [Issue #27 coursework closeout](docs/development/ISSUE_27_COURSEWORK_CLOSEOUT.md).
 
 ## Dependency security status
 
@@ -97,6 +99,6 @@ The previous README recorded a dependency audit on 2026-11-12 with 29 findings (
 
 ## Delivery boundary
 
-Local Docker Compose and CI infrastructure are implemented; a production/cloud deployment has not been verified. API-Dog was selected, but a completed API-Dog import/workspace is not evidenced. U01 real grant appointments, U02 field-level publication approval, U04 source rights, U05 and formal final acceptance remain separate gates. Completing an Issue or merging a PR does not by itself establish full rubric completion.
+Local Docker Compose and CI infrastructure are implemented; a production/cloud deployment has not been verified. API-Dog was selected, but a completed API-Dog import/workspace is not evidenced. Issue #27 is closed only for the bounded university coursework delivery; this does not clear U01 real grant appointments, U02 field-level publication approval, U04 source rights, U05 or operational deployment. It is not an instructor-issued grade or a production-readiness claim.
 
 Follow [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Use a dedicated branch and PR for every change; an authorized human admin performs merges.
