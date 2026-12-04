@@ -1,10 +1,10 @@
 # Population REST API readiness and acceptance matrix
 
 - **Owner** Ahmad (@Ahmad501-ai), Member 2
-- **Reviewed main baseline** `02ac8fdbd08c3e7825b435dacfd75ace5fb280a6` on `origin/main`
+- **Reviewed main baseline** `ed2a74436859e98cf55d91f480b3c34090f8fc09` on `origin/main`
 - **Scope** Population acceptance for [Issue #27] and initial admission dependencies in [Issue #71].
 
-Population has internal read and write foundations on this baseline. `AppModule` has no Population HTTP composition. Issue #27 remains open. Issue #71 is closed. The matrix uses the [assignment scope], [Member 2 plan], [REST proposal] and [OpenAPI proposal]. The collection candidate is approved for fixture-only implementation. Remaining Population routes are proposed.
+Population has internal read/write foundations and persistence on this baseline, but `AppModule` has no Population HTTP composition. Issue #27 remains open; Issue #71 is closed. PR #171 merged the bounded Population correction-host participation foundation, but it remains unregistered and is not a runtime API. The follow-on Source-use/Citation and D11 Audit work remains open in PRs #172–#174. The collection candidate remains fixture-only; other Population routes remain proposed. The matrix uses the [assignment scope], [Member 2 plan], [REST proposal] and [OpenAPI proposal].
 
 ## Readiness matrix
 
