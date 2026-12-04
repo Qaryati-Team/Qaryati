@@ -161,15 +161,16 @@ jobs:
             try {
               await client.connect();
               const { rows } = await client.query(`SELECT current_database() AS db, current_user AS role,
+                current_setting('server_version_num')::integer / 10000 AS server_major,
                 rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls,
                 has_database_privilege(current_database(), 'CREATE') AS can_create_schema,
                 has_database_privilege(current_database(), 'TEMP') AS can_create_temp,
                 has_schema_privilege('public', 'CREATE') AS can_create_public
                 FROM pg_roles WHERE rolname=current_user`);
-              assert.deepEqual(rows, [{ db: database, role: 'qaryati_test_user',
+              assert.deepEqual(rows, [{ db: database, role: 'qaryati_test_user', server_major: 18,
                 rolsuper: false, rolcreatedb: false, rolcreaterole: false, rolreplication: false,
                 rolbypassrls: false, can_create_schema: true, can_create_temp: false, can_create_public: false }]);
-              console.log(`Verified isolated database ${database} and nonprivileged schema-owning test role.`);
+              console.log(`Verified PostgreSQL ${rows[0].server_major} database ${database} and nonprivileged schema-owning test role.`);
             } finally { await client.end(); }
           }
           Promise.all(['qaryati_src02_test', 'qaryati_sec02_test', 'qaryati_pop_initial_test', 'qaryati_pop_reservation_test'].map(verify))
@@ -219,6 +220,14 @@ jobs:
             npm run test:integration -- --runTestsByPath test/knowledge-create-http.integration.ts \
             --verbose --json --outputFile="$KNOWLEDGE_CREATE_HTTP_JEST_REPORT" || knowledge_create_http_status=$?
           export KNOWLEDGE_CREATE_HTTP_JEST_STATUS="$knowledge_create_http_status"
+          POPULATION_CORRECTION_JEST_REPORT="$(mktemp "$RUNNER_TEMP/pop-correction-jest.XXXXXX.json")"
+          export POPULATION_CORRECTION_JEST_REPORT
+          population_correction_status=0
+          CITATION_TEST_DB_PORT=5432 npm run test:integration -- --runTestsByPath \
+            test/population-correction-citation.integration.ts \
+            test/population-correction-d11-audit.integration.ts \
+            --verbose --json --outputFile="$POPULATION_CORRECTION_JEST_REPORT" || population_correction_status=$?
+          export POPULATION_CORRECTION_JEST_STATUS="$population_correction_status"
           # Independently reject disabled opt-in, missing tests, partial runs,
           # skips/todos and a wrong file, even if Jest's exit code is zero.
           node <<'NODE'
@@ -542,12 +551,18 @@ jobs:
           ]);
           const knowledgeCreateHttpEvidence = 'Knowledge creation HTTP PostgreSQL: 15/15 passed in exactly one suite; 0 failed/skipped/pending/todo.';
           console.log(knowledgeCreateHttpEvidence);
-          const verifiedHere = [sec02, initial, reservation, knowledgeRead, knowledgeCreateHttp]
+          const populationCorrection = verifyReport('Population correction', process.env.POPULATION_CORRECTION_JEST_REPORT,
+            process.env.POPULATION_CORRECTION_JEST_STATUS, 2, 28);
+          verifySuite(populationCorrection, 'test/population-correction-citation.integration.ts', 12, []);
+          verifySuite(populationCorrection, 'test/population-correction-d11-audit.integration.ts', 16, []);
+          const populationCorrectionEvidence = `Population correction PostgreSQL 18 (qaryati_src02_test): Citation 12/12, D11 Audit 16/16, total 28/28 passed in exactly two suites; 0 failed/skipped/pending/todo.\nPopulation correction checkout SHA: ${process.env.EXECUTED_SHA}\nPopulation correction PR head SHA: ${process.env.REVIEW_HEAD_SHA}`;
+          console.log(populationCorrectionEvidence);
+          const verifiedHere = [sec02, initial, reservation, knowledgeRead, knowledgeCreateHttp, populationCorrection]
             .reduce((total, report) => total + report.numPassedTests, 0);
           // The separate village-read-postgres.yml gate verifies these eight cases.
           const villageReadExpected = 8;
           const dedicatedEvidence = `Dedicated PostgreSQL: ${verifiedHere} passed in this job; ${verifiedHere + villageReadExpected} expected across both jobs, including ${villageReadExpected} in Village Read.`;
           console.log(dedicatedEvidence);
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n${knowledgeReadEvidence}\n${knowledgeCreateHttpEvidence}\n${dedicatedEvidence}\n`);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### SEC-02 PostgreSQL evidence\n\n${evidence}\n${initialEvidence}\n${reservationEvidence}\n${knowledgeReadEvidence}\n${knowledgeCreateHttpEvidence}\n${populationCorrectionEvidence}\n${dedicatedEvidence}\n`);
           NODE
           exit "$population_status"
