@@ -1,10 +1,10 @@
 # Phase 3 — Proposed Relational ERD and Data Integrity Design
 
-- **Status:** PROPOSED, not an adopted database schema or approved migration plan.
-- **E13 approved technical direction (November 8, 2026):** PostgreSQL + TypeORM, **append-only citation evidence and typed audit target FKs**. The precise table definitions, FK coverage, migrations and constraints remain **PROPOSED** pending final review; [E13](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
+- **Status:** The full ERD remains a design proposal; a partial PostgreSQL/TypeORM schema and explicit migrations are implemented for Identity, Village, Audit and Population.
+- **E13 approved technical direction (November 8, 2026):** PostgreSQL + TypeORM, **append-only citation evidence and typed audit target FKs**. The current runtime has a partial implemented schema; the full proposed table definitions, cross-module FK coverage and complete migration set remain under review; [E13](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
 - **Date:** November 6, 2026
-- **Scope:** E12 restricted Phase 3 **design documentation only**; no real-data import, backend code or migrations.
-- **Technology candidates:** PostgreSQL + TypeORM, **pending ADR-002 approval**.
+- **Historical scope:** E12 originally restricted Phase 3 to design documentation. Later E17-A2 and subsequent task decisions enabled assignment-aligned implementation; this ERD remains a full-schema proposal.
+- **Implemented technology direction:** PostgreSQL + TypeORM, as accepted at technical-direction level in ADR-002 and used by the current runtime.
 - **Inputs:** [Component architecture](COMPONENT_AND_MODULE_ARCHITECTURE.md), [ADR-002](adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md), [conceptual concepts](../analysis/domain/DOMAIN_MODEL.md), [relationships](../analysis/domain/DOMAIN_RELATIONSHIPS.md), [D01–D16](../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [field inventory](../analysis/domain/FIELD_CLASSIFICATION_INVENTORY.md), [PA/PM specifications](../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md).
 
 ## 1. Design interpretation and non-decisions
@@ -128,7 +128,7 @@ All identifiers/columns are candidate storage details. No real people, grants, r
 
 **Retirement and audit (D11/D14/D15):** a lifecycle withdrawal hides ordinary public presentation but preserves necessary versions, citations and audit evidence. Retirement requires separate valid T_C; protected audit viewing requires G, neither of which exists operationally yet. Field sensitivity and retirement are distinct axes. Important changes and audit evidence commit atomically; no simple delete/cascade mechanism.
 
-## 7. Proposed SQL constraints (examples only, no migrations)
+## 7. Proposed full-schema SQL constraints (examples; current runtime has a partial migration set)
 
 ```sql
 -- Illustration of safe row-local count validation, not executable migration.
@@ -197,8 +197,8 @@ Proposed native SQL for later CON-003: a **parameterized** PostgreSQL window fun
 - [ ] Validate D01/D02 identity and names, D03/D08 multiple observations, D04/D16 claim-scoped source admission, D09 versioned verification, D11 audit and D14/D15 protections.
 - [ ] Inspect every proposed one-to-many / many-to-many relationship and its nullable/candidate attributes.
 - [ ] Choose/check polymorphic audit FK strategy, verification target integrity and append-only revision/current-version approach.
-- [ ] Confirm the database/ORM, migrations, representative index/query strategy and exact count API transport with an actual ADR decision.
-- [ ] Preserve formal Phase 2 Exit **NOT READY/FAIL** and E12 **design-only** scope; implementation requires separate approval and real U01/U02/U04/U05 decisions.
+- [x] PostgreSQL + TypeORM are selected and used in the current runtime; seven migrations are registered for the current Identity/Village/Audit/Population subset.
+- [ ] Resolve U01/U02/U04/U05 and formal Phase 2/M3 acceptance. Later implementation authorization does not supply real grants, disclosure approval, or source rights.
 
 ## References
 
