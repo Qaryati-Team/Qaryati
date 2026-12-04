@@ -28,9 +28,9 @@ The team has expressed a JavaScript preference in the project discussion. **This
 - **Persistence:** E13 separately selects PostgreSQL + TypeORM direction in ADR-002. This ADR does **not** approve exact table schema, indexes, migrations or version pins; those remain under detailed design review. CON-003 still requires ORM use and appropriate selected native SQL.
 - **Security:** design central authenticated-principal resolution and authorization-policy interfaces, but enforce permissions in each protected use case. Scope by operation, information type and object/village context; default deny.
 - **External API:** one replaceable outbound adapter and timeout/failure boundary; provider and rate/retry/cache rules remain a later reviewed decision.
-- **Deployment:** one API container and a relational database planned for Phase 4 only. No Docker/application files are authorized by this design ADR.
+- **Deployment:** at E13, one API container and a relational database were planned for a later phase; this design ADR itself did not authorize deployment. E17-A2 later enabled assignment-aligned implementation, and local Docker Compose now exists. Production deployment remains unverified.
 
-**E13 owner acceptance has now occurred for the architecture/framework direction only.** It is **not** an approval to scaffold the application, deploy, use operational grants or mark full M3 PASS; E12 prohibits implementation.
+**Historical E13/E12 boundary:** E13 accepted the architecture/framework direction only; at that time it did not authorize scaffolding or deployment. Later E17-A2 authorized assignment-aligned implementation. This ADR still does not establish production readiness, operational grants or full M3 PASS.
 
 ## 3. Alternatives evaluated
 
@@ -94,7 +94,7 @@ Use the existing [policy decisions](../../analysis/domain/STEP_2_3_DOMAIN_POLICY
 | Maintainability | Review module dependency graph for forbidden direct repository imports/cycles; keep source interfaces stable across teams |
 | Security | HTTP and use-case tests for default deny, per-village/type scopes, no self-verification, protected-field non-disclosure and failed approvals |
 | Testability | Unit-test domain policies without NestJS or database; integration-test transaction boundaries with a real relational DB; HTTP contract tests |
-| Scalability / efficiency | Index/selectivity review and query plans in ADR-002; later k6 read-heavy and authorized-write load tests, measured improvement under NFR-016 |
+| Scalability / efficiency | Index/selectivity review and query plans in ADR-002; PERF-01 now has local synthetic k6 read-heavy and authenticated-write evidence with mixed results. Production-scale load and capacity evidence remain unverified; see the runtime status. |
 | Development speed | One deployable backend, repeatable Docker startup only after implementation authorization, one reviewed PR per capability slice |
 | External reliability | Substitute provider tests for timeout, rate limit, retry and unusable payload; no external provider call inside data write transaction |
 
