@@ -351,11 +351,7 @@ describe('Controlled Retirement application with synthetic T_C authority', () =>
     'rejects %s target resolution without a retirement write',
     async (status) => {
       const f = await fixture();
-      f.targets.loadLocked.mockResolvedValue(
-        { status } as unknown as Awaited<
-          ReturnType<typeof f.targets.loadLocked>
-        >,
-      );
+      f.targets.loadLocked.mockResolvedValue({ status } as never);
       expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
         status,
       });
@@ -376,7 +372,7 @@ describe('Controlled Retirement application with synthetic T_C authority', () =>
       f.targets.loadLocked.mockResolvedValue({
         status: 'current',
         target: { ...f.subject, ...bad },
-      } as unknown as Awaited<ReturnType<typeof f.targets.loadLocked>>);
+      } as never);
       expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
         status: 'unavailable',
       });
