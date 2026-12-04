@@ -2,6 +2,8 @@
 
 Three baseline and three post-change trials for each of the approved read and write workloads ran against the actual Village HTTP endpoints and PostgreSQL. All 12 trials passed the k6 correctness thresholds. [Issue #29](https://github.com/Qaryati-Team/Qaryati/issues/29)
 
+**Interpretation limit:** this is a historical local synthetic benchmark for the exact code commits and fixture listed below, not a measurement of current `main` (`ed2a74436859e98cf55d91f480b3c34090f8fc09`) or a production deployment. The read workload used a test-only visibility fixture; Nominatim was disabled. Preserve the mixed write results and do not claim every workload improved.
+
 ## Environment and workload
 
 - Measured 2026-12-02 on Fedora Linux 44 x86-64 with an Intel Core i7-7500U (2 cores, 4 logical CPUs), Node.js 24.18.0, npm 11.16.0, PostgreSQL 18.6 and k6 1.8.1 (`73b044f9f9`).
