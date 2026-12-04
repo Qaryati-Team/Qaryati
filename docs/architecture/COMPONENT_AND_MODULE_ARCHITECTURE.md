@@ -1,17 +1,17 @@
 # Phase 3 — Component and Module Architecture
 
-- **Status:** DETAILED MODULE CONTRACTS PROPOSED; **E13-approved architecture direction (November 8, 2026)** is Modular Monolith + NestJS/TypeScript. Detailed interfaces, final M3 review and implementation still require separate approval. [E13](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
+- **Status:** E13 architecture direction accepted; runtime implementation is partial. The current `AppModule` composes Identity, Village and Audit; Population HTTP, Sources, Knowledge and Verification are not registered. Detailed cross-module contracts and final M3 acceptance remain open. [E13](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
 - **Date:** November 6, 2026
 - **Scope:** Design documentation permitted under [E12](../planning/PHASE_3_DESIGN_AUTHORIZATION.md), merged in [PR #10](https://github.com/Qaryati-Team/Qaryati/pull/10).
-- **Preceding decision:** [ADR-001 — Architecture and Framework](adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md) (**still marked PROPOSED**, despite the documentation merge in [PR #11](https://github.com/Qaryati-Team/Qaryati/pull/11)).
+- **Preceding decision:** [ADR-001 — Architecture and Framework](adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md) is ACCEPTED at technical-direction level only; it does not claim every logical module is implemented.
 - **Source of domain truth:** [D01–D16](../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [Domain Model](../analysis/domain/DOMAIN_MODEL.md), [Relationships/DI](../analysis/domain/DOMAIN_RELATIONSHIPS.md), [15 Use Cases](../analysis/USE_CASES.md) and [37 PA + 56 PM specifications](../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md).
-- **Not authorized:** application code, scaffolding, migrations, live services/Docker, real-data imports, privileged grant execution or public disclosure of unreviewed fields.
+- **Historical scope note:** E12 originally permitted design documentation only. Later E17-A2 authorization superseded that implementation restriction for assignment-aligned work. It did not waive U01/U02/U04/U05, security controls, or human-only merge policy.
 
 ## 1. Architectural intent
 
 Propose **one deployable backend with independently owned capability modules**. Each module uses internal layers (HTTP/interface, application orchestration, domain rules, infrastructure adapters), while shared policy and evidence responsibilities are accessed through narrow **application-level contracts**. This allows a small team to work in parallel without distributing identity, audit and content consistency across network services.
 
-This is a **logical component design**. No module name is a mandated NestJS `@Module` name, one-to-one table name or guarantee of separate deployments; architecture/framework selection remains subject to an actual approval of ADR-001.
+This is a **logical component design**. No module name is a mandated NestJS `@Module` name, one-to-one table name or guarantee of separate deployments; the E13 architecture/framework direction is accepted in ADR-001; this logical design does not mean every module is registered or operational.
 
 ### C1-style context (logical)
 
