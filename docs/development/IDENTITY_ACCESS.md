@@ -303,6 +303,39 @@ rmdir "$demo_dir"
 
 ### FINAL-01 verification
 
+#### Merged-main acceptance
+
+The clean acceptance run on December 4, 2026 used merged `main`
+`92e78b83ca76e832d1623cf578b97dbbae46d5a3` after PR #183, with Node
+24.18.0, npm 11.16.0, standalone Docker Compose v2.39.4 and disposable
+PostgreSQL 18.7. The implementation tree matched the merged PR head.
+
+| Acceptance check | Observed result |
+| --- | --- |
+| Clean Compose and database readiness | Both images built. PostgreSQL and the coursework API reached healthy status. The loopback health request returned 200 with `{"status":"ok","database":"up"}`. |
+| Explicit migrations and provisioning guards | 18 applied on a fresh volume and zero on repeat. Pre-migration seed was rejected without creating the migrations table. Production-mode seed was rejected. |
+| `node demo/smoke.mjs` | 43/43 live HTTP scenarios passed. The smoke covered Village queries and edits, attributed Population History, Knowledge and exact-revision Citation, session and scope denials, independent assessment and controlled retirement. |
+| Persisted provenance and Audit | PostgreSQL confirmed exact actors and targets. The observed Audit included two Village writes, 11 claim creations, two meaning revisions, 14 Citation events, one assessment and one retirement. Retired history and its Citation remained stored. |
+| Session renewal and cleanup | Renewed all six tokens. Claim targets and the checked revision, Citation, location and Audit snapshots matched before and after renewal. The disposable Compose containers, network, volume and local credentials were removed. |
+| PostgreSQL general integration | `npm run test:integration` with `IDENTITY_TEST_ALLOW_SCHEMA=true` and `SOURCE_TEST_ALLOW_SCHEMA=true` passed 283 tests across 16 suites. Zero failed and 464 were skipped under this opt-in profile. The run included the coursework tests for required Audit rollback. |
+| Restricted Village reads | `npm run test:integration -- --runTestsByPath test/village-read.integration.ts` passed 8/8 against its dedicated database and restricted role with `VILLAGE_READ_TEST_ALLOW_SCHEMA=true`. The separate integration container and credentials were removed. |
+| Install, quality and Jest | `npm ci`, typecheck, build, lint, formatting and Git whitespace checks passed. `npm test` passed 2,315 tests across 69 suites with zero failed or skipped. |
+
+The team separately confirmed the manual import of **14/14 endpoints** and
+**34/34 schemas** into Apidog project **Qaryati**, module **Qaryati Coursework
+API**. The checked-in OpenAPI has the same totals. The workspace check
+verified the documentation import. Live API calls inside Apidog remain
+unverified. [Import record and source](../architecture/api/REST_API_CONTRACT.md#import-the-implemented-api-into-api-dog).
+
+The scope is the local synthetic coursework runtime. Population write HTTP,
+production deployment, operational grant and real-data rights, and instructor
+acceptance remain outside this evidence. The performance figures and external
+provider results remain tied to their recorded runs. After the acceptance
+documentation is human-merged, the team can review this evidence and close
+the shared issue. [Runtime limits](../architecture/RUNTIME_IMPLEMENTATION_STATUS.md#8-documentation-and-remaining-acceptance-gaps) · [Issue #178](https://github.com/Qaryati-Team/Qaryati/issues/178).
+
+#### PR #183 implementation evidence
+
 The integrated runtime was tested on December 4, 2026 at
 `1ad1cdebff6f65ce7485ffad606479c49f9b1685` with Node 24,
 PostgreSQL 18.7 and standalone Docker Compose v2.39.4.
@@ -317,7 +350,7 @@ PostgreSQL 18.7 and standalone Docker Compose v2.39.4.
 | Persisted PostgreSQL evidence | Confirmed the exact actor and target for Village writes, Knowledge creation, revision, Citation, assessment and retirement. Historical revisions and Citations remained after retirement. |
 | Mandatory Audit failure | PostgreSQL HTTP tests forced the required assessment and retirement Audit inserts to fail. Both writes returned 503 and the owning transaction rolled back. |
 | Repeat seed and cleanup | All six demo sessions renewed. Claim IDs, revisions, Citations, location rows and typed Audit matched the previous persisted snapshot. Disposable containers, volumes and local credentials were removed. |
-| Implemented OpenAPI | Validated against the official OpenAPI 3.0 schema. All local references, path parameters and 14 operation IDs across 11 paths resolved. API-Dog workspace import remains pending. |
+| Implemented OpenAPI | Validated against the official OpenAPI 3.0 schema. All local references, path parameters and 14 operation IDs across 11 paths resolved. The subsequent workspace import is recorded above. |
 
 An earlier provisional Compose migration invocation exited 1. The isolated
 database and restricted role were checked directly before running the fresh

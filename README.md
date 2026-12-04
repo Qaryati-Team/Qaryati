@@ -95,6 +95,6 @@ The FINAL-01 [dependency audit](docs/development/IDENTITY_ACCESS.md#final-01-dep
 
 ## Delivery boundary
 
-The demo targets local Docker Compose. Operational grant appointments (U01), field disclosure approval (U02), real Source rights (U04), and formal review (U05) remain separate decisions. The actual OpenAPI is ready for local API-Dog import. Workspace import and instructor acceptance are pending. [API-Dog instructions](docs/architecture/api/REST_API_CONTRACT.md#import-the-implemented-api-into-api-dog) · [Issue #178](https://github.com/Qaryati-Team/Qaryati/issues/178).
+The demo targets local Docker Compose. The Qaryati team manually verified all 14 endpoints and 34 schemas in Apidog's **Qaryati Coursework API** module. Live endpoint evidence comes from the local Docker smoke and integration tests. Operational grant appointments (U01), field disclosure approval (U02), real Source rights (U04), formal review (U05), and instructor acceptance remain separate. [Apidog evidence](docs/architecture/api/REST_API_CONTRACT.md#import-the-implemented-api-into-api-dog) · [Merged-main acceptance run](docs/development/IDENTITY_ACCESS.md#merged-main-acceptance) · [Issue #178](https://github.com/Qaryati-Team/Qaryati/issues/178).
 
 Follow [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Use a dedicated branch and PR for every change; an authorized human admin performs merges.

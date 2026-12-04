@@ -6,7 +6,7 @@
 
 - **Historical authority:** [E12 restricted Phase 3 design authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md), human-merged as PR #10. Later E17-A2 policy enabled assignment-aligned implementation; the remaining security and acceptance gates still apply.
 - **Related designs:** [ADR-001/002/003](../adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md) record accepted technical directions only; [Component architecture](../COMPONENT_AND_MODULE_ARCHITECTURE.md) and the full [ERD](../DATABASE_ERD_AND_DATA_INTEGRITY.md) remain detailed design documents and do not imply that every logical module is registered.
-- **Domain authority:** [D01–D16](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [37 PA + 56 PM cases](../../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md), [15 UCs](../../analysis/USE_CASES.md). CON-004 mandates `/api/v1`; CON-008 requires **API-Dog or an agreed equivalent**. API-Dog was selected in E13, but an API-Dog import/workspace is not yet evidenced.
+- **Domain authority and tooling.** CON-004 mandates `/api/v1`. CON-008 requires Apidog or an agreed equivalent. E13 selected Apidog, and the team confirmed import of the implemented contract. [D01–D16](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md) · [37 PA + 56 PM cases](../../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) · [15 UCs](../../analysis/USE_CASES.md) · [Apidog import record](#import-the-implemented-api-into-api-dog).
 
 ## 1. Architectural boundary and scope
 
@@ -109,7 +109,7 @@ Domain invariants are not duplicated at the HTTP layer and return `422`:
 - **Session provisioning:** there is no session issuance, login or provisioning endpoint. Sessions exist only through out-of-band provisioning, and the tests use synthetic ones. The `ProposedBearer` security scheme documents the bearer verification implemented by `AuthenticationGuard`; it does not imply that issuance or provisioning exists.
 - **U01:** real grant appointments are still missing, so only synthetic grants exist.
 - **U02 and U04:** unchanged. The receipt exposes only the generated ID.
-- **API-Dog:** no import or publication has been performed.
+- The Apidog import covers the implemented coursework contract. [Imported contract](#import-the-implemented-api-into-api-dog).
 
 ### 2.2 Fail-closed Village reads
 
@@ -273,12 +273,26 @@ Population admission/correction HTTP, standalone Source CRUD, generalized public
 
 ### Import the implemented API into API-Dog
 
+On December 4, 2026, the Qaryati team reported successful manual workspace verification.
+
+| Item | Verified workspace result |
+| --- | --- |
+| Project | Qaryati |
+| Module | Qaryati Coursework API |
+| Endpoints | 14/14 |
+| Schemas | 34/34 |
+| Source | [`main/docs/architecture/api/openapi-coursework.json`](openapi-coursework.json) |
+
+The workspace check verified imported API documentation. Live requests inside Apidog remain unverified. The separate merged-main Docker smoke and PostgreSQL suites provide runtime evidence. [Merged-main acceptance](../../development/IDENTITY_ACCESS.md#merged-main-acceptance).
+
+To repeat the import and optionally send local requests, use these steps.
+
 1. In the target API-Dog project, open **Settings → Import Data** and choose a local file. Select [`openapi-coursework.json`](openapi-coursework.json) and confirm **OpenAPI/Swagger** as the format.
 2. Preview the operations and confirm import. Use `http://127.0.0.1:3300/api/v1` as the coursework environment. The standard local runtime uses port 3000.
 3. Start the [local demo](../../development/IDENTITY_ACCESS.md#final-01-local-coursework-demo). In the API-Dog desktop client or local agent, request `GET /health` and `GET /villages`. For protected calls, paste the chosen synthetic session into a private Bearer Token setting. Keep the token out of shared variables and exports.
 4. Request `GET /villages/final01-demo-orchard/population-observations` with that session and verify attributed results. Remove the private value after the demonstration.
 
-The import-ready file ships with the repository. Import into an authenticated API-Dog workspace is pending. See the [official local-file import procedure](https://docs.apidog.com/manual-import-633884m0).
+See the [official local-file import procedure](https://docs.apidog.com/manual-import-633884m0).
 
 ## 3. Request and response schemas
 
@@ -456,7 +470,7 @@ All cases currently remain **NOT EXECUTED — SPECIFICATION ONLY**, except the `
 - **ADR-003:** approve real authentication strategy, how the API derives trusted principal/grants, protected audit and `T_C` interfaces, review independence and field classification enforcement.
 - **Resource contract:** approve opaque IDs, claim kinds, optional citation-attachment routes, a revision representation, public-safe DTOs and whether `POST /assessments` / `POST /retirements` should remain concrete routes or alternative guarded hosts.
 - **Data types:** accept exact decimal strings for count, a precise reference period union, version conflict behavior, validation/error semantics and safe cursor format.
-- **API documentation tooling:** use **E13-selected API-Dog** for eventual approved OpenAPI import and review; this OpenAPI draft can be imported by tools that support OpenAPI 3.1, but generating it does not itself satisfy a documented tool agreement.
+- The proposed OpenAPI draft remains a Phase 3 design artifact. The implemented coursework specification has its own Apidog import record. [Implemented import evidence](#import-the-implemented-api-into-api-dog).
 - **External provider:** choose a genuinely useful provider, host workflow, rate/retry/fallback design and actual U04 source-rights clearance before use.
 - Formal Phase 2 Exit remains **NOT READY/FAIL**. U01/U02/U04/U05 operational evidence and final M3 acceptance are outstanding. The implemented Village operations are listed in section 2.
 
