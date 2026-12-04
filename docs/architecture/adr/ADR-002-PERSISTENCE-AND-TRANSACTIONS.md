@@ -2,9 +2,13 @@
 
 - **Status:** **ACCEPTED — TECHNICAL DIRECTION ONLY (E13, November 8, 2026)**. PostgreSQL + TypeORM, append-only citation evidence, typed audit-reference direction and atomic transactions selected; final physical schema, versions and M3 signoff pending.
 - **Originally proposed:** November 6, 2026
-- **Owner decision:** [E13 technical-direction approval](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md) on November 8, 2026. **No migrations/code authorized**.
-- **Scope:** E12 restricted Phase 3 design documentation only; **not implementation authorization**.
+- **Owner decision:** [E13 technical-direction approval](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md) on November 8, 2026. At that time, **no migrations/code were authorized**; later E17-A2 policy enabled assignment-aligned implementation.
+- **Scope:** Decision record for the selected persistence direction. The complete ERD remains proposed; current runtime implementation is a partial schema.
 - **Related:** [Component architecture](../COMPONENT_AND_MODULE_ARCHITECTURE.md), [ADR-001](ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [ERD proposal](../DATABASE_ERD_AND_DATA_INTEGRITY.md), [Phase 2 policies](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [constraints](../../requirements/CONSTRAINTS.md).
+
+## Current implementation checkpoint — 2026-12-04
+
+The current runtime uses PostgreSQL + TypeORM, registers Identity/Village/Audit/Population entity groups, and lists seven explicit migrations. `synchronize` and `migrationsRun` are disabled. Sources/Knowledge/Citation/Verification persistence is not in the runtime migration/entity set. The full ERD, complete cross-module schema, and remaining typed evidence tables are not thereby accepted. See the [runtime implementation status](../RUNTIME_IMPLEMENTATION_STATUS.md).
 
 ## 1. Decision drivers
 
@@ -19,7 +23,7 @@ Qaryati needs relational identity/relationships, historical competing population
 - Use a request-level **UnitOfWork** port for every important write: one physical DB transaction spans accepted content/revision, citation linking and required D11 audit evidence. In a TypeORM adapter, the implementation must use the transaction-scoped manager throughout—not a global repository; see the official [transaction documentation](https://typeorm.io/docs/transactions/).
 - Default to stable UUID primary keys as technical IDs **without deciding public identifier exposure**. Public IDs and disclosure remain U02-reviewed. No cross-village name uniqueness, no village-year population uniqueness, no cascade deletion of sources/history.
 - Store historical observation and knowledge changes as **append-only revision rows**. A current state can be derived by a strictly versioned current-revision query. Correction never overwrites the previous meaning. Material revision invalidates inherited assessment for the new version.
-- Use a fixed, version-reviewed migration process in **future authorized implementation**; do not use automatic schema sync in shared environments, and do not introduce migration files under E12.
+- Use a fixed, version-reviewed migration process; the original E12 design phase prohibited migration files, while later authorized implementation introduced the current partial migration set. Do not use automatic schema sync in shared environments.
 - **PostgreSQL + TypeORM are now E13-selected directions**; select compatible supported versions, final schema, migrations and the exact transaction/adapter mechanics during detailed M3 review before code. Version-specific behavior requires rechecking against pinned releases.
 
 ## 3. Alternatives and trade-offs

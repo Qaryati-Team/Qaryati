@@ -1,92 +1,102 @@
 # Qaryati
 
-Qaryati is a versioned REST backend for knowledge about Palestinian villages. This Phase 4A foundation provides NestJS/TypeScript, PostgreSQL/TypeORM connectivity, local Docker services and development checks under [E14](docs/planning/PHASE_4_SETUP_AUTHORIZATION_E14.md), human-merged in [PR #25](https://github.com/Qaryati-Team/Qaryati/pull/25).
+Qaryati is a backend-only, versioned REST platform for structured knowledge about Palestinian villages. The current repository checkpoint is `main` at `ed2a74436859e98cf55d91f480b3c34090f8fc09` (2026-12-04). This README describes the code actually composed in the application, not every proposed module or API.
 
-Qaryati's delivery is backend-only. The original assignment places UI development outside mandatory scope. The [scope baseline](docs/requirements/SCOPE_BASELINE.md) lists the required product and engineering deliverables.
+**Current implementation truth:** [Runtime implementation status](docs/architecture/RUNTIME_IMPLEMENTATION_STATUS.md). UI development is outside the mandatory assignment scope; see the [scope baseline](docs/requirements/SCOPE_BASELINE.md).
 
 ## Start locally
 
-Install Docker Engine with Compose v2 or newer. Copy the sample configuration and replace the password with a locally generated development value.
+Use Node.js 24, npm 11, Docker Engine and Docker Compose v2 or newer. Copy the sample configuration and replace the database password with a locally generated development value.
 
-```bash
+~~~bash
 cp .env.example .env
 # Edit DB_PASSWORD in .env before starting.
 docker compose up --build --wait
 curl --fail http://127.0.0.1:3000/api/v1/health
-```
+~~~
 
-The response is `{"status":"ok","database":"up"}` only after a successful database query. API and database ports bind to loopback on the host. The API container uses the Compose `db` hostname independently of the host configuration.
+The health response confirms that the API can query PostgreSQL. Both host ports bind to loopback. The API container connects to the Compose database using `db:5432`. PostgreSQL data persists in the named Compose volume; changing initialization credentials after the first start does not rewrite credentials in an existing volume.
 
-```bash
-docker compose down
-# Restart with the same local database volume.
-docker compose up --wait
-```
+TypeORM does not synchronize the schema or run migrations automatically. Review the target database before running `npm run migration:run`; use only an authorized local development database. Never point migration or integration commands at a production or personal-data database.
 
-PostgreSQL data persists in the Compose volume. Changing initialization credentials in `.env` after the first start does not change the stored database credentials.
+~~~bash
+npm run migration:run
+~~~
+
+## Current HTTP surface
+
+All routes use the `/api/v1` prefix.
+
+| Method | Route | Status |
+|---|---|---|
+| GET | `/health` | Implemented database-readiness endpoint. |
+| GET | `/villages` | Registered but fail-closed; no production visibility provider is composed, so it returns 503. |
+| GET | `/villages/{villageId}` | Registered but fail-closed for the same U02/D15 visibility reason. |
+| POST | `/villages` | Protected Village creation with scoped authorization and atomic `VillageCreated` audit. |
+| PATCH | `/villages/{villageId}` | Protected revision-safe update with atomic `VillageUpdated` audit. |
+| POST | `/villages/candidate-lookup` | Protected, bounded public-place candidate lookup; Nominatim is opt-in and disabled by default. |
+
+Population History HTTP, Knowledge, Sources/Citations, and Verification routes are **not registered in `AppModule`**. Population domain and persistence code exist, but must not be represented as a live HTTP API. PR #171 added a bounded correction-host foundation; it remains unregistered and its cross-module correction participants are still being integrated.
+
+## Authentication and data disclosure
+
+Protected Village operations require a valid opaque bearer session and the exact operation/type/object scope. The repository does not provide public login, token issuance, principal provisioning, or real operational grant provisioning. Existing positive integration evidence uses explicitly provisioned synthetic test principals/grants.
+
+The Village list/detail routes remain fail-closed because the runtime has no `VILLAGE_READ_VISIBILITY` adapter and the default classification registry treats fields as `Unknown`. Do not publish records until U02/D15 eligibility and applicable U04 rights are supplied and verified. Authentication success alone does not imply authorization or publication rights.
+
+## External API lookup
+
+The optional candidate-lookup route uses OpenStreetMap Nominatim. Enable it only in an environment approved for this bounded user-triggered use:
+
+~~~dotenv
+VILLAGE_NOMINATIM_ENABLED=true
+VILLAGE_NOMINATIM_BASE_URL=https://nominatim.openstreetmap.org
+~~~
+
+The provider uses a three-second timeout, a one-request-per-second gate, one in-flight request, a bounded ten-minute in-memory cache (up to 128 entries), a five-candidate limit and a 64 KiB response limit. It does not retry; it honors a valid `Retry-After` on 429. Returned candidates are marked unverified and are never persisted automatically. The live course demonstration returned HTTP 200 in 494 ms but no candidates; see [INT-01 evidence](docs/architecture/INT01_LIVE_INTEGRATION_EVIDENCE.md) and the [external API design](docs/architecture/EXTERNAL_API_INTEGRATION_DESIGN.md).
+
+## Database and migrations
+
+The runtime uses PostgreSQL and TypeORM with seven explicitly registered migrations covering Identity, Village, Audit, Population observations and Village revisions/audit. `synchronize` and `migrationsRun` are both disabled. The complete proposed ERD includes future Sources, Knowledge/Citations and Verification areas that are not part of the current runtime schema.
 
 ## Develop and test
 
-Use Node.js 24 and npm 11 for host development. The committed lockfile pins resolved dependencies.
-
-```bash
+~~~bash
 npm ci
 npm run typecheck
 npm run build
 npm run lint
 npm run format:check
 npm test
-# Requires a dedicated, empty development/test database.
-docker compose up -d --wait db
-# Use a dedicated empty DB_NAME ending in _test, never the shared development DB.
+~~~
+
+PostgreSQL integration tests require a dedicated, empty database whose name ends in `_test`. Set the integration schema gate only for that isolated test database:
+
+~~~bash
+# Configure DB_HOST, DB_PORT, DB_USER, DB_PASSWORD and DB_NAME for a disposable *_test database first.
 IDENTITY_TEST_ALLOW_SCHEMA=true npm run test:integration
-# Run the API on the host instead of the API container.
-npm run start:dev
-```
+~~~
 
-The host application reads `.env`. Stop the API container with `docker compose stop api` before using the same API port on the host. For a compiled host start, run `npm run build` and `npm start`.
+The CI workflow runs quality checks and PostgreSQL 18 integration. Report results against the exact commit/PR head; skipped suites are not passes.
 
-## Foundation layout
+## Performance evidence
 
-```text
-src/
-  app.module.ts
-  main.ts
-  common/http-exception.filter.ts
-  config/configure-app.ts
-  config/environment.ts
-  database/database-options.ts
-  health/health.controller.ts
-test/
-  environment.spec.ts
-  health.spec.ts
-  database.integration.ts
-```
+PERF-01 has a retained local synthetic k6 report with three baseline and three post-change trials for both read and authenticated write workloads. All 12 trials passed correctness thresholds. Read average latency improved 5.3% and read p95 9.9%; write average latency worsened 28.9%, write p95 improved 4.8%, and write throughput decreased 2.5%. The evidence is historical and tied to the tested commits, not current `main` or production. See [PERF-01 results](perf/k6/BASELINE.md) and the [verification/performance plan](docs/architecture/VERIFICATION_AND_PERFORMANCE_PLAN.md).
 
-The seven future capability modules and their four-member ownership proposal are documented in the [team plan](docs/planning/TEAM_IMPLEMENTATION_PLAN.md). Business module files will be added with their authorized features. The application currently exposes only `GET /api/v1/health`.
+## Engineering documentation
 
-The [Identity and Access development module](docs/development/IDENTITY_ACCESS.md) now supplies persisted synthetic principal/session infrastructure, trusted identity, scoped policy and public-query eligibility foundations. CreateVillage is composed with the real Village repository and shared UnitOfWork; missing mandatory AUD-01 denies success. Ten IAM/Village mappings and two existing migrations are registered; automatic schema synchronization and migration execution remain disabled. Run `npm run migration:run` explicitly only against a reviewed development database. No login, real issuance, operational grants or public-field classifications are enabled. Global DTO validation rejects undeclared fields. Errors use `application/problem+json`, and server errors omit exception details.
+- [Runtime implementation status](docs/architecture/RUNTIME_IMPLEMENTATION_STATUS.md) — authoritative current route, persistence, security, provider and performance checkpoint.
+- [REST API contract](docs/architecture/api/REST_API_CONTRACT.md) and [OpenAPI draft](docs/architecture/api/openapi-proposal.json) — implemented boundaries versus proposals.
+- [ADR-001](docs/architecture/adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [ADR-002](docs/architecture/adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md), [ADR-003](docs/architecture/adr/ADR-003-AUTHENTICATION-AUTHORIZATION-AND-AUDIT.md) — accepted technical directions and their remaining gates.
+- [ERD and data integrity](docs/architecture/DATABASE_ERD_AND_DATA_INTEGRITY.md) — full design proposal, with current migration coverage called out.
+- [Developer onboarding](docs/development/ONBOARDING.md) and [documentation index](docs/README.md).
 
-See the [onboarding guide](docs/development/ONBOARDING.md) for configuration, PostgreSQL checks, module conventions and PR workflow, and the [documentation index](docs/README.md) for requirements, domain policies, proposed ERD/OpenAPI and ADRs.
+## Dependency security status
 
-## Validation status
+The previous README recorded a dependency audit on 2026-11-12 with 29 findings (28 moderate, one low). That is a historical result, not a current vulnerability count. This documentation-only update did not run `npm audit`; re-run it against the current lockfile before final submission and record the exact date and lockfile commit. Do not assume the old findings are still open or already fixed.
 
-Local build, lint, formatting, type checks, 15 unit/HTTP tests and two real-PostgreSQL integration tests passed. The compiled API passed readiness and database-outage/recovery checks. Compose 5.7.1 through rootless Podman passed image build, two-service startup, container health, PostgreSQL integration and stop/start checks. [GitHub CI on foundation commit 7f67220](https://github.com/Qaryati-Team/Qaryati/actions/runs/43218073383) also passed the native Docker Compose build/start, health and PostgreSQL smoke tests. Another member's clean-start verification remains pending.
+## Delivery boundary
 
-The November 12 dependency review reproduced 29 audit findings (28 moderate, one low), including three moderate production findings. These counts include affected parent packages and trace to three underlying advisories. Current compatible releases do not clear them. The production chain is TypeORM 0.3.31 → glob 10.5.0 → minimatch 9.0.9.
+Local Docker Compose and CI infrastructure are implemented; a production/cloud deployment has not been verified. API-Dog was selected, but a completed API-Dog import/workspace is not evidenced. U01 real grant appointments, U02 field-level publication approval, U04 source rights, U05 and formal final acceptance remain separate gates. Completing an Issue or merging a PR does not by itself establish full rubric completion.
 
-- **glob** can continue filesystem traversal after cancellation. The first patched release is 14.0.2, outside the installed glob 10/13 ranges. [Upstream advisory](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4).
-- **minimatch** can amplify attacker-controlled patterns into excessive CPU/memory work. The first patched release is 11.0.1, outside the installed minimatch 9/10 ranges. [Upstream advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249).
-- **deepmerge 4.3.1**, used by Jest configuration, can poison the prototype of a merged result from malicious source objects. No patched release is published. It is a development dependency. [Upstream advisory](https://github.com/advisories/GHSA-gcqx-w48m-w2h4).
-
-The current API accepts no glob patterns and only queries database readiness. Entity/migration directory lists are empty, so TypeORM's directory loader performs no glob traversal. Lint/Jest use repository-controlled configuration and file patterns. No HTTP exploit path was identified in this foundation review. Reassess the dependencies before adding file discovery or accepting external patterns/configuration. A forced TypeORM major upgrade or transitive override needs separate compatibility verification. These findings remain open.
-
-## Current boundaries
-
-**E17-A2 is effective:** [PR #52](https://github.com/Qaryati-Team/Qaryati/pull/52) was human-merged at `f31b307c8e19bbbd7fb9ad2e3adcbb99f536149a`. All four equal admins may implement assignment-aligned local/test/synthetic features without recurring feature permission; peer review is optional, subject to GitHub-enforced rules. See the [implemented Identity/Access boundaries, test commands and remaining integration decisions](docs/development/IDENTITY_ACCESS.md). Dedicated branches, truthful validation, PRs and human-only merge remain mandatory. Application access, operational grants, classification, source rights, secrets and production safeguards remain separate.
-
-
-
-The earlier E14 setup-only development boundary is superseded for E17-A2-covered work. Formal Phase 2 Exit remains NOT READY / FAIL and final M3 acceptance remains unresolved; Issues #8/#23 were administratively closed without supplying those verdicts. Real provisioning, operational grants, real data, unclassified disclosure, live providers and production deployment retain their applicable evidence requirements.
-
-Follow [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). All changes use dedicated branches and PRs with executed checks and author diff review. An independent peer review is optional after E17-A2 activates; merges remain performed only by authorized humans, subject to GitHub-enforced protections.
+Follow [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Use a dedicated branch and PR for every change; an authorized human admin performs merges.

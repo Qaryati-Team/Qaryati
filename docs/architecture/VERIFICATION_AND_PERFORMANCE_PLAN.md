@@ -1,12 +1,33 @@
 # Phase 3.6 — Verification, Test Strategy and Performance Plan
 
-- **Status: PROPOSED — PLANNED / NOT EXECUTED.** No passing application tests, metrics, coverage or performance results are claimed.
+- **Status: PARTIALLY EXECUTED.** The broader verification plan remains open; PERF-01 has measured local synthetic k6 read/write evidence (2026-12-02), linked below.
 - **Date:** November 6, 2026
-- **E13 tool decision (November 8, 2026):** The Project Owner selected **k6** for future read/write performance testing. This is a tool selection, **not an executed test or threshold decision**; see [E13](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
-- **Scope:** E12 design documentation only; code, test runners, infrastructure and real data remain prohibited until separate implementation authorization.
+- **E13 tool decision (November 8, 2026):** The Project Owner selected **k6**. PERF-01 was subsequently executed; see the [measured benchmark report](../../perf/k6/BASELINE.md). The assignment specifies metrics and before/after evidence, not a fixed numeric SLO.
+- **Scope:** This document began as an E12 design plan. Later E17-A2 authorization enabled assignment-aligned implementation. The checklist distinguishes executed evidence from remaining design, security and operational acceptance.
 - **Requirement anchors:** FR-001–FR-026; NFR-001–017 (especially 009, 010, 014, 016); CON-008/009/015; D01–D16 and 37 PA / 56 PM behavior specifications.
 - **Inputs:** [REST and OpenAPI design](api/REST_API_CONTRACT.md), [component architecture](COMPONENT_AND_MODULE_ARCHITECTURE.md), [ERD and transactions](DATABASE_ERD_AND_DATA_INTEGRITY.md), [security threat model](SECURITY_ARCHITECTURE_AND_THREAT_MODEL.md), [external integration design](EXTERNAL_API_INTEGRATION_DESIGN.md), [deployment design](DEPLOYMENT_CONFIGURATION_DESIGN.md).
 
+## Executed PERF-01 evidence — 2026-12-02
+
+The approved synthetic Village read and authenticated write workloads each ran three baseline and three post-change trials against an isolated local PostgreSQL cluster. All 12 trials passed k6 correctness thresholds. The exact environment, code SHAs, safety preflight, SQL plans and raw trial summaries are in [perf/k6/BASELINE.md](../../perf/k6/BASELINE.md).
+
+| Metric | Read baseline | Read post-change | Change |
+|---|---:|---:|---:|
+| Average latency | 12.213 ms | 11.568 ms | −5.3% |
+| p95 latency | 23.314 ms | 21.008 ms | −9.9% |
+| Throughput | 11.395 req/s | 11.352 req/s | −0.4% |
+| Error rate | 0% | 0% | unchanged |
+
+| Metric | Write baseline | Write post-change | Change |
+|---|---:|---:|---:|
+| Average latency | 54.685 ms | 70.466 ms | +28.9% (worse) |
+| p95 latency | 110.979 ms | 105.622 ms | −4.8% |
+| Throughput | 5.379 req/s | 5.243 req/s | −2.5% |
+| Error rate | 0% | 0% | unchanged |
+
+The measured optimization combined two transaction-setting statements into one, reducing serial database commands per read from six to five. Read latency improved in the recorded trials. The write average worsened, write p95 improved slightly, and write throughput decreased; the report does not establish the cause of the write difference. Do not claim a universal performance improvement.
+
+These are historical local synthetic measurements against the exact commits listed in the report, not a benchmark of current `main` or a production environment. The read tests used a test-only visibility fixture; Nominatim was disabled. Maximum throughput and database scaling remain unmeasured.
 ## 1. Verification goals and evidence standards
 
 Demonstrate the assignment's mandatory outcomes using **repeatable, attributable evidence** when implementation is later authorized. Preserve accepted domain semantics (D01–D16); do not turn optional requirements into hard musts. Future test results must identify actual code commit, environment, fixture version, test command, runtime/tool versions, status, failures, reviewer and date. Tests below are specifications, not evidence that implementation works.
@@ -23,7 +44,7 @@ The original 37 PA and 56 PM cases are the canonical acceptance oracles. New tes
 | Domain unit | D01/D02 name/context, D03/D08 population, D09 independence, D10/D16 provenance, D11 retirement and audit significance, D15 eligibility | Pure domain objects and deterministic synthetic edge cases; mock clock/ID only | Exact PA/PM references, assertions and negative tests |
 | Application service | Orchestration across modules, scope check, no trust in client actor, revision conflicts, unit-of-work invocation | Fake published ports, fake identity and controlled transaction failure | Security and state-change invariants |
 | DB integration | Real approved relational DB with transaction rollback, FKs/CHECKs, revision concurrency, index behavior, source/citation links and audit | Isolated test database per suite/worker; synthetic data; controlled cleanup; no real import | Tests demonstrate full rollback and meaningful concurrent behavior |
-| HTTP/OpenAPI | Versioned /api/v1 path/method/DTO/status/problem responses, cursor pagination, unknown-field rejection and authorization | Isolated test application + synthetic principal grants explicitly marked test-only | Contract coverage for all **16 proposed** operations if approved, no accidental extras |
+| HTTP/OpenAPI | Versioned /api/v1 path/method/DTO/status/problem responses, cursor pagination, unknown-field rejection and authorization | Isolated test application + synthetic principal grants explicitly marked test-only | The OpenAPI draft has **19 operations**: five Village routes are registered (two fail closed, three protected/opt-in); the remaining 14 operations are not registered and remain proposals. API-Dog import is not evidenced. |
 | External integration | Provider normalized mapping, timeout, 429/503, malformed payload, redirect, retry/cache/rights fallback | **Local stub** / injected adapter, no live provider under unresolved U04 | FR-020 useful behavior, NFR-001–005 cases |
 | Security tests | 56 canonical PM combinations plus scope variants, protected field leaks, same-principal V, T_C/G denial, audit evidence protection | Synthetic identities/grants **not** operational appointments | 17 ST tests from security threat model with independently reviewed outcomes |
 | System/acceptance | Village discovery, names, geography, population history, historical claims, attribution, relevant economy/facilities, authentication, errors | Deterministic small representative **synthetic** dataset; external service stub | Traceable FR/UC/PA outcomes and failure results |
@@ -105,7 +126,7 @@ Example **documentation-only threshold expressions** (illustrative, not an appro
 4. Apply optimization only in an authorized implementation PR and rerun the identical workload plus relevant domain/security regression tests.
 5. Compare average, p95, throughput and errors with limitations/confounders. If no improvement is demonstrated, report it truthfully and do not declare the optimization successful.
 
-No tests, k6 command, SQL EXPLAIN or performance measurement have been run for this document.
+PERF-01 has since been executed and is summarized above. The remaining test specifications below are not evidence of execution.
 
 ## 7. Release and operational verification considerations
 
@@ -113,17 +134,21 @@ No tests, k6 command, SQL EXPLAIN or performance measurement have been run for t
 - Provider: run load tests against **local stub only**; do not hit public Nominatim or other real provider at high frequency.
 - Failure: ensure returned Problem responses do not reveal private IDs, source contacts, audit details, tokens or environment keys.
 - Deployment: health-readiness should reflect DB connectivity without leaking configuration, while basic liveness should not expose secrets.
-- Documentation: API-Dog or an **explicitly agreed equivalent** must be selected for CON-008; the proposed OpenAPI document by itself does not prove tooling agreement or runtime contract accuracy.
+- Documentation: API-Dog was selected in E13 for CON-008; the API-Dog import/workspace remains unverified. The OpenAPI document by itself does not prove API-Dog contract accuracy.
 
-## 8. M3 design-review decisions
+## 8. Current evidence and remaining review decisions
 
-- [ ] Approve unit/integration/API/security test layers and deterministic synthetic fixture policy.
-- [ ] Approve test ownership, acceptance-case coverage tracking and future evidence/defect format.
-- [ ] Use E13-selected k6, decide measurable read/write scenarios and **later numeric thresholds**; do not claim targets/results now.
-- [ ] Approve provider substitute, failure matrix and whether cache/no-cache strategy fits provider rights/limits.
-- [ ] Approve planned Docker clean-start and protected configuration strategy separately.
-- [ ] Confirm real U01/U02/U04/U05 evidence and Phase 2 Exit are **still unresolved**; no implementation under E12.
-- [ ] Record actual owner/team decision and implementation authority before generating scripts, test code, Docker infrastructure or running tests.
+- [x] k6 selected and PERF-01 executed with read-heavy and authenticated write-oriented scenarios; detailed metrics and before/after evidence are retained in [BASELINE.md](../../perf/k6/BASELINE.md).
+- [x] A measured read-path optimization reduced serial database commands from six to five; write metrics remain mixed and must be reported without claiming all metrics improved.
+- [x] A bounded Nominatim candidate-lookup adapter and local stub tests exist; one live INT-01 demonstration is documented separately and does not authorize import/republication.
+- [x] Local Docker Compose API + PostgreSQL 18 topology and CI smoke/integration workflows exist.
+- [ ] Complete U01 real appointments/grants, U02 field-level disclosure authority, U04 source rights, U05 and formal Phase 2/M3 acceptance.
+- [ ] Supply an approved `VILLAGE_READ_VISIBILITY` adapter and test the real record/field eligibility and rights rechecks before enabling anonymous Village reads.
+- [ ] Complete Population correction Source-use/Citation and typed D11 Audit integration, then decide runtime registration only after the combined PostgreSQL acceptance passes.
+- [ ] Complete API-Dog import/workspace or document an explicitly agreed equivalent; reconcile final OpenAPI schemas with actual controller DTOs and responses.
+- [ ] Reconcile the full ERD with implemented migrations; record production deployment/runbook evidence only if required for final submission.
+
+Implementation, test evidence, operational authority and assignment acceptance remain separate statuses. No checklist item is complete merely because a design or fixture exists.
 
 ## References
 
