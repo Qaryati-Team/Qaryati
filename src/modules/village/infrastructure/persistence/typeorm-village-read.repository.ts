@@ -6,6 +6,7 @@ import {
 } from '../../../identity/application/public-eligibility';
 import {
   VILLAGE_READ_QUERIES,
+  VillageListQuery,
   VillageReadRepository,
   VillageReadView,
 } from '../../application/village-read';
@@ -39,8 +40,11 @@ export class TypeOrmVillageReadRepository implements VillageReadRepository {
     private readonly visibility?: VillageReadVisibility,
   ) {}
 
-  list(plan: PublicQueryPlan): Promise<readonly VillageReadView[]> {
-    return this.read(plan);
+  list(
+    plan: PublicQueryPlan,
+    query?: VillageListQuery,
+  ): Promise<readonly VillageReadView[]> {
+    return this.read(plan, undefined, query);
   }
 
   async find(
@@ -55,8 +59,12 @@ export class TypeOrmVillageReadRepository implements VillageReadRepository {
   private async read(
     plan: PublicQueryPlan,
     id?: VillageId,
+    query?: VillageListQuery,
   ): Promise<readonly VillageReadView[]> {
-    requireVillageReadPlan(plan, id ? 'detail' : 'list');
+    requireVillageReadPlan(
+      plan,
+      id ? 'detail' : query && query.sort !== 'id' ? 'listByName' : 'list',
+    );
     const { source, visibility } = this;
     if (!source || !visibility)
       throw new Error('Village visibility unavailable.');
@@ -91,6 +99,12 @@ export class TypeOrmVillageReadRepository implements VillageReadRepository {
       }
       // The input relation contains only approved record/value pairs. EXISTS
       // validates current/common usage without multiplying same-name rows.
+      const order =
+        query?.sort === 'name'
+          ? 'eligible.display_name COLLATE "C" ASC, v.id COLLATE "C"'
+          : query?.sort === '-name'
+            ? 'eligible.display_name COLLATE "C" DESC, v.id COLLATE "C"'
+            : 'v.id COLLATE "C"';
       const rows = await manager.query<{ id: string; displayName: string }[]>(
         `
         SELECT v.id, eligible.display_name AS "displayName"
@@ -103,12 +117,24 @@ export class TypeOrmVillageReadRepository implements VillageReadRepository {
             AND n.name_text COLLATE "C" = eligible.display_name
             AND r.role_code = $3
         )
-        ${id ? '' : 'ORDER BY v.id COLLATE "C"'}
+        ${
+          query
+            ? `
+          AND ($4::text IS NULL OR strpos(lower(eligible.display_name), lower($4::text)) > 0)
+          AND ($5::text IS NULL OR eligible.display_name COLLATE "C" = $5::text)
+        `
+            : ''
+        }
+        ${id ? '' : `ORDER BY ${order}`}
+        ${query ? 'LIMIT $6::integer OFFSET $7::bigint' : ''}
         `,
         [
           [...approved.keys()],
           [...approved.values()],
           VillageNameRole.CurrentCommon,
+          ...(query
+            ? [query.q, query.name, query.limit + 1, query.offset]
+            : []),
         ],
       );
       return rows.map(({ id: value, displayName }) => ({

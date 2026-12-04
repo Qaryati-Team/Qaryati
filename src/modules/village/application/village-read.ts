@@ -10,8 +10,19 @@ export interface VillageReadView {
   readonly displayName: string;
 }
 
+export interface VillageListQuery {
+  readonly q: string | null;
+  readonly name: string | null;
+  readonly sort: 'id' | 'name' | '-name';
+  readonly limit: number;
+  readonly offset: number;
+}
+
 export interface VillageReadRepository {
-  list(plan: PublicQueryPlan): Promise<readonly VillageReadView[]>;
+  list(
+    plan: PublicQueryPlan,
+    query?: VillageListQuery,
+  ): Promise<readonly VillageReadView[]>;
   find(
     plan: PublicQueryPlan,
     id: VillageId,
@@ -31,6 +42,10 @@ export const VILLAGE_READ_QUERIES = Object.freeze({
   list: Object.freeze({
     ...detailQuery,
     sortFields: Object.freeze(['id']),
+  }),
+  listByName: Object.freeze({
+    ...detailQuery,
+    sortFields: Object.freeze(['displayName', 'id']),
   }),
 });
 
@@ -62,9 +77,13 @@ export class ListVillagesHandler {
     private readonly repository: VillageReadRepository,
   ) {}
 
-  execute(): Promise<readonly VillageReadView[]> {
-    return readEligible(this.eligibility, VILLAGE_READ_QUERIES.list, (plan) =>
-      this.repository.list(plan),
+  execute(query?: VillageListQuery): Promise<readonly VillageReadView[]> {
+    const fields =
+      query && query.sort !== 'id'
+        ? VILLAGE_READ_QUERIES.listByName
+        : VILLAGE_READ_QUERIES.list;
+    return readEligible(this.eligibility, fields, (plan) =>
+      query ? this.repository.list(plan, query) : this.repository.list(plan),
     );
   }
 }

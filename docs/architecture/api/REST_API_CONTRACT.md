@@ -22,7 +22,7 @@ Every path begins `/api/v1`. The table enumerates **all 18 operations in the Ope
 
 | Method | Route suffix after /api/v1 | Goal / major guard | Use Case |
 |---|---|---|---|
-| GET | `/villages` | [Fail-closed list](#22-fail-closed-village-reads). Proposed search/filter/sort/cursor semantics require review. | UC-001 |
+| GET | `/villages` | [Fail-closed list](#22-fail-closed-village-reads). Search, exact name filter, ordering and pagination are available in the synthetic coursework demo. | UC-001 |
 | POST | `/villages` | **IMPLEMENTED** ([§2.1](#21-implemented-post-apiv1villages)): `W` creation scope; D01/D02 identifiable context + name; D11 audit | UC-004 |
 | GET | `/villages/{villageId}` | [Fail-closed detail](#22-fail-closed-village-reads) by opaque Village ID | UC-002 |
 | PATCH | `/villages/{villageId}` | [Protected update](#23-protected-village-updates) with exact Village W, expected revision and atomic D11 audit | UC-005 |
@@ -118,19 +118,18 @@ Domain invariants are not duplicated at the HTTP layer and return `422`:
   `503` for valid requests. The Identity registry reports `Unknown`, and
   there is no authoritative Village record and lifecycle visibility provider.
 - A prepared field plan covers the identifier, display name, current/common
-  name role predicate and stable identifier ordering for the list. The
+  name role predicate and the requested ordering for the list. The
   repository checks approved active record/value pairs and validates the
   exact current/common name against the Village schema in one read-only
   PostgreSQL snapshot.
-- Synthetic approvals exercise a candidate projection with `id` and
-  `displayName`. The list returns `items` and a terminal `page` object
-  (`nextCursor: null`, `hasMore: false`). A confirmed empty list is `200`.
-  With the synthetic authority available, missing and ineligible details
-  share a generic `404`. Errors use the implemented `ProblemResponse` shape.
-- Both routes reject query parameters with `400`. Search, filter, sort and
-  cursor inputs, geographic and identity-context disclosure, revision fields,
-  and a final public schema require accepted contracts and applicable U02/U04
-  evidence. The OpenAPI proposal continues to describe candidate behavior.
+- The synthetic coursework demo returns only `id` and `displayName`. The list
+  returns `{ items, page: { nextCursor, hasMore } }`. A confirmed empty list is
+  `200`. Missing and ineligible details share a generic `404`. Errors use
+  the implemented `ProblemResponse` shape.
+- See the [Village query controls](#4-listfiltersortpagination-contract).
+  Both routes reject unsupported parameters with `400`. Detail accepts no
+  query parameters. Geographic, identity-context and revision fields remain
+  outside this projection.
 
 **Future production activation gate — proposed, not implemented or approved.** A production visibility provider must return one authoritative, coherent decision snapshot covering field classification, each Village record's lifecycle/retirement state, the exact display-name value approved for disclosure, and all applicable source-use/publication rights. Those decisions must be bound to the same logical snapshot as the persisted Village data. A revocation committed before that snapshot is established must exclude the affected record or value; a revocation concurrent with or after snapshot establishment may be observed by the next request, but a response must never mix decisions and Village data from different snapshots. If an authority source cannot participate in the database snapshot, it must provide a versioned decision snapshot and a documented consistency/revalidation contract; missing, stale, contradictory or unverifiable authority must fail closed with the generic unavailable response. The owner must explicitly approve the revocation boundary and any propagation window before activation. The synthetic fixture test demonstrates PostgreSQL repeatable-read behavior only; it does not establish a production classification, lifecycle or source-rights provider, nor cross-system revocation consistency.
 
@@ -285,11 +284,25 @@ This is **not real historical content**. D16's adequate-traceable-origin check, 
 
 ## 4. List/filter/sort/pagination contract
 
-- **Query:** `GET /api/v1/villages?q=...&sort=name&limit=25&cursor=...` is a hypothetical approved-field search. Names may be duplicated across villages. Search locale/collation, transliteration, supported filter fields and stable name tie-breaker still require explicit design review.
+**Implemented Village list controls** are exercised by the local coursework demo. Each value may be supplied once.
+
+| Parameter | Behavior |
+| --- | --- |
+| `q` | Literal case-insensitive substring of the eligible current/common display name. PostgreSQL lowercasing applies. No wildcards, transliteration or matching historical names. |
+| `name` | Exact, case-sensitive eligible display-name filter. If supplied with `q`, both must match. |
+| `sort` | `id` ascending (default), `name` ascending or `-name` descending. PostgreSQL `C` collation provides a deterministic order, with ascending ID for equal names. |
+| `limit` | Integer from 1 to 100, default 25. |
+| `cursor` | Return the previous response's `nextCursor` with the same controls. Omit it on the first request. A malformed cursor or mismatched controls return `400`. |
+
+Both text inputs are trimmed and accept up to 120 characters. For example, the demo accepts this request.
+`GET /api/v1/villages?q=orch&name=Demo%20Orchard&sort=name&limit=1`.
+A cursor is a position in the filtered eligible list. Each request uses a fresh eligible snapshot, so data or eligibility changes between requests can shift pages. The cursor carries no authorization or record identity. Geographic filters and public disclosure still depend on U02/U04 evidence.
+
+**Other list designs remain proposals.**
 - **Other lists:** `limit` (candidate range 1–100), opaque `cursor`; population can optionally filter by known `referenceYear`, knowledge by `kind`. Unknown-year observations are not silently assigned a fabricated year or dropped from unfiltered history.
 - **Response:** `{ "items": [...], "page": { "nextCursor": null, "hasMore": false } }`. No unconditional `totalCount`; even the presence and count of protected/retired/unclassified records can be sensitive.
 - **Information-flow ordering:** determine caller policy + approved record/field scope **first**; apply the authorized data predicate before query search/filter/sort/count/pagination; then shape the allowed response. Post-pagination redaction is **not** a substitute.
-- **Cursor safety:** bind cursor to query filters, sort, scope and a consistent position/snapshot strategy; sign/validate if the chosen format could be altered. Define stable tie-breaker, invalid cursor handling and concurrent changes later. No public numeric surrogate exposing protected entities.
+- **Cursor safety for future lists:** bind cursor to query filters, sort, scope and a consistent position/snapshot strategy. Define stable tie-breakers, safe validation and concurrent change behavior before activation.
 - **List edge cases:** no matches -> `200` with empty items; unknown village in a nested request -> privacy-preserving 404; invalid controls -> structured 400/422 as reviewed. Empty history is not an error.
 
 No actual response field becomes publishable simply because it appears in the OpenAPI proposal. Until U02 is satisfied, public fixtures are examples of **future** eligible responses only.

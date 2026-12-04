@@ -9,6 +9,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { IsString } from 'class-validator';
+import { parseVillageListQuery, villagePageCursor } from './village-list-query';
 import { PublicRoute } from '../../../../common/http-access';
 import {
   GetVillageDetailsHandler,
@@ -17,8 +18,7 @@ import {
   VillageReadView,
 } from '../../application/village-read';
 
-// No client-supplied query controls have been accepted for these reads.
-type VillageReadQuery = Readonly<Record<string, never>>;
+type VillageReadQuery = Readonly<Record<string, unknown>>;
 
 class VillageDetailParams {
   @IsString()
@@ -32,7 +32,10 @@ interface VillageReadResponse {
 
 interface VillageListResponse {
   readonly items: readonly VillageReadResponse[];
-  readonly page: { readonly nextCursor: null; readonly hasMore: false };
+  readonly page: {
+    readonly nextCursor: string | null;
+    readonly hasMore: boolean;
+  };
 }
 
 @Controller('villages')
@@ -46,12 +49,16 @@ export class VillageReadController {
   @PublicRoute()
   @Header('Cache-Control', 'no-store')
   async list(@Query() query: VillageReadQuery): Promise<VillageListResponse> {
-    rejectQueryControls(query);
+    const controls = parseVillageListQuery(query);
     try {
-      const items = await this.listVillages.execute();
+      const items = await this.listVillages.execute(controls);
+      const hasMore = items.length > controls.limit;
       return {
-        items: items.map(toResponse),
-        page: { nextCursor: null, hasMore: false },
+        items: items.slice(0, controls.limit).map(toResponse),
+        page: {
+          nextCursor: hasMore ? villagePageCursor(controls) : null,
+          hasMore,
+        },
       };
     } catch (error) {
       throw toHttpError(error);
