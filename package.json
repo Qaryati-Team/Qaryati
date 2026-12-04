@@ -12,9 +12,9 @@
     "start": "node dist/main.js",
     "start:dev": "node --watch -r ts-node/register src/main.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src test *.mjs *.cjs",
-    "format": "prettier --write src test \"*.json\" \"*.mjs\" \"*.cjs\" \"*.yml\" \".github/workflows/*.yml\"",
-    "format:check": "prettier --check src test \"*.json\" \"*.mjs\" \"*.cjs\" \"*.yml\" \".github/workflows/*.yml\"",
+    "lint": "eslint src test demo *.mjs *.cjs",
+    "format": "prettier --write src test demo \"*.json\" \"*.mjs\" \"*.cjs\" \"*.yml\" \".github/workflows/*.yml\"",
+    "format:check": "prettier --check src test demo \"*.json\" \"*.mjs\" \"*.cjs\" \"*.yml\" \".github/workflows/*.yml\"",
     "test": "jest --runInBand",
     "test:integration": "jest --config jest.integration.config.cjs --runInBand",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/database/migration-data-source.ts"
