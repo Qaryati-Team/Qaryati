@@ -10,6 +10,8 @@ This document is the current implementation/runtime checkpoint. Older Phase 3 de
 
 The current NestJS application is a modular monolith. `AppModule` composes configuration and TypeORM infrastructure, `IdentityModule`, and `VillageIntegrationModule.register([AuditModule])`. `HealthController` is registered at the application boundary. The Village integration module registers the create, read, update, and candidate-lookup HTTP controllers.
 
+The opt-in [FINAL-01 coursework Compose project](../development/IDENTITY_ACCESS.md#final-01-local-coursework-demo) adds synthetic session provisioning and exact Village fixture visibility over the same HTTP stack. The route table below describes the standard composition. The demo enables Village list/detail for two fictional records and supports scoped Village creation and editing. Village query controls and the other module routes still need the shared runtime integration.
+
 `AppModule` does **not** register a Population HTTP module, Sources, Knowledge, or Verification runtime modules. Their domain/application/persistence code and tests must not be described as operational HTTP capabilities merely because files or migrations exist.
 
 ## 2. Registered HTTP surface
@@ -105,7 +107,7 @@ The CI workflow defines a quality job (typecheck, build, lint, formatting, Jest)
 - The local Docker Compose path is implemented; production deployment remains unverified.
 - PERF-01 has measured read and authenticated write evidence, but the write results are mixed and should be presented honestly.
 - U01, U02, U04 and U05/formal acceptance gates remain distinct from code/test completion.
-- The last dependency audit recorded in the former README was dated 2026-11-12 (29 findings). No current `npm audit` was run for this documentation-only change; recheck the current lockfile before submission.
+- The [FINAL-01 audit](../development/IDENTITY_ACCESS.md#final-01-dependency-audit) records the current lockfile checks and unresolved moderate findings.
 - This file should be updated whenever a route is registered, a provider/permission gate changes, a migration is added, or new measured performance evidence is approved.
 
 ## References

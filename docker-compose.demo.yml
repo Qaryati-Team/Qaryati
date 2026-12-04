@@ -1,0 +1,35 @@
+# Use with docker-compose.yml and its own disposable Compose project.
+name: qaryati-final01-demo
+services:
+  db:
+    image: !reset null
+    build:
+      context: .
+      target: coursework-database
+    environment:
+      POSTGRES_DB: qaryati_final01_demo
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DEMO_DB_ADMIN_PASSWORD:?Set DEMO_DB_ADMIN_PASSWORD in the demo env file}
+      DEMO_DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the demo env file}
+    ports: !reset []
+    volumes:
+      - coursework_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"',
+        ]
+  api:
+    build:
+      target: coursework
+    logging:
+      driver: 'none'
+    environment:
+      NODE_ENV: test
+      DB_NAME: qaryati_final01_demo
+      DB_USER: qaryati_final01_demo
+      QARYATI_COURSEWORK_DEMO: 'true'
+      VILLAGE_NOMINATIM_ENABLED: 'false'
+volumes:
+  coursework_data:

@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import process from 'node:process';
+
+const [, , tokenFile, port = '3300'] = process.argv;
+assert(
+  tokenFile && /^\d{1,5}$/.test(port),
+  'Supply a token file and localhost API port.',
+);
+const tokens = JSON.parse(await readFile(tokenFile, 'utf8'));
+for (const name of ['contributor', 'ungranted', 'expired', 'revoked']) {
+  if (!/^qar_[A-Za-z0-9_-]{43}$/.test(tokens[name])) {
+    throw new Error(`Missing or invalid ${name} demo session.`);
+  }
+}
+
+const create = {
+  names: [{ text: 'Demo Smoke Village', roles: ['current-common'] }],
+  identityContext: {
+    status: 'resolved',
+    facts: [{ kind: 'place', description: 'Fictional smoke location' }],
+  },
+  geography: {
+    administrativeAffiliation: { state: 'unknown' },
+    proximity: { state: 'unknown' },
+  },
+  changeReason: 'Synthetic demo smoke creation',
+};
+const edit = {
+  expectedRevision: 1,
+  changeReason: 'Synthetic demo smoke update',
+  names: [{ text: 'Demo Smoke Workshop', roles: ['current-common'] }],
+};
+
+async function check(
+  label,
+  expected,
+  path,
+  { method = 'GET', token, body } = {},
+) {
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body) headers['Content-Type'] = 'application/json';
+  const response = await fetch(`http://127.0.0.1:${port}/api/v1${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+    redirect: 'error',
+    signal: AbortSignal.timeout(5000),
+  });
+  assert.equal(response.status, expected, label);
+  if (expected >= 400) {
+    assert.match(
+      response.headers.get('content-type') ?? '',
+      /^application\/problem\+json/,
+    );
+  }
+  const result = await response.json();
+  if (expected >= 400) assert.equal(result.status, expected, label);
+  process.stdout.write(`${label}: ${expected}\n`);
+  return result;
+}
+
+const health = await check('Database ready', 200, '/health');
+assert.deepEqual(health, { status: 'ok', database: 'up' });
+const { items } = await check('Eligible Village list', 200, '/villages');
+assert.deepEqual(items, [
+  { id: 'final01-demo-orchard', displayName: 'Demo Orchard' },
+  { id: 'final01-demo-ridge', displayName: 'Demo Ridge' },
+]);
+const village = await check(
+  'Eligible Village detail',
+  200,
+  '/villages/final01-demo-orchard',
+);
+assert.deepEqual(village, items[0]);
+await check('Unlisted Village', 404, '/villages/final01-demo-editable');
+
+for (const [label, status, token] of [
+  ['Missing session', 401, undefined],
+  ['Invalid session', 401, 'qar_' + 'A'.repeat(43)],
+  ['Expired session', 401, tokens.expired],
+  ['Revoked session', 401, tokens.revoked],
+  ['Valid session without grant', 403, tokens.ungranted],
+]) {
+  await check(label, status, '/villages', {
+    method: 'POST',
+    token,
+    body: create,
+  });
+}
+
+const token = tokens.contributor;
+await check('Invalid payload', 400, '/villages', {
+  method: 'POST',
+  token,
+  body: {},
+});
+const created = await check('Scoped creation', 201, '/villages', {
+  method: 'POST',
+  token,
+  body: create,
+});
+assert.equal(typeof created.villageId, 'string');
+await check(
+  'Created Village stays unlisted',
+  404,
+  '/villages/' + encodeURIComponent(created.villageId),
+);
+await check('Wrong Village scope', 403, '/villages/final01-demo-orchard', {
+  method: 'PATCH',
+  token,
+  body: edit,
+});
+const updated = await check(
+  'Scoped update',
+  200,
+  '/villages/final01-demo-editable',
+  {
+    method: 'PATCH',
+    token,
+    body: edit,
+  },
+);
+assert.deepEqual(updated, { villageId: 'final01-demo-editable', revision: 2 });

@@ -199,9 +199,141 @@ The owning read adapter must apply those predicates and positive field lists
 before query operations, pagination and serialization. This module does not
 query another module's data. Real query adapters must agree on classification
 snapshot/transaction consistency before use; a plan is not indefinite publication
-authority. The runtime registry returns Unknown for everything. Only tests
-supply Public/Protected fixtures. No U02 field decision or actual public read
-route is enabled, and verification/admission never implies publication.
+authority. The default runtime registry returns Unknown for everything. Tests
+and the isolated coursework composition provide explicit fixture classifications.
+U02 field decisions are still pending. Verification and admission confer no
+publication rights.
+
+## FINAL-01 local coursework demo
+
+Use Node 24, OpenSSL, Docker Engine and Compose v2.24.4 or newer. From the
+repository root, create a dedicated Compose project with generated local secrets.
+The API binds to loopback and the disposable database has no host-published port.
+Use fictional data only.
+
+```bash
+umask 077
+demo_dir="$(mktemp -d)"
+demo_project="qaryati-final01-$(openssl rand -hex 4)"
+cat > "$demo_dir/compose.env" <<EOF
+DB_NAME=qaryati_final01_demo
+DB_USER=qaryati_final01_demo
+DB_PASSWORD=$(openssl rand -hex 32)
+DEMO_DB_ADMIN_PASSWORD=$(openssl rand -hex 32)
+PORT=3300
+EOF
+demo_compose() {
+  docker compose --env-file "$demo_dir/compose.env" -p "$demo_project" \
+    -f docker-compose.yml -f docker-compose.demo.yml "$@"
+}
+demo_compose build api db
+demo_compose up -d --wait db
+demo_compose run --rm -T --no-deps api node -r ts-node/register demo/main.ts migrate
+demo_compose run --rm -T --no-deps api node -r ts-node/register demo/main.ts seed \
+  > "$demo_dir/sessions.json"
+demo_compose up -d --wait api
+curl -fsS http://127.0.0.1:3300/api/v1/health
+```
+
+Run the smoke checks once on a fresh demo, before editing the fixture.
+
+```bash
+node demo/smoke.mjs "$demo_dir/sessions.json" 3300
+```
+
+For API-Dog or Postman, use the desktop client or local agent with base URL
+`http://127.0.0.1:3300/api/v1`. Copy the `contributor` value from the private
+session file into a local Bearer Token field. The resulting header has the
+format `Authorization: Bearer <contributor-token>`. Keep values out of shared
+collections and reports. The `ungranted`, `expired` and `revoked` values cover
+the corresponding denials. Active sessions last one hour and PostgreSQL stores
+only their digests. The demo API container disables Docker log collection so
+seed output stays in the redirected session file. Repeat the `seed` command to
+issue fresh sessions without resetting Village revisions. Previously issued
+active sessions expire normally.
+
+```bash
+demo_token="$(node -e 'process.stdout.write(require(process.argv[1]).contributor)' "$demo_dir/sessions.json")"
+demo_payload='{"names":[{"text":"Demo Lantern Village","roles":["current-common"]}],"identityContext":{"status":"resolved","facts":[{"kind":"place","description":"Fictional sample location"}]},"geography":{"administrativeAffiliation":{"state":"unknown"},"proximity":{"state":"unknown"}},"changeReason":"Synthetic coursework example"}'
+demo_url=http://127.0.0.1:3300/api/v1
+curl -si "$demo_url/villages"   # 200, exactly two eligible Village fixtures
+curl -si -H 'Content-Type: application/json' -d "$demo_payload" "$demo_url/villages"  # 401
+curl -si -H "Authorization: Bearer $demo_token" -H 'Content-Type: application/json' \
+  -d "$demo_payload" "$demo_url/villages"  # 201, with a generated villageId
+```
+
+The contributor has W for Create Village Information in the
+`synthetic-final01` creation scope and W for Edit Village / Geography / Economy
+only on `final01-demo-editable`. Editing `final01-demo-orchard` returns 403.
+The other principal has no grants. The only public records are the Orchard and
+Ridge fixtures, with exact ID and current display name. `names.roles` is
+approved solely for checking whether the display name is current. Created and
+editable records stay outside that allowlist and return 404 to public detail
+requests. The scope check and required Audit still run through the regular
+HTTP stack.
+
+The alternate image target requires `NODE_ENV=test`,
+`QARYATI_COURSEWORK_DEMO=true`, the Compose database host `db:5432`, and the
+dedicated database and owning non-superuser role `qaryati_final01_demo`.
+`PORT` controls the loopback host port. Use separate generated
+`DB_PASSWORD` and `DEMO_DB_ADMIN_PASSWORD` values. The override disables
+Nominatim and the normal image contains no demo provisioner. TypeORM keeps
+`synchronize` and `migrationsRun` disabled.
+
+Use the same shell and Compose project variables to remove the temporary
+project and its fixture data.
+
+```bash
+demo_compose down --volumes
+unset demo_token
+rm "$demo_dir/sessions.json" "$demo_dir/compose.env"
+rmdir "$demo_dir"
+```
+
+### Runtime handoff and configuration review
+
+- Village query support belongs to the shared runtime composition. Apply the
+  approved record and field decisions before filtering, sorting, counting, or
+  pagination. The current controller rejects query controls. The synthetic
+  adapter only classifies `id`, `displayName`, and `names.roles` for Village.
+- Population History, Knowledge, Sources, verification and controlled retirement
+  still require their shared runtime composition under #178. Protected
+  operations must use the existing exact scope policy and required Audit.
+  Their isolated harnesses remain the evidence for Source-use ordering,
+  independent verification, retirement, and Audit rollback. Demo Village
+  classification supplies no Source-use decision or authority for those modules.
+- CORS is disabled. Use a native/local client. The protected DTOs reject unknown
+  fields and errors use `application/problem+json`. The API and TypeORM do not
+  log bearer tokens or SQL parameters in normal operation. Issuance is a local
+  command with no login endpoint to throttle. The optional candidate lookup
+  retains its existing request limits and is disabled for this demo.
+
+### FINAL-01 verification
+
+Local implementation SHA `6d1d32e0bad76a06012317298b1264ea1467a76d` was
+tested on December 4, 2026 with Node 24 and disposable PostgreSQL 18.7.
+
+| Command or check | Result |
+| --- | --- |
+| `npm ci`, `npm run typecheck`, `npm run build`, `npm run lint`, `npm run format:check` | Passed |
+| `npm test` | 67 suites, 2,306 passed, zero failed or skipped |
+| `npm run test:integration -- --runTestsByPath` against the isolated `_test` database | Six suites covering database readiness, Identity, Village HTTP, Audit, Population authorization, and retirement persistence. 128 passed, zero failed or skipped. |
+| Same integration command for `test/village-read.integration.ts` with its restricted role and opt-in | Eight passed, zero failed or skipped |
+| Compose build, database and API startup, explicit `migrate`, `seed`, and health | Passed. Seven migrations applied initially and zero on rerun. The production-mode seed attempt was rejected. |
+| `node demo/smoke.mjs` | 14 HTTP scenarios passed, covering successful reads/create/update, four session failures, insufficient authority, wrong resource scope, structured validation, and hidden records. |
+| Repeat seed and disposable cleanup | Passed. Issued fresh sessions, preserved the revised Village and both trusted Audit rows, and removed the demo volume, test container and local credentials. |
+
+The PostgreSQL Village HTTP suite forced the real required Audit insert to
+fail and verified rollback of the Village revision and related rows. The
+verification and retirement application suites exercised their existing
+independent actor, authority, and mandatory Audit checks. The HTTP smoke
+covered the Village runtime. The other cross-member routes remain pending.
+
+The host had Docker Engine but no installed Compose plugin. Verification used
+the checksum-verified standalone Compose v2.39.4 executable. The initial
+database bind mount was denied by the host. The checked-in Dockerfile now
+copies the init script into the isolated PostgreSQL image and the smoke run
+used that image.
 
 ## Persistence and explicit migrations
 
@@ -277,13 +409,33 @@ source rights and deployment retain their separate requirements. Peer review
 is optional under effective E17-A2 and recommended for these shared security
 contracts; no reviewer acceptance is invented here.
 
-Current production dependency audit (`npm audit --omit=dev`, November 17, 2026)
-reports three moderate affected package entries: TypeORM and its glob/minimatch
-chain; no high or critical findings. The audit exits 1. These existing findings
-remain unresolved. This change uses explicit entity/migration classes rather
-than filesystem globs, and accepts no external patterns. The suggested TypeORM
-major upgrade requires separate compatibility work; no forced dependency update
-or claim of production readiness is made.
+## FINAL-01 dependency audit
+
+On December 4, 2026, the approved base reported 28 affected entries in
+`npm audit` and four in `npm audit --omit=dev`. Both included one critical
+entry for `cross-spawn` on Windows. The compatible lockfile update to
+`cross-spawn@7.1.2` cleared both of its advisories.
+[Command injection advisory](https://github.com/advisories/GHSA-ghv9-86vm-4v8m),
+[argument injection advisory](https://github.com/advisories/GHSA-m6qr-m48x-3xhh).
+
+The updated lockfile reports 27 moderate entries in `npm audit` and three
+moderate entries in `npm audit --omit=dev`. Both return exit 1 and report zero
+high or critical findings. The production entries are TypeORM, glob and
+minimatch. Glob cancellation and pattern matching can cause extra traversal,
+resource use or unexpected matches. The application registers entity and
+migration classes explicitly and accepts no external glob patterns. npm
+proposed TypeORM 1.1.4 to clear the production chain. That major upgrade
+requires compatibility work beyond FINAL-01.
+[Glob cancellation advisory](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4),
+[minimatch resource-use advisory](https://github.com/advisories/GHSA-g3hv-75wg-m249),
+[minimatch escaping advisory](https://github.com/advisories/GHSA-c859-jr93-m5j4).
+
+The full audit also flags the Jest/coverage and ESLint/TypeScript tooling
+chains, including the glob ignore-pattern expansion advisory. These tools
+process repository-controlled paths and configuration in local and CI
+workflows. The reported tooling chains remain on compatible locked versions
+pending upstream fixes or a tooling upgrade with independent verification.
+[Glob ignore-pattern advisory](https://github.com/advisories/GHSA-qxr8-q827-836c).
 
 Implementation references:
 [TypeORM transactions](https://typeorm.io/docs/transactions/),

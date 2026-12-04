@@ -8,6 +8,8 @@ import {
   PolicyDecision,
 } from './application/policy';
 import {
+  ClassificationRegistry,
+  PUBLIC_FIELD_CLASSIFICATION,
   PublicEligibility,
   UnclassifiedFields,
 } from './application/public-eligibility';
@@ -63,7 +65,9 @@ import { AuthorizationGuard } from './interface/authorization.guard';
     },
     {
       provide: PublicEligibility,
-      useFactory: () => new PublicEligibility(new UnclassifiedFields()),
+      inject: [{ token: PUBLIC_FIELD_CLASSIFICATION, optional: true }],
+      useFactory: (classification?: ClassificationRegistry) =>
+        new PublicEligibility(classification ?? new UnclassifiedFields()),
     },
     AuthenticationGuard,
     AuthorizationGuard,

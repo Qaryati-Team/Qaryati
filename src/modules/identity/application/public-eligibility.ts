@@ -1,4 +1,8 @@
 export type FieldClassification = 'Public' | 'Protected' | 'Unknown';
+export const PUBLIC_FIELD_CLASSIFICATION = Symbol(
+  'Public field classification',
+);
+
 export interface ClassificationRegistry {
   classify(
     informationType: string,

@@ -44,7 +44,7 @@ Population History HTTP, Knowledge, Sources/Citations, and Verification routes a
 
 Protected Village operations require a valid opaque bearer session and the exact operation/type/object scope. The repository does not provide public login, token issuance, principal provisioning, or real operational grant provisioning. Existing positive integration evidence uses explicitly provisioned synthetic test principals/grants.
 
-The Village list/detail routes remain fail-closed because the runtime has no `VILLAGE_READ_VISIBILITY` adapter and the default classification registry treats fields as `Unknown`. Do not publish records until U02/D15 eligibility and applicable U04 rights are supplied and verified. Authentication success alone does not imply authorization or publication rights.
+The standard runtime keeps Village list/detail fail-closed. The [FINAL-01 local demo](docs/development/IDENTITY_ACCESS.md#final-01-local-coursework-demo) uses a separate Docker Compose project with synthetic opaque sessions, scoped Village creation and editing, and a two-record disclosure allowlist. Operational publication requires verified U02/D15 eligibility and applicable U04 rights.
 
 ## External API lookup
 
@@ -95,7 +95,7 @@ PERF-01 has a retained local synthetic k6 report with three baseline and three p
 
 ## Dependency security status
 
-The previous README recorded a dependency audit on 2026-11-12 with 29 findings (28 moderate, one low). That is a historical result, not a current vulnerability count. This documentation-only update did not run `npm audit`; re-run it against the current lockfile before final submission and record the exact date and lockfile commit. Do not assume the old findings are still open or already fixed.
+The FINAL-01 [dependency audit](docs/development/IDENTITY_ACCESS.md#final-01-dependency-audit) cleared the critical `cross-spawn` finding. The final lockfile reports 27 moderate findings in the full audit and three in the production-only audit.
 
 ## Delivery boundary
 
