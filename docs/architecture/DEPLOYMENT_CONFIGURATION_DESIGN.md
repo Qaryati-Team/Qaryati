@@ -1,9 +1,9 @@
 # Phase 3.6 — Docker, Configuration and Deployment Design
 
-- **Status: PROPOSED — future implementation plan only.**
-- **E13 owner direction:** A single API service + relational database with a future Docker-based reproducible topology is approved **as technical direction only**. Host/image versions, secrets and actual infrastructure remain unapproved; [E13](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md). No Dockerfiles, Compose files, infrastructure, deployment, domain, cloud account or working service have been created.
+- **Status:** Local development and CI Docker Compose topology are implemented; production/cloud deployment and runbook remain unverified.
+- **Current local implementation:** `Dockerfile` and `docker-compose.yml` run one NestJS API and PostgreSQL 18. The database uses a named volume; both published host ports bind to loopback; the API waits for database health. This is local/CI infrastructure, not a production deployment.
 - **Date:** November 6, 2026
-- **Authority:** [E12 restricted Phase 3 design permission](../planning/PHASE_3_DESIGN_AUTHORIZATION.md), not Phase 4 implementation authorization.
+- **Historical authority:** [E12](../planning/PHASE_3_DESIGN_AUTHORIZATION.md) originally permitted design only. Later E17-A2 authorized assignment-aligned implementation; production deployment remains a separate evidence and configuration task.
 - **Requirement trace:** CON-006/013/015/016, NFR-009/011/012/013/014/016; [proposed ADR-001](adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [ADR-002](adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md) and [ADR-003](adr/ADR-003-AUTHENTICATION-AUTHORIZATION-AND-AUDIT.md).
 - **Related:** [Integration design](EXTERNAL_API_INTEGRATION_DESIGN.md), [verification and k6 plan](VERIFICATION_AND_PERFORMANCE_PLAN.md), [REST API design](api/REST_API_CONTRACT.md).
 
@@ -11,9 +11,9 @@
 
 The assignment requires **Docker** so that the application and required infrastructure start consistently, along with practical deployment/configuration instructions. It does **not** mandate a specific cloud host, public URL, Kubernetes cluster, reverse proxy, CI platform or frontend. Official submission/deployment expectations still need confirmation.
 
-**Recommend a single backend service and one relational DB for the first delivery**, compatible with the **proposed** Modular Monolith / NestJS + TypeScript / PostgreSQL + TypeORM decisions. No technology is accepted solely by this plan. A replaceable external provider is reached outbound only after choosing and clearing rights. There is no required Redis, message broker, dedicated worker or production proxy unless later evidence justifies it.
+The implemented local topology is one Modular Monolith NestJS/TypeScript API and one PostgreSQL 18 database. Nominatim is selected for the bounded candidate-lookup feature and is disabled by default. U04 still governs import/republication; no Redis, message broker, dedicated worker, cloud host or public edge is required or verified.
 
-### Conceptual deployment, not running infrastructure
+### Implemented local Compose topology; production edge remains a design candidate
 
 ```mermaid
 flowchart TB
@@ -47,7 +47,7 @@ This model separates **application and database network access** from untrusted 
 
 Exact environment names, values, token/session configuration, connection pool limits, port mapping, backup location, retention, and TLS certificate/hosting provider are **open review decisions**, not placeholders to treat as production-ready.
 
-## 3. Docker/Compose design requirements for later Phase 4
+## 3. Implemented local Compose topology and remaining deployment work
 
 **Future service candidates:**
 - `api` built from approved version-pinned Node/NestJS source, using a multi-stage build, minimal non-root runtime user, read-only filesystem where compatible, and no secrets embedded in image layers.
