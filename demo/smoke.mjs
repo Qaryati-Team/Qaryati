@@ -49,6 +49,8 @@ async function check(
     signal: AbortSignal.timeout(5000),
   });
   assert.equal(response.status, expected, label);
+  if (path.includes('/population-observations'))
+    assert.equal(response.headers.get('cache-control'), 'no-store', label);
   if (expected >= 400) {
     assert.match(
       response.headers.get('content-type') ?? '',
@@ -115,6 +117,55 @@ const hiddenSearch = await check(
 assert.deepEqual(hiddenSearch, {
   items: [],
   page: { hasMore: false, nextCursor: null },
+});
+
+const populationPath = '/villages/final01-demo-orchard/population-observations';
+await check('Population history requires authentication', 401, populationPath);
+const history = await check(
+  'Authenticated Population history with Source attribution',
+  200,
+  populationPath,
+  { token: tokens.ungranted },
+);
+assert.deepEqual(history, {
+  items: [
+    {
+      populationCount: '1200',
+      referencePeriod: { state: 'known', value: '2020', precision: 'year' },
+      sourceAttribution: { title: 'Fictional Coursework Population Register' },
+    },
+    {
+      populationCount: '1350',
+      referencePeriod: {
+        state: 'known',
+        value: '2024-05-16',
+        precision: 'day',
+      },
+      sourceAttribution: { title: 'Fictional Coursework Population Register' },
+    },
+  ],
+});
+const emptyHistory = await check(
+  'Eligible Village with empty Population history',
+  200,
+  '/villages/final01-demo-ridge/population-observations',
+  { token: tokens.ungranted },
+);
+assert.deepEqual(emptyHistory, { items: [] });
+await check(
+  'Hidden Village Population history',
+  404,
+  '/villages/final01-demo-editable/population-observations',
+  { token: tokens.ungranted },
+);
+await check(
+  'Invalid Population History query',
+  400,
+  populationPath + '?fields=sourceId',
+  { token: tokens.ungranted },
+);
+await check('Revoked Population History session', 401, populationPath, {
+  token: tokens.revoked,
 });
 
 for (const [label, status, token] of [

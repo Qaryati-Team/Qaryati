@@ -27,7 +27,7 @@ Every path begins `/api/v1`. The table enumerates **all 18 operations in the Ope
 | GET | `/villages/{villageId}` | [Fail-closed detail](#22-fail-closed-village-reads) by opaque Village ID | UC-002 |
 | PATCH | `/villages/{villageId}` | [Protected update](#23-protected-village-updates) with exact Village W, expected revision and atomic D11 audit | UC-005 |
 | POST | `/villages/candidate-lookup` | **IMPLEMENTED — OPT-IN PROVIDER** ([§2.4](#24-implemented-bounded-village-candidate-lookup)): authenticated Create Village W; public-place-only query; unverified Nominatim suggestions; no persistence | UC-009 |
-| GET | `/villages/{villageId}/population-observations` | All eligible independent history, conflicts and incomplete context | UC-003 |
+| GET | `/villages/{villageId}/population-observations` | [Authenticated coursework history](#25-authenticated-coursework-population-history). Real-data disclosure remains gated. | UC-003 |
 | POST | `/villages/{villageId}/population-observations` | `W`; D08 admission and duplicate/evidence rule; atomic audit | UC-006/012 |
 | GET | `/villages/{villageId}/population-observations/{observationId}` | Public-eligible single observation and permitted citations | UC-003 |
 | POST | `/villages/{villageId}/population-observations/{observationId}/revisions` | `W`; expected revision; append correction; preserve prior evidence | UC-006 |
@@ -219,6 +219,40 @@ Phase 2 Exit and final M3 acceptance remain open.
 `VILLAGE_NOMINATIM_ENABLED` defaults to `false`; `VILLAGE_NOMINATIM_BASE_URL` accepts HTTPS only. The provider enforces a three-second timeout, at most one request start per second, one in-flight request, a ten-minute in-memory cache capped at 128 entries, at most five candidates, and a 64 KiB response limit. It rejects redirects, honors a valid `Retry-After` on provider 429 and does not retry. Automated tests use stubs; the separate single-request live INT-01 demonstration returned HTTP 200 in 494 ms with an empty candidate list.
 
 The route is a contributor aid, not a Village write operation. It does not save coordinates, create a Village, append a Citation, create Audit evidence, verify a candidate or publish external data. Any later import/republication remains subject to U04 and public disclosure to U02/D15. See the [external integration design](../EXTERNAL_API_INTEGRATION_DESIGN.md) and [INT-01 evidence](../INT01_LIVE_INTEGRATION_EVIDENCE.md).
+### 2.5 Authenticated coursework Population History
+
+The opt-in coursework Compose demo exposes
+`GET /api/v1/villages/{villageId}/population-observations`. Send an existing
+synthetic bearer session. The route uses read eligibility and requires no
+Population write grant. The standard app leaves the route unregistered.
+
+```http
+GET /api/v1/villages/final01-demo-orchard/population-observations
+Authorization: Bearer <demo-session>
+```
+
+A successful response has an `items` array. Each item contains an exact
+decimal-string `populationCount`, a `referencePeriod` with its state and any
+known value and precision, and, for the approved fixtures, a
+`sourceAttribution: { "title": "Fictional Coursework Population Register" }`.
+The fictional records demonstrate year and day precision and appear in
+reference-period order. An eligible Village with no observations returns
+`200` with an empty array. Internal IDs, revision numbers, Source references,
+citation context, and rights evidence are excluded.
+
+Requests accept no query parameters. Errors use `application/problem+json`:
+`400` for invalid input, `401` for a missing or invalid session, `404` for a
+missing or undisclosable Village, and sanitized `503` when required eligibility
+or persisted revision/Source evidence cannot be established. The route uses
+`Cache-Control: no-store`.
+
+The demo applies the existing Sources and initial Population Revision migrations
+through its explicit migration command. It reads each approved immutable
+Revision 1 through its current head and requires the exact persisted synthetic
+Source and title. A missing or changed head or Source denies the full result.
+Population write, correction, Citation and detail routes remain proposals.
+Operational U02 classification and U04 rights remain required for real data.
+
 ## 3. Request and response schemas
 
 The [OpenAPI schema catalog](openapi-proposal.json) is the machine-readable starting point. All field names/types below are **technical candidates**. Real public field eligibility, including the use of external/public village identifiers, requires U02 authority.

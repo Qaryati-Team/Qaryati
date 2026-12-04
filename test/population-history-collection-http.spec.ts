@@ -150,6 +150,38 @@ describe('fixture-only Population history HTTP collection', () => {
     );
   });
 
+  it('projects only the approved Source title after the final field recheck', async () => {
+    const sourceAttribution = {
+      title: 'Fictional register',
+      locator: 'private locator',
+    };
+    readEligible.mockResolvedValue([{ ...projection, sourceAttribution }]);
+    const http = await start();
+    const denied = await http.get(path).expect(200);
+    expect(denied.body.items[0]).not.toHaveProperty('sourceAttribution');
+
+    observation.mockResolvedValue({
+      ...eligiblePopulationFixture,
+      sourceAttribution: 'eligible',
+    });
+    const allowed = await http.get(path).expect(200);
+    expect(allowed.body.items[0].sourceAttribution).toEqual({
+      title: sourceAttribution.title,
+    });
+
+    observation
+      .mockResolvedValueOnce({
+        ...eligiblePopulationFixture,
+        sourceAttribution: 'eligible',
+      })
+      .mockResolvedValueOnce({
+        ...eligiblePopulationFixture,
+        sourceAttribution: 'unavailable',
+      });
+    const rechecked = await http.get(path).expect(200);
+    expect(rechecked.body.items[0]).not.toHaveProperty('sourceAttribution');
+  });
+
   it.each([
     ['ineligible', 404],
     ['unavailable', 503],

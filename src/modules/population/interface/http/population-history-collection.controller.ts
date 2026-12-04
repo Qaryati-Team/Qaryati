@@ -38,11 +38,15 @@ export class PopulationHistoryCollectionController {
               populationValueKind,
               referencePeriod,
               referencePeriodQualifier,
+              sourceAttribution,
             }) => ({
               populationCount,
               ...(populationValueKind === undefined
                 ? {}
                 : { populationValueKind }),
+              ...(sourceAttribution === undefined
+                ? {}
+                : { sourceAttribution: { title: sourceAttribution.title } }),
               referencePeriod: referencePeriod.isKnown
                 ? {
                     state: referencePeriod.state,

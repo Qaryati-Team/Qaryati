@@ -16,6 +16,10 @@ const publicVillages = [
   { id: VillageId.from('final01-demo-ridge'), displayName: 'Demo Ridge' },
 ];
 
+export function courseworkVillageVisible(id: VillageId): boolean {
+  return publicVillages.some((record) => record.id.equals(id));
+}
+
 export const DEMO_VILLAGES = [
   ...publicVillages,
   { id: VillageId.from(EDITABLE_VILLAGE_ID), displayName: 'Demo Workshop' },

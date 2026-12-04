@@ -1,8 +1,22 @@
 # Requirements traceability and specification coverage
 
-The matrix maps every cataloged product, quality, business and delivery obligation. `TBD` means no component has been selected; it is not a placeholder implementation claim. `Ready for Design` means the outcome is clear enough to take into design, not stakeholder approval or completion. `Needs Clarification` flags unresolved policy/tool/scope details. `Identified` records optional capability discovery. No row is implemented or tested.
+The matrix maps every cataloged product, quality, business and delivery obligation. `TBD` means no component has been selected; it is not a placeholder implementation claim. `Ready for Design` means the outcome is clear enough to take into design, not stakeholder approval or completion. `Needs Clarification` flags unresolved policy/tool/scope details. `Identified` records optional capability discovery. The table records the original specification baseline. See the Population History coursework evidence below for the current delivery status of this slice.
 
 The assignment is cited by physical page and exact section heading. See the [source register](../README.md#source-register). Requirement definitions and full acceptance criteria remain in their catalogs; this matrix summarizes them without creating new requirements. Cross-catalog overlaps describe different aspects of the same obligation and must not be counted as independent features.
+
+## Population History coursework evidence
+
+| Requirement | Status and evidence |
+|---|---|
+| FR-010 | Implemented for the synthetic demo. Two independent historical observations use validated immutable revisions in PostgreSQL. |
+| FR-011 | Demonstrated in the synthetic demo with exact counts, year and day precision, and the approved persisted Source title. |
+| FR-012 | Implemented for the authenticated local demo. The versioned GET is exercised by `demo/smoke.mjs`; PostgreSQL tests cover revision and Source integrity. |
+| FR-019 | Population attribution is demonstrated for the fictional register only. Operational U04 rights and the other domains are outside this evidence. |
+| BR-004 | Existing validation is reused. The demo verifies the persisted current revision and fails closed when required evidence is missing. Correction HTTP activation remains outside this slice. |
+
+See the [implemented REST contract](../architecture/api/REST_API_CONTRACT.md#25-authenticated-coursework-population-history). The standard runtime leaves Population History unregistered.
+
+## Original requirements matrix
 
 | Requirement ID | Description | Assignment Source | Planned Component | Verification Method | Status |
 |---|---|---|---|---|---|

@@ -23,11 +23,14 @@ export interface PopulationHistoryEligibility {
     readonly populationValueKind: Eligibility;
     readonly sourceUseRights: Eligibility;
     readonly disclosureRights: Eligibility;
+    readonly sourceAttribution?: Eligibility;
   }>;
 }
 
 export interface EligiblePopulationHistoryItem {
   readonly populationCount: string;
+  /** Only projected after explicit field and Source disclosure approval. */
+  readonly sourceAttribution?: { readonly title: string };
   readonly populationValueKind?: PopulationValueKind;
   readonly referencePeriod: PopulationReferencePeriod;
   readonly referencePeriodQualifier?: PopulationReferencePeriodQualifier;
@@ -114,14 +117,15 @@ export class ListEligiblePopulationHistoryHandler {
       if (candidates === null) return { status: 'village-not-found' };
 
       const eligible: PopulationObservationId[] = [];
+      let allowSourceAttribution = true;
       for (const id of candidates) {
-        const decisions = observationDecisions(
-          await eligibility.observation(villageId, id),
-        );
+        const approval = await eligibility.observation(villageId, id);
+        const decisions = observationDecisions(approval);
         if (decisions.includes('ineligible')) continue;
         if (decisions.some((decision) => decision !== 'eligible')) {
           return { status: 'unavailable' };
         }
+        allowSourceAttribution &&= approval.sourceAttribution === 'eligible';
         eligible.push(id);
       }
 
@@ -138,17 +142,27 @@ export class ListEligiblePopulationHistoryHandler {
 
       // The projection has no observation IDs, so withhold the entire collection on a failed recheck.
       for (const id of eligible) {
-        const decisions = observationDecisions(
-          await eligibility.observation(villageId, id),
-        );
+        const approval = await eligibility.observation(villageId, id);
+        const decisions = observationDecisions(approval);
         if (decisions.some((decision) => decision !== 'eligible')) {
           return { status: 'unavailable' };
         }
+        allowSourceAttribution &&= approval.sourceAttribution === 'eligible';
       }
       if (!items.every(hasValidProjectionMetadata)) {
         return { status: 'unavailable' };
       }
-      return { status: 'found', items };
+      return {
+        status: 'found',
+        items: allowSourceAttribution
+          ? items
+          : items.map((item) => ({
+              populationCount: item.populationCount,
+              populationValueKind: item.populationValueKind,
+              referencePeriod: item.referencePeriod,
+              referencePeriodQualifier: item.referencePeriodQualifier,
+            })),
+      };
     } catch {
       return { status: 'unavailable' };
     }

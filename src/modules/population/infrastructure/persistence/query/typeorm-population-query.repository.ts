@@ -21,7 +21,7 @@ const observationColumns = `
 `;
 
 // Retain an observation with a broken pointer so mapping fails closed.
-const revisionJoins = `
+export const populationCurrentRevisionJoins = `
   LEFT JOIN population_revision_head h ON h.observation_id = p.id
   LEFT JOIN population_revision r
     ON (r.observation_id, r.revision_number) = (h.observation_id, h.revision_number)
@@ -38,7 +38,7 @@ export class TypeOrmPopulationQueryRepository implements PopulationQueryReposito
       SELECT v.id AS village_id, ${observationColumns}
       FROM village v
       LEFT JOIN population_observation p ON p.village_id = v.id
-      ${revisionJoins}
+      ${populationCurrentRevisionJoins}
       WHERE v.id = $1
       ORDER BY r.recorded_at ASC, p.id ASC
       `,
@@ -60,7 +60,7 @@ export class TypeOrmPopulationQueryRepository implements PopulationQueryReposito
       `
       SELECT p.village_id, ${observationColumns}
       FROM population_observation p
-      ${revisionJoins}
+      ${populationCurrentRevisionJoins}
       WHERE p.village_id = $1 AND p.id = $2
       `,
       [villageId.value, observationId.value],
