@@ -265,7 +265,7 @@
         "x-implementation-status": "IMPLEMENTED"
       }
     },
-        "/api/v1/villages/candidate-lookup": {
+    "/api/v1/villages/candidate-lookup": {
       "post": {
         "tags": ["Village"],
         "summary": "Look up unverified public-place candidates (IMPLEMENTED — OPT-IN)",
@@ -286,7 +286,7 @@
         "x-implementation-status": "IMPLEMENTED — OPT-IN PROVIDER"
       }
     },
-"/api/v1/villages/{villageId}": {
+    "/api/v1/villages/{villageId}": {
       "parameters": [
         {
           "in": "path",
