@@ -3,8 +3,8 @@
   "info": {
     "title": "Qaryati — REST API Contract (DESIGN PROPOSAL)",
     "version": "0.0.0-design",
-    "summary": "Step 3.4 API contract: one implemented operation (POST /api/v1/villages); all other operations are proposals, not a live service or agreed final contract.",
-    "description": "Originally an E12 design document; under E17-A2 the backend now exists and implements protected Village creation and revision-safe updates. Public read schemas are CONDITIONAL on U02 field approval; protected operations are CONDITIONAL on real U01 grants/scopes and later security decision ADR-003. U04 real source rights are unresolved. No real data has been imported, no public token issuance or real principal/grant provisioning exists, and no deployment has been selected. M3-F02/F03/F05 proposed refinement: append-only citation evidence with separate head concurrency, typed audit-target integrity and operation-specific status sets. These proposed refinements are still not approved for implementation. E13 accepted technical directions, but final detailed M3/OpenAPI review pending. Public GET schemas deliberately exclude authenticated writer evidenceVersion; create/revise responses use authenticated receipt schemas. Two optional protected citation-head GET helpers provide concurrency read after lost writer receipt; require explicit W Maintain Source Attribution scope and are not public, operational or accepted final API. Village POST and PATCH are implemented. Village list and detail fail closed under the current eligibility composition. Other operations remain proposals."
+    "summary": "Step 3.4 contract draft: protected Village create/update and bounded candidate lookup are implemented; Village reads are registered but fail closed; 14 other operations remain proposals.",
+    "description": "Originally an E12 design document; under E17-A2 the backend now exists and implements protected Village creation and revision-safe updates. Public read schemas are CONDITIONAL on U02 field approval; protected operations are CONDITIONAL on real U01 grants/scopes and later security decision ADR-003. U04 real source rights are unresolved. No real data has been imported, no public token issuance or real principal/grant provisioning exists, and no production deployment has been selected or verified. M3-F02/F03/F05 proposed refinement: append-only citation evidence with separate head concurrency, typed audit-target integrity and operation-specific status sets. These proposed refinements are still not approved for implementation. E13 accepted technical directions, but final detailed M3/OpenAPI review pending. Public GET schemas deliberately exclude authenticated writer evidenceVersion; create/revise responses use authenticated receipt schemas. Two optional protected citation-head GET helpers provide concurrency read after lost writer receipt; require explicit W Maintain Source Attribution scope and are not public, operational or accepted final API. Village POST, PATCH and authenticated candidate lookup are implemented. Village list and detail controllers are registered but fail closed because no VILLAGE_READ_VISIBILITY adapter is composed and the default classification is Unknown. The other 14 operations remain proposals."
   },
   "servers": [
     {
@@ -46,7 +46,7 @@
         ],
         "summary": "Search eligible villages",
         "operationId": "listVillages",
-        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "description": "REGISTERED — FAIL-CLOSED. The controller currently rejects query controls. The runtime has no VILLAGE_READ_VISIBILITY adapter in AppModule and PublicEligibility classifies fields as Unknown, so the repository fails closed with HTTP 503 until an approved U02/D15 visibility composition and applicable U04 checks are supplied.",
         "parameters": [
           {
             "in": "query",
@@ -133,13 +133,15 @@
                 }
               }
             }
-          }
+          },
+          "503": { "description": "No approved public visibility provider is composed; the request fails closed.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/ProblemResponse" } } } }
         },
         "x-policy-guard": "D15 field+record public eligibility before filter/sort/count/pagination; default deny until U02",
         "x-unresolved-gates": [
           "U02"
         ],
-        "x-public-projection": "Public R is conditional on signed U02 record+field allowlist and U04 rights; apply selection before search/filter/sort/count/cursor. Never expose evidenceVersion by default."
+        "x-public-projection": "Public R is conditional on signed U02 record+field allowlist and U04 rights; apply selection before search/filter/sort/count/cursor. Never expose evidenceVersion by default.",
+        "x-implementation-status": "REGISTERED — FAIL-CLOSED; query parameters shown above are proposals and are rejected by the current controller."
       },
       "post": {
         "tags": [
@@ -263,7 +265,28 @@
         "x-implementation-status": "IMPLEMENTED"
       }
     },
-    "/api/v1/villages/{villageId}": {
+        "/api/v1/villages/candidate-lookup": {
+      "post": {
+        "tags": ["Village"],
+        "summary": "Look up unverified public-place candidates (IMPLEMENTED — OPT-IN)",
+        "operationId": "lookupVillageCandidates",
+        "description": "IMPLEMENTED. Requires one valid opaque bearer session and the exact Create Village Information / W / Village Information authority. Request input must set publicPlaceOnly=true. The provider is disabled by default; when enabled, Nominatim returns up to five unverified suggestions. The route never persists or publishes candidates. It uses a three-second timeout, one request start per second, one in-flight request, a bounded in-memory cache, response-size validation and no retries.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VillageCandidateLookupRequest" } } } },
+        "security": [{"ProposedBearer": []}],
+        "responses": {
+          "200": { "description": "Candidate list, possibly empty; candidates remain unverified and the response is not stored.", "headers": { "Cache-Control": { "schema": { "type": "string", "const": "no-store" } } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VillageCandidateLookup" } } } },
+          "400": { "description": "Invalid or unconfirmed public-place query.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/ProblemResponse" } } } },
+          "401": { "description": "Missing or invalid bearer session.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/ProblemResponse" } } } },
+          "403": { "description": "Exact Village creation W authority denied.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/ProblemResponse" } } } },
+          "429": { "description": "Local request gate or provider rate limit.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/ProblemResponse" } } } },
+          "503": { "description": "Provider disabled, authorization recheck unavailable, timeout or invalid provider response.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/ProblemResponse" } } } }
+        },
+        "x-policy-guard": "W; exact Village creation scope; authorization completes before provider access",
+        "x-unresolved-gates": ["U01 real operational grants", "U04 any later import or republication remains separate"],
+        "x-implementation-status": "IMPLEMENTED — OPT-IN PROVIDER"
+      }
+    },
+"/api/v1/villages/{villageId}": {
       "parameters": [
         {
           "in": "path",
@@ -282,7 +305,7 @@
         ],
         "summary": "Read an eligible village",
         "operationId": "getVillage",
-        "description": "Candidate contract. Domain/rights/approval conditions still apply; do not infer implemented access or route.",
+        "description": "REGISTERED — FAIL-CLOSED. The controller currently rejects query controls. The runtime has no VILLAGE_READ_VISIBILITY adapter in AppModule and PublicEligibility classifies fields as Unknown, so the repository fails closed with HTTP 503 until an approved U02/D15 visibility composition and applicable U04 checks are supplied.",
         "security": [],
         "responses": {
           "200": {
@@ -334,13 +357,15 @@
                 }
               }
             }
-          }
+          },
+          "503": { "description": "No approved public visibility provider is composed; the request fails closed.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/ProblemResponse" } } } }
         },
         "x-policy-guard": "R: only approved non-sensitive fields, no internal identifiers/protected metadata",
         "x-unresolved-gates": [
           "U02"
         ],
-        "x-public-projection": "Public R is conditional on signed U02 record+field allowlist and U04 rights; apply selection before search/filter/sort/count/cursor. Never expose evidenceVersion by default."
+        "x-public-projection": "Public R is conditional on signed U02 record+field allowlist and U04 rights; apply selection before search/filter/sort/count/cursor. Never expose evidenceVersion by default.",
+        "x-implementation-status": "REGISTERED — FAIL-CLOSED; no public Village data is returned until visibility and rights providers are composed."
       },
       "patch": {
         "tags": [
@@ -3576,6 +3601,9 @@
         ],
         "description": "PROPOSED authenticated source-attribution W-scoped concurrency read only. Not public R or G audit inspection; no citations, private source contacts, principal or audit records."
       },
+      "VillageCandidateLookupRequest": { "type": "object", "properties": { "query": { "type": "string", "minLength": 2, "maxLength": 120, "description": "Public settlement name and optional public regional qualifier." }, "publicPlaceOnly": { "type": "boolean", "const": true } }, "required": ["query", "publicPlaceOnly"], "additionalProperties": false },
+      "VillageCandidate": { "type": "object", "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 500 }, "externalReference": { "type": "string", "format": "uri" }, "coordinates": { "type": "object", "properties": { "latitude": { "type": "number", "minimum": -90, "maximum": 90 }, "longitude": { "type": "number", "minimum": -180, "maximum": 180 } }, "required": ["latitude", "longitude"], "additionalProperties": false } }, "required": ["name", "externalReference"], "additionalProperties": false },
+      "VillageCandidateLookup": { "type": "object", "properties": { "provider": { "type": "string", "const": "openstreetmap-nominatim" }, "attribution": { "type": "object", "properties": { "text": { "type": "string", "const": "© OpenStreetMap contributors" }, "url": { "type": "string", "format": "uri" } }, "required": ["text", "url"], "additionalProperties": false }, "verification": { "type": "string", "const": "unverified" }, "candidates": { "type": "array", "maxItems": 5, "items": { "$ref": "#/components/schemas/VillageCandidate" } } }, "required": ["provider", "attribution", "verification", "candidates"], "additionalProperties": false },
       "VillageCreationReceipt": {
         "type": "object",
         "description": "IMPLEMENTED protected 201 receipt. Only the server-generated opaque Village ID; no entity, actor, transaction or audit details. Sent with Cache-Control: no-store.",
@@ -3643,18 +3671,18 @@
       "ProposedBearer": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Opaque bearer credential backed by a revocable server-side session (E13 direction). IMPLEMENTED for POST /api/v1/villages: the global AuthenticationGuard requires exactly one `Authorization: Bearer <token>` header and resolves it against active, unrevoked, unexpired server-side sessions; failure returns 401 (503 if authentication is unavailable). NOT AVAILABLE: any token-issuance, login, refresh or principal-provisioning endpoint, and real operational grant provisioning (U01). Sessions and grants exist only through out-of-band synthetic/test provisioning. Security on every other operation remains PROPOSED. The scheme name is kept for contract stability."
+        "description": "Opaque bearer credential backed by a revocable server-side session (E13 direction). IMPLEMENTED for protected Village POST, PATCH and candidate-lookup routes: the global AuthenticationGuard requires exactly one `Authorization: Bearer <token>` header and resolves it against active, unrevoked, unexpired server-side sessions; failure returns 401 (503 if authentication is unavailable). NOT AVAILABLE: token issuance, login, refresh, principal provisioning or real operational grant provisioning (U01). Existing positive evidence uses out-of-band synthetic/test sessions and grants. Other protected operations remain proposals. The scheme name is kept for contract stability."
       }
     }
   },
   "x-qaryati-gates": {
-    "scope": "POST /api/v1/villages is implemented under E17-A2; every other operation remains E12/E13 design documentation (PROPOSED).",
+    "scope": "Village POST, PATCH and authenticated candidate lookup are implemented. Village GET list/detail controllers are registered but fail closed without VILLAGE_READ_VISIBILITY and U02/D15 approval. The remaining 14 OpenAPI operations are not registered and remain proposals.",
     "phase2Exit": "NOT READY/FAIL",
     "U01": "No real grant appointments, delegations or provisioning; only synthetic test grants exist. Protected operations are not operational for real users.",
-    "U02": "No field-level public disclosure signoff; public representations hypothetical",
+    "U02": "No field-level public disclosure signoff or production VILLAGE_READ_VISIBILITY provider; Village list/detail remain fail-closed.",
     "U04": "No real source import/republication or rights-specific commitment",
     "U05": "AI technical review accepted for limited design only, not independent human review",
-    "adrStatus": "ADR-001, ADR-002, Component Architecture and ERD remain PROPOSED despite merged documentation PRs."
+    "adrStatus": "ADR-001/002/003 are accepted at technical-direction level only. Component Architecture and the complete ERD remain detailed design documents; current runtime schema is a partial implementation subset."
   },
-  "x-m3-review": "E13 direction approved. Protected citation-head GETs are proposed UC-008 W suboperations, not new permission-matrix entries or public audit access. Formal M3/Phase 2 remain open; implementation beyond POST /api/v1/villages has not been done."
+  "x-m3-review": "E13 technical directions are accepted and later E17-A2 implementation is active. Protected citation-head GETs remain proposed UC-008 W suboperations, not new permission-matrix entries or public audit access. Formal M3/Phase 2 and U01/U02/U04/U05 remain open. Population HTTP is not registered."
 }
