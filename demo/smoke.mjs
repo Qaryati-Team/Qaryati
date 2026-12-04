@@ -8,7 +8,14 @@ assert(
   'Supply a token file and localhost API port.',
 );
 const tokens = JSON.parse(await readFile(tokenFile, 'utf8'));
-for (const name of ['contributor', 'ungranted', 'expired', 'revoked']) {
+for (const name of [
+  'contributor',
+  'verifier',
+  'retirement',
+  'ungranted',
+  'expired',
+  'revoked',
+]) {
   if (!/^qar_[A-Za-z0-9_-]{43}$/.test(tokens[name])) {
     throw new Error(`Missing or invalid ${name} demo session.`);
   }
@@ -215,3 +222,188 @@ const updated = await check(
   },
 );
 assert.deepEqual(updated, { villageId: 'final01-demo-editable', revision: 2 });
+
+const { overview, retirement } = tokens.targets;
+const knowledgeCollection = (villageId) =>
+  `/villages/${encodeURIComponent(villageId)}/knowledge-claims`;
+const knowledgeDetail = ({ villageId, claimId }) =>
+  `${knowledgeCollection(villageId)}/${encodeURIComponent(claimId)}`;
+const overviewPath = knowledgeDetail(overview);
+const listPath = knowledgeCollection(overview.villageId);
+
+await check('Knowledge collection requires authentication', 401, listPath);
+const knowledge = await check('Eligible Knowledge collection', 200, listPath, {
+  token,
+});
+assert(knowledge.items.some(({ claimId }) => claimId === overview.claimId));
+const statement = await check(
+  'Attributed Knowledge detail',
+  200,
+  overviewPath,
+  {
+    token,
+  },
+);
+assert.equal(statement.meaningRevision, overview.meaningRevision);
+assert.equal(statement.evidenceVersion, overview.evidenceVersion);
+assert(
+  statement.sources.some(({ sourceTitle }) => /^Fictional/.test(sourceTitle)),
+);
+await check(
+  'Incorrect Village does not disclose a Knowledge claim',
+  404,
+  knowledgeDetail({ ...overview, villageId: 'final01-demo-ridge' }),
+  { token },
+);
+
+const claimInput = {
+  statement: 'A fictional teaching example.',
+  origins: [{ sourceId: 'fictional:source/1', locator: 'Fictional exercise' }],
+  reason: 'Coursework smoke creation',
+};
+await check('Knowledge creation requires a grant', 403, listPath, {
+  method: 'POST',
+  token: tokens.ungranted,
+  body: claimInput,
+});
+const claim = await check('Scoped Knowledge creation', 201, listPath, {
+  method: 'POST',
+  token,
+  body: claimInput,
+});
+assert.equal(claim.meaningRevision, 1);
+const claimPath = knowledgeDetail({ ...overview, claimId: claim.claimId });
+const revisionInput = {
+  expectedRevision: 1,
+  statement: 'Updated fictional teaching example.',
+  citations: [
+    { sourceId: 'fictional:source/1', locator: 'Fictional revised exercise' },
+  ],
+  changeReason: 'Coursework smoke revision',
+};
+const revision = await check(
+  'Scoped immutable Knowledge revision',
+  201,
+  claimPath + '/revisions',
+  {
+    method: 'POST',
+    token,
+    body: revisionInput,
+  },
+);
+assert.deepEqual(revision, { claimId: claim.claimId, meaningRevision: 2 });
+const sourceInput = {
+  expectedRevision: 2,
+  expectedEvidenceVersion: 2,
+  citation: {
+    sourceRef: 'fictional:source/2',
+    locator: 'Fictional corroboration',
+  },
+  changeReason: 'Coursework smoke citation',
+};
+await check(
+  'Citation with a stale meaning revision',
+  409,
+  claimPath + '/citations',
+  {
+    method: 'POST',
+    token,
+    body: { ...sourceInput, expectedRevision: 1 },
+  },
+);
+const citation = await check(
+  'Citation attached to the exact revision',
+  201,
+  claimPath + '/citations',
+  {
+    method: 'POST',
+    token,
+    body: sourceInput,
+  },
+);
+assert.equal(citation.subjectRevision, 2);
+assert.equal(citation.evidenceVersion, 3);
+
+const assessmentInput = {
+  target: {
+    kind: 'knowledge_claim',
+    villageId: overview.villageId,
+    targetId: overview.claimId,
+    revision: overview.meaningRevision,
+  },
+  expectedEvidenceVersion: overview.evidenceVersion,
+  changeReason: 'Coursework independent assessment',
+};
+await check('Assessment requires authentication', 401, '/assessments', {
+  method: 'POST',
+  body: assessmentInput,
+});
+await check('Author cannot verify their own claim', 403, '/assessments', {
+  method: 'POST',
+  token,
+  body: assessmentInput,
+});
+await check(
+  'Verifier must submit an exact evidence version',
+  409,
+  '/assessments',
+  {
+    method: 'POST',
+    token: tokens.verifier,
+    body: {
+      ...assessmentInput,
+      expectedEvidenceVersion: overview.evidenceVersion + 1,
+    },
+  },
+);
+const assessment = await check(
+  'Independent verification recorded',
+  201,
+  '/assessments',
+  {
+    method: 'POST',
+    token: tokens.verifier,
+    body: assessmentInput,
+  },
+);
+assert.deepEqual(assessment, {
+  claimId: overview.claimId,
+  meaningRevision: overview.meaningRevision,
+  assessedEvidenceVersion: overview.evidenceVersion,
+});
+
+const retirementInput = {
+  target: {
+    kind: 'knowledge_claim',
+    villageId: retirement.villageId,
+    targetId: retirement.claimId,
+    expectedRevision: retirement.meaningRevision,
+  },
+  changeReason: 'Coursework controlled retirement',
+};
+await check('Retirement requires the exact scoped grant', 403, '/retirements', {
+  method: 'POST',
+  token: tokens.verifier,
+  body: retirementInput,
+});
+const retired = await check(
+  'Authorized controlled retirement',
+  201,
+  '/retirements',
+  {
+    method: 'POST',
+    token: tokens.retirement,
+    body: retirementInput,
+  },
+);
+assert.deepEqual(retired, { claimId: retirement.claimId });
+await check('Retired detail is hidden', 404, knowledgeDetail(retirement), {
+  token,
+});
+const remaining = await check(
+  'Retired claim is absent from the current collection',
+  200,
+  knowledgeCollection(retirement.villageId),
+  { token },
+);
+assert(!remaining.items.some(({ claimId }) => claimId === retirement.claimId));

@@ -13,6 +13,7 @@ import {
 } from '../../application/knowledge-read-api';
 import type { KnowledgePageQuery } from '../../application/knowledge-read-api';
 import type {
+  KnowledgeReadAttribution,
   KnowledgeReadScope,
   KnowledgeReadSummary,
 } from '../../application/knowledge-read.ports';
@@ -28,6 +29,9 @@ interface ReadRow {
  * BEFORE protected retrieval. No production permission/classification provider
  * is supplied. An empty decision conceals existence. */
 export interface KnowledgeReadAuthority {
+  /** Resolve the request context before reserving the read-only connection.
+   * Database rechecks still use the original authority and read manager. */
+  prepareContext?(context: TrustedExecutionContext): Promise<void>;
   resolve(
     manager: EntityManager,
     context: TrustedExecutionContext,
@@ -62,10 +66,20 @@ export interface KnowledgeReadAuthority {
     },
   ): Promise<boolean>;
 }
+
+/** Optional protected projection for an already eligible exact revision. */
+export type KnowledgeReadAttributionProvider = (
+  manager: EntityManager,
+  village: VillageId,
+  claim: KnowledgeClaimId,
+  meaningRevision: number,
+) => Promise<KnowledgeReadAttribution | undefined>;
+
 export class TypeOrmKnowledgeRead extends KnowledgeReadApi {
   constructor(
     private readonly source?: DataSource,
     private readonly authority?: KnowledgeReadAuthority,
+    private readonly attribution?: KnowledgeReadAttributionProvider,
   ) {
     super();
   }
@@ -118,7 +132,9 @@ export class TypeOrmKnowledgeRead extends KnowledgeReadApi {
           );
           if (result.status !== 'found')
             throw new KnowledgeReadApiError('unavailable');
-          items.push(result.claim);
+          items.push(
+            await this.withAttribution(manager, village, result.claim),
+          );
         }
         return {
           items,
@@ -157,7 +173,8 @@ export class TypeOrmKnowledgeRead extends KnowledgeReadApi {
           { villageId: village, claimId: claim },
           context,
         );
-        if (result.status === 'found') return result.claim;
+        if (result.status === 'found')
+          return this.withAttribution(manager, village, result.claim);
         if (result.status === 'missing') return undefined;
         throw new KnowledgeReadApiError(
           result.status === 'denied' ? 'denied' : 'unavailable',
@@ -165,6 +182,21 @@ export class TypeOrmKnowledgeRead extends KnowledgeReadApi {
       },
     );
   }
+
+  private async withAttribution(
+    manager: EntityManager,
+    village: VillageId,
+    claim: KnowledgeReadSummary,
+  ): Promise<KnowledgeReadSummary> {
+    const attribution = await this.attribution?.(
+      manager,
+      village,
+      claim.claimId,
+      claim.meaningRevision,
+    );
+    return attribution ? { ...claim, attribution } : claim;
+  }
+
   private async read<T>(
     village: VillageId,
     context: TrustedExecutionContext,
@@ -187,6 +219,7 @@ export class TypeOrmKnowledgeRead extends KnowledgeReadApi {
     )
       throw new KnowledgeReadApiError('unavailable');
     try {
+      await authority.prepareContext?.(context);
       return await source.transaction('READ COMMITTED', async (manager) => {
         await manager.query('SET TRANSACTION READ ONLY');
         const decision = await authority.resolve(

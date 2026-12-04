@@ -6,10 +6,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource, type DataSourceOptions } from 'typeorm';
 import { configureApp } from '../src/config/configure-app';
 import { validateEnvironment } from '../src/config/environment';
-import { databaseOptions } from '../src/database/database-options';
-import { PopulationInitialRevision1800000000000 } from '../src/modules/population/infrastructure/persistence';
-import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
-import { ProtectedSourceEntity } from '../src/modules/sources/infrastructure/persistence/source.entity';
+import { courseworkDatabaseOptions } from './database';
 import { CourseworkPopulationHistoryModule } from './population-history';
 import { provisionDemo } from './provision';
 import { CourseworkVisibilityModule } from './visibility';
@@ -32,6 +29,16 @@ async function requireDemoDatabase(source: DataSource): Promise<void> {
   if (!result?.ownedDemo) throw new Error('Unexpected demo database identity.');
 }
 
+async function requireMigrations(source: DataSource): Promise<void> {
+  // TypeORM's check creates its migration ledger when it is absent.
+  const [state] = await source.query<{ initialized: boolean }[]>(
+    "SELECT to_regclass('public.migrations') IS NOT NULL AS initialized",
+  );
+  if (!state?.initialized || (await source.showMigrations())) {
+    throw new Error('Run the explicit coursework migrations first.');
+  }
+}
+
 async function run(): Promise<void> {
   const [action, ...extra] = process.argv.slice(2);
   const config = new ConfigService(validateEnvironment(process.env));
@@ -50,12 +57,16 @@ async function run(): Promise<void> {
   }
 
   if (action === 'serve') {
-    const { AppModule } = await import('../src/app.module');
+    const { ApplicationRuntimeModule } = await import('../src/app.module');
+    const { CourseworkKnowledgeModule } = await import('./knowledge');
+    const { CourseworkLifecycleModule } = await import('./lifecycle');
     @Module({
       imports: [
-        AppModule,
+        ApplicationRuntimeModule.register(courseworkDatabaseOptions),
         CourseworkVisibilityModule,
         CourseworkPopulationHistoryModule,
+        CourseworkKnowledgeModule,
+        CourseworkLifecycleModule,
       ],
     })
     class CourseworkModule {}
@@ -65,7 +76,9 @@ async function run(): Promise<void> {
       { logger: false, abortOnError: false },
     );
     try {
-      await requireDemoDatabase(app.get(DataSource));
+      const source = app.get(DataSource);
+      await requireDemoDatabase(source);
+      await requireMigrations(source);
       configureApp(app);
       app.enableShutdownHooks();
       await app.listen(config.getOrThrow<number>('PORT'), '0.0.0.0');
@@ -76,25 +89,16 @@ async function run(): Promise<void> {
     return;
   }
 
-  const base = databaseOptions(config) as DataSourceOptions;
-  const source = await new DataSource({
-    ...base,
-    entities: [...Object.values(base.entities ?? {}), ProtectedSourceEntity],
-    migrations: [
-      ...Object.values(base.migrations ?? {}),
-      ProtectedSources1795110000000,
-      PopulationInitialRevision1800000000000,
-    ],
-  }).initialize();
+  const source = await new DataSource(
+    courseworkDatabaseOptions(config) as DataSourceOptions,
+  ).initialize();
   try {
     await requireDemoDatabase(source);
     if (action === 'migrate') {
       const migrations = await source.runMigrations();
       process.stdout.write(`Applied ${migrations.length} migration(s).\n`);
     } else {
-      if (await source.showMigrations()) {
-        throw new Error('Run the explicit demo migrations first.');
-      }
+      await requireMigrations(source);
       process.stdout.write(JSON.stringify(await provisionDemo(source)) + '\n');
     }
   } finally {

@@ -91,14 +91,6 @@ export class PolicyDecision {
           !this.privilegedDevelopmentFixtures
         )
           throw new AuthorizationDeniedError();
-        if (request.permission === 'V') {
-          const editors = await this.state.materialEditors(
-            request,
-            transaction,
-          );
-          if (!editors || editors.includes(identity.principalId))
-            throw new AuthorizationDeniedError();
-        }
         const grants = await this.state.authorities(
           identity.principalId,
           transaction,
@@ -119,6 +111,30 @@ export class PolicyDecision {
             !matchingAuthority(request, matches[0], identity.principalId, now))
         )
           throw new AuthorizationDeniedError();
+        if (request.permission === 'V') {
+          const editors = await this.state.materialEditors(
+            request,
+            transaction,
+          );
+          if (!editors || editors.includes(identity.principalId))
+            throw new AuthorizationDeniedError();
+          // The protected provenance query may outlast the grant or session.
+          const afterEditors = await this.state.now(transaction);
+          if (
+            !matchingAuthority(
+              request,
+              matches[0],
+              identity.principalId,
+              afterEditors,
+            ) ||
+            !(await this.state.activeIdentity(
+              identity,
+              transaction,
+              afterEditors,
+            ))
+          )
+            throw new AuthorizationDeniedError();
+        }
         return matches[0].id;
       };
       const grantId = await check();
