@@ -39,7 +39,10 @@ import {
 import { PopulationObservationMapper } from '../src/modules/population/infrastructure/persistence/population-observation.mapper';
 import { PopulationSuccessorRevision1800010000000 } from '../src/modules/population/infrastructure/persistence/population-successor-revision.migration';
 import { TypeOrmPopulationSuccessorRepository } from '../src/modules/population/infrastructure/persistence/typeorm-population-successor.repository';
-import { PopulationCorrectionHost } from '../src/modules/population/infrastructure/population-correction-host';
+import {
+  PopulationCorrectionHost,
+  recognizePopulationCorrection,
+} from '../src/modules/population/infrastructure/population-correction-host';
 import { PolicyPopulationAuthorization } from '../src/modules/population/infrastructure/population-policy.adapter';
 import { SourceId } from '../src/modules/sources/domain';
 import { citationPolicyRequest } from '../src/modules/sources/infrastructure/citation-identity-policy';
@@ -1135,7 +1138,10 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
               },
             },
             {
-              append: async (_handle, _binding, tx) => {
+              append: async (handle, binding, tx) => {
+                await expect(
+                  recognizePopulationCorrection(handle, tx, binding, work),
+                ).resolves.toBe(binding);
                 await afterStage?.(tx);
               },
             },
@@ -1226,7 +1232,7 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
         for (const [outcome, observation] of refusals) {
           await expect(
             runCorrection(observation, 1, undefined, outcome),
-          ).rejects.toThrow('Authorization denied.');
+          ).rejects.toThrow('Correction successor is missing.');
           expect(await readHead()).toEqual([{ revision_number: 1 }]);
           expect(await readHistory()).toEqual(original);
         }
@@ -1269,8 +1275,10 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
           ],
         });
         await expect(
-          runCorrection(candidate('33'), 1, undefined, 'stale'),
-        ).rejects.toThrow('Authorization denied.');
+          runCorrection(candidate(large), 1, undefined, 'stale'),
+        ).rejects.toThrow(
+          'Correction successor was not written in this transaction.',
+        );
         await expect(
           runCorrection(candidate('33'), 2, async (tx) => {
             work.registerAuthorization(tx, async () => {

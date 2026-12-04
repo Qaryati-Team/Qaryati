@@ -37,6 +37,18 @@ const observation = () =>
 async function fixture() {
   const identity = await identityFixture();
   let nextBackend = 0;
+  const candidate = observation();
+  const persisted = {
+    ...PopulationObservationMapper.toRow(candidate),
+    revision: 5,
+    head: 5,
+    writtenHere: true,
+  };
+  const readSuccessor = jest.fn(
+    (): (Omit<typeof persisted, 'head'> & { head: number | null })[] => [
+      persisted,
+    ],
+  );
   const source = {
     async transaction(
       _isolation: string,
@@ -53,11 +65,13 @@ async function fixture() {
       const manager = {
         connection,
         queryRunner: runner,
-        query: jest.fn(async (sql: string) =>
-          sql.includes('pg_backend_pid')
-            ? [{ backend, xid: String(backend) }]
-            : [],
-        ),
+        query: jest.fn(async (sql: string) => {
+          if (sql.includes('pg_backend_pid'))
+            return [{ backend, xid: String(backend) }];
+          if (sql.includes('FROM population_revision r'))
+            return readSuccessor();
+          return [];
+        }),
       };
       runner.manager = manager;
       try {
@@ -97,7 +111,6 @@ async function fixture() {
     { stage },
     { append },
   );
-  const candidate = observation();
   const sourceId = SourceId.from('typed-source');
   const execute = () =>
     host.execute(
@@ -114,6 +127,8 @@ async function fixture() {
     recheck,
     stage,
     append,
+    persisted,
+    readSuccessor,
     candidate,
     sourceId,
     execute,
@@ -124,6 +139,12 @@ describe('Population correction host foundation', () => {
   it('binds the trusted preparation and registers the original recheck once', async () => {
     const f = await fixture();
     const register = jest.spyOn(f.work, 'registerAuthorization');
+    f.append.mockImplementation(async (handle, binding, tx) => {
+      expect(f.readSuccessor).toHaveBeenCalledTimes(1);
+      await expect(
+        recognizePopulationCorrection(handle, tx, binding, f.work),
+      ).resolves.toBe(binding);
+    });
     await expect(f.execute()).resolves.toBe(5);
     expect(f.evaluate).toHaveBeenCalledTimes(1);
     expect(f.prepare).toHaveBeenCalledTimes(1);
@@ -151,7 +172,7 @@ describe('Population correction host foundation', () => {
     expect(f.append).toHaveBeenCalledWith(handle, binding, tx);
     const manager = jest.spyOn(f.work, 'manager');
     await expect(
-      recognizePopulationCorrection(handle, tx, binding),
+      recognizePopulationCorrection(handle, tx, binding, f.work),
     ).resolves.toBeUndefined();
     expect(manager).not.toHaveBeenCalled();
   });
@@ -164,11 +185,11 @@ describe('Population correction host foundation', () => {
       const deny = jest.spyOn(f.work, 'deny');
       try {
         await expect(
-          recognizePopulationCorrection({ ...handle }, tx, binding),
+          recognizePopulationCorrection({ ...handle }, tx, binding, f.work),
         ).resolves.toBeUndefined();
         await f.work.run(async (foreign) => {
           await expect(
-            recognizePopulationCorrection(handle, foreign, binding),
+            recognizePopulationCorrection(handle, foreign, binding, f.work),
           ).resolves.toBeUndefined();
           await expect(
             repo.stage(handle, binding, foreign),
@@ -187,16 +208,144 @@ describe('Population correction host foundation', () => {
     await expect(f.execute()).resolves.toBe(5);
   });
 
+  it.each(['recognition', 'stage claim'] as const)(
+    'rejects a wrong UoW on %s and prevents commit even when handled',
+    async (operation) => {
+      const f = await fixture();
+      const { work: unrelated } = await fixture();
+      const wrongManager = jest.spyOn(unrelated, 'manager');
+      const wrongDeny = jest.spyOn(unrelated, 'deny');
+      const ownerDeny = jest.spyOn(f.work, 'deny');
+
+      f.append.mockImplementation(async (handle, binding, tx) => {
+        await unrelated.run(async () => {
+          const ownerManager = jest.spyOn(f.work, 'manager').mockClear();
+          try {
+            if (operation === 'recognition') {
+              await expect(
+                recognizePopulationCorrection(handle, tx, binding, unrelated),
+              ).resolves.toBeUndefined();
+            } else {
+              await expect(
+                claimPopulationCorrectionStage(handle, tx, binding, unrelated),
+              ).resolves.toBe(false);
+            }
+            expect(ownerManager).not.toHaveBeenCalled();
+            expect(ownerDeny).toHaveBeenCalledTimes(1);
+            expect(ownerDeny).toHaveBeenCalledWith(tx);
+          } finally {
+            ownerManager.mockRestore();
+          }
+        });
+      });
+      await expect(f.execute()).rejects.toThrow(AuthorizationDeniedError);
+      expect(wrongManager).not.toHaveBeenCalled();
+      expect(wrongDeny).not.toHaveBeenCalled();
+    },
+  );
+
+  it('denies a wrong UoW before the first stage claim and blocks commit after legitimate staging', async () => {
+    const f = await fixture();
+    const { work: unrelated } = await fixture();
+    const stage = f.stage.getMockImplementation()!;
+    const ownerDeny = jest.spyOn(f.work, 'deny');
+    const unrelatedDeny = jest.spyOn(unrelated, 'deny');
+    const unrelatedManager = jest.spyOn(unrelated, 'manager');
+
+    f.stage.mockImplementation(async (handle, binding, tx) => {
+      await unrelated.run(async () => {
+        const ownerManager = jest.spyOn(f.work, 'manager').mockClear();
+        try {
+          await expect(
+            claimPopulationCorrectionStage(handle, tx, binding, unrelated),
+          ).resolves.toBe(false);
+          expect(ownerManager).not.toHaveBeenCalled();
+          expect(unrelatedManager).not.toHaveBeenCalled();
+          expect(ownerDeny).toHaveBeenCalledTimes(1);
+          expect(ownerDeny).toHaveBeenCalledWith(tx);
+          expect(unrelatedDeny).not.toHaveBeenCalled();
+        } finally {
+          ownerManager.mockRestore();
+        }
+      });
+
+      return stage(handle, binding, tx);
+    });
+
+    await expect(f.execute()).rejects.toThrow(AuthorizationDeniedError);
+    expect(f.readSuccessor).toHaveBeenCalledTimes(1);
+    expect(f.append).toHaveBeenCalledTimes(1);
+    expect(ownerDeny).toHaveBeenCalledTimes(1);
+  });
+
   it('marks the owner rollback-only when effects handle a substituted binding denial', async () => {
     const f = await fixture();
     f.append.mockImplementation(async (handle, binding, tx) => {
       const substituted = { ...binding, candidate: observation() };
       await expect(
-        recognizePopulationCorrection(handle, tx, substituted),
+        recognizePopulationCorrection(handle, tx, substituted, f.work),
       ).resolves.toBeUndefined();
     });
     await expect(f.execute()).rejects.toThrow(AuthorizationDeniedError);
   });
+
+  it('denies effects recognition while the stage claim is still in progress', async () => {
+    const f = await fixture();
+    const stage = f.stage.getMockImplementation()!;
+    f.stage.mockImplementation(async (handle, binding, tx) => {
+      const revision = await stage(handle, binding, tx);
+      const manager = jest.spyOn(f.work, 'manager');
+      try {
+        await expect(
+          recognizePopulationCorrection(handle, tx, binding, f.work),
+        ).resolves.toBeUndefined();
+        expect(manager).not.toHaveBeenCalled();
+        expect(f.readSuccessor).not.toHaveBeenCalled();
+        expect(f.append).not.toHaveBeenCalled();
+      } finally {
+        manager.mockRestore();
+      }
+      return revision;
+    });
+    await expect(f.execute()).rejects.toThrow(AuthorizationDeniedError);
+  });
+
+  it.each([
+    ['missing successor', undefined, 'Correction successor is missing.'],
+    ['wrong revision', { revision: 4 }, 'Correction successor mismatch.'],
+    [
+      'wrong candidate',
+      { populationCount: '11' },
+      'Correction successor mismatch.',
+    ],
+    [
+      'wrong candidate context',
+      { contextualEvidence: 'sufficient' },
+      'Correction successor mismatch.',
+    ],
+    ['stale head', { head: 4 }, 'Correction head mismatch.'],
+    ['missing head', { head: null }, 'Correction head mismatch.'],
+    [
+      'previously committed rows',
+      { writtenHere: false },
+      'Correction successor was not written in this transaction.',
+    ],
+  ] as const)(
+    'rejects %s after stage returns and before effects',
+    async (_case, override, error) => {
+      const f = await fixture();
+      f.readSuccessor.mockReturnValueOnce(
+        override ? [{ ...f.persisted, ...override }] : [],
+      );
+      const deny = jest.spyOn(f.work, 'deny');
+      await expect(f.execute()).rejects.toThrow(error);
+      expect(f.stage).toHaveBeenCalledTimes(1);
+      expect(f.readSuccessor).toHaveBeenCalledTimes(1);
+      expect(deny).toHaveBeenCalledWith(f.stage.mock.calls[0][2]);
+      expect(f.append).not.toHaveBeenCalled();
+      expect(f.recheck).not.toHaveBeenCalled();
+    },
+  );
 
   it('marks the owner rollback-only on replay even if the staging error is caught', async () => {
     const f = await fixture();
@@ -216,7 +365,7 @@ describe('Population correction host foundation', () => {
         .mocked(f.work.manager(tx).query)
         .mockResolvedValueOnce([{ backend: 999, xid: '999' }]);
       await expect(
-        recognizePopulationCorrection(handle, tx, binding),
+        recognizePopulationCorrection(handle, tx, binding, f.work),
       ).rejects.toThrow('Correction transaction changed.');
     });
     await expect(f.execute()).rejects.toThrow('Authorization denied.');
