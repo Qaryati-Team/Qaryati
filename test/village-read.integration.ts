@@ -189,6 +189,35 @@ describeWithPostgres('Village read HTTP and TypeORM on PostgreSQL', () => {
       .expect(200, page([view('eligible-a'), view('eligible-b')]));
     await http().get(`${path}/eligible-a`).expect(200, view('eligible-a'));
     await http().get(`${path}/eligible-b`).expect(200, view('eligible-b'));
+
+    const controls = { q: 'shared', name: sharedName, sort: 'name', limit: 1 };
+    const first = await http().get(path).query(controls).expect(200);
+    expect(first.body).toEqual({
+      items: [view('eligible-a')],
+      page: { nextCursor: expect.any(String), hasMore: true },
+    });
+    await http()
+      .get(path)
+      .query({ ...controls, cursor: first.body.page.nextCursor })
+      .expect(200, page([view('eligible-b')]));
+    for (const q of [
+      'protected',
+      'retired',
+      'unknown',
+      'historical',
+      '%',
+      '_',
+    ]) {
+      await http().get(path).query({ q, limit: 1 }).expect(200, page([]));
+    }
+    await http()
+      .get(path)
+      .query({ name: 'Synthetic Protected' })
+      .expect(200, page([]));
+    await http()
+      .get(path)
+      .query({ q: 'SYNTHETIC', name: 'Synthetic No Decision' })
+      .expect(200, page([]));
   });
 
   it('returns identical 404 responses for ineligible, stale, nonexistent and name-only lookups', async () => {
@@ -226,10 +255,10 @@ describeWithPostgres('Village read HTTP and TypeORM on PostgreSQL', () => {
     try {
       for (const query of [
         'fields=source',
-        'q=protected',
+        'q=protected&q=duplicate',
         'sort=actor',
         'totalCount=true',
-        'limit=1',
+        'limit=101',
         'cursor=protected',
       ]) {
         await http().get(`${path}?${query}`).expect(400);

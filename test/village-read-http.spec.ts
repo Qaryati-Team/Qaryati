@@ -97,15 +97,72 @@ describe('GET Village HTTP routes', () => {
     });
   });
 
+  it('forwards bounded list controls and rejects a cursor reused with a different query', async () => {
+    list.mockResolvedValue([
+      view,
+      { id: VillageId.from('Other'), displayName: view.displayName },
+    ]);
+    const http = await start();
+    const query = {
+      q: 'Synthetic',
+      name: view.displayName,
+      sort: '-name',
+      limit: 1,
+    };
+    const first = await http
+      .get(path)
+      .query(query)
+      .expect('Cache-Control', 'no-store')
+      .expect(200);
+    expect(first.body.items).toEqual([publicView]);
+    expect(first.body.page).toEqual({
+      hasMore: true,
+      nextCursor: expect.any(String),
+    });
+    expect(list).toHaveBeenCalledWith(
+      expect.objectContaining({ sortFields: ['displayName', 'id'] }),
+      { ...query, offset: 0 },
+    );
+    const cursor = first.body.page.nextCursor;
+    list.mockClear().mockResolvedValue([view]);
+    await http
+      .get(path)
+      .query({ ...query, q: 'Other', cursor })
+      .expect(400);
+    await http
+      .get(path)
+      .query({ ...query, sort: 'id', cursor })
+      .expect(400);
+    expect(list).not.toHaveBeenCalled();
+    await http
+      .get(path)
+      .query({ ...query, cursor })
+      .expect(200, {
+        items: [publicView],
+        page: { nextCursor: null, hasMore: false },
+      });
+    expect(list).toHaveBeenCalledWith(expect.anything(), {
+      ...query,
+      offset: 1,
+    });
+  });
+
   it('rejects unapproved projection, filter, sort, aggregate and pagination controls', async () => {
     const http = await start();
     for (const query of [
       'fields=actor',
-      'q=private',
+      'q=%20',
+      'q=%00',
+      'q=repeat&q=duplicate',
+      'name[extra]=data',
+      'name=',
       'governorate=private',
       'sort=identityStatus',
       'totalCount=true',
-      'limit=2',
+      'limit=0',
+      'limit=101',
+      'limit=1.5',
+      'limit=1&limit=2',
       'cursor=opaque',
       'arbitrary=true',
     ]) {
@@ -115,6 +172,7 @@ describe('GET Village HTTP routes', () => {
         .expect(400);
     }
     await http.get(`${path}/opaque?fields=source`).expect(400);
+    await http.get(`${path}/opaque?q=synthetic`).expect(400);
     expect(list).not.toHaveBeenCalled();
     expect(find).not.toHaveBeenCalled();
   });
@@ -146,6 +204,10 @@ describe('GET Village HTTP routes', () => {
       .get(path)
       .expect('Cache-Control', 'no-store')
       .expect(503);
+    await http
+      .get(path)
+      .query({ q: 'Synthetic', sort: 'name', limit: 1 })
+      .expect(503, response.body);
     await http
       .get(`${path}/opaque`)
       .set('Authorization', 'Bearer synthetic')

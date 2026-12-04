@@ -44,7 +44,7 @@ Population History HTTP, Knowledge, Sources/Citations, and Verification routes a
 
 Protected Village operations require a valid opaque bearer session and the exact operation/type/object scope. The repository does not provide public login, token issuance, principal provisioning, or real operational grant provisioning. Existing positive integration evidence uses explicitly provisioned synthetic test principals/grants.
 
-The standard runtime keeps Village list/detail fail-closed. The [FINAL-01 local demo](docs/development/IDENTITY_ACCESS.md#final-01-local-coursework-demo) uses a separate Docker Compose project with synthetic opaque sessions, scoped Village creation and editing, and a two-record disclosure allowlist. Operational publication requires verified U02/D15 eligibility and applicable U04 rights.
+The standard runtime keeps Village list/detail fail-closed. The [FINAL-01 local demo](docs/development/IDENTITY_ACCESS.md#final-01-local-coursework-demo) uses a separate Docker Compose project with synthetic opaque sessions, scoped Village creation and editing, and a two-record disclosure allowlist. The demo supports Village search, exact name filtering, deterministic sorting and pagination. See the [Village list controls](docs/architecture/api/REST_API_CONTRACT.md#4-listfiltersortpagination-contract). Operational publication requires verified U02/D15 eligibility and applicable U04 rights.
 
 ## External API lookup
 

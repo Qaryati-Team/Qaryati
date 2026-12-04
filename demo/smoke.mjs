@@ -76,6 +76,47 @@ const village = await check(
 assert.deepEqual(village, items[0]);
 await check('Unlisted Village', 404, '/villages/final01-demo-editable');
 
+const search = await check(
+  'Search approved Village names',
+  200,
+  '/villages?q=ORCH',
+);
+assert.deepEqual(search.items, [items[0]]);
+const filter = await check(
+  'Filter exact approved Village name',
+  200,
+  '/villages?name=Demo%20Ridge',
+);
+assert.deepEqual(filter.items, [items[1]]);
+const pageQuery = '/villages?sort=-name&limit=1';
+const firstPage = await check(
+  'Descending Village order and first page',
+  200,
+  pageQuery,
+);
+assert.deepEqual(firstPage.items, [items[1]]);
+assert.equal(firstPage.page.hasMore, true);
+assert.equal(typeof firstPage.page.nextCursor, 'string');
+const finalPage = await check(
+  'Next Village page',
+  200,
+  pageQuery + '&cursor=' + encodeURIComponent(firstPage.page.nextCursor),
+);
+assert.deepEqual(finalPage, {
+  items: [items[0]],
+  page: { hasMore: false, nextCursor: null },
+});
+await check('Invalid Village page size', 400, '/villages?limit=101');
+const hiddenSearch = await check(
+  'Unlisted Village omitted from search',
+  200,
+  '/villages?q=workshop&limit=1',
+);
+assert.deepEqual(hiddenSearch, {
+  items: [],
+  page: { hasMore: false, nextCursor: null },
+});
+
 for (const [label, status, token] of [
   ['Missing session', 401, undefined],
   ['Invalid session', 401, 'qar_' + 'A'.repeat(43)],
