@@ -352,7 +352,9 @@ describe('Controlled Retirement application with synthetic T_C authority', () =>
     async (status) => {
       const f = await fixture();
       f.targets.loadLocked.mockResolvedValue(
-        { status } as unknown as Awaited<ReturnType<typeof f.targets.loadLocked>>,
+        { status } as unknown as Awaited<
+          ReturnType<typeof f.targets.loadLocked>
+        >,
       );
       expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
         status,
@@ -367,23 +369,28 @@ describe('Controlled Retirement application with synthetic T_C authority', () =>
     { meaningRevision: 0 },
     { lifecycle: 'unknown' },
     { claimId: { value: 'knowledge::synthetic/one' } },
-  ])('rejects malformed retirement target snapshots before writing: %p', async (bad) => {
-    const f = await fixture();
-    f.targets.loadLocked.mockResolvedValue({
-      status: 'current',
-      target: { ...f.subject, ...bad },
-    } as unknown as Awaited<ReturnType<typeof f.targets.loadLocked>>);
-    expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
-      status: 'unavailable',
-    });
-    expect(f.writer.markRetired).not.toHaveBeenCalled();
-    expect(f.audit.append).not.toHaveBeenCalled();
-    expect(f.commits).not.toHaveBeenCalled();
-  });
+  ])(
+    'rejects malformed retirement target snapshots before writing: %p',
+    async (bad) => {
+      const f = await fixture();
+      f.targets.loadLocked.mockResolvedValue({
+        status: 'current',
+        target: { ...f.subject, ...bad },
+      } as unknown as Awaited<ReturnType<typeof f.targets.loadLocked>>);
+      expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
+        status: 'unavailable',
+      });
+      expect(f.writer.markRetired).not.toHaveBeenCalled();
+      expect(f.audit.append).not.toHaveBeenCalled();
+      expect(f.commits).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses a failed mandatory retirement writer without Audit or commit', async () => {
     const f = await fixture();
-    f.writer.markRetired.mockRejectedValue(new Error('private persistence fault'));
+    f.writer.markRetired.mockRejectedValue(
+      new Error('private persistence fault'),
+    );
     expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
       status: 'unavailable',
     });
