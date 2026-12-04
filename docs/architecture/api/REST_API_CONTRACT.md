@@ -1,9 +1,9 @@
 # Phase 3 Step 3.4 — REST API Design and Contract Review
 
-- **Current runtime checkpoint (main `ed2a744`, 2026-12-04):** Village creation and revision-safe update are implemented; list/detail controllers are registered but fail closed because `VILLAGE_READ_VISIBILITY` is not composed and fields remain `Unknown`; authenticated candidate lookup is implemented with an opt-in Nominatim provider. The other 14 OpenAPI operations are not registered and remain proposals.
-- **Date:** November 6, 2026
-- **E13 tool decision (November 8, 2026):** Project Owner explicitly selected **API-Dog** for documentation and approved the focused API-refinement direction M3-D10. The **full 19-operation OpenAPI draft, unimplemented schemas and client credential flow remain under review**, and no API-Dog import/workspace has been evidenced. Repository HTTP tests exist, but they do not prove an API-Dog import or API-Dog contract validation. [E13 decision](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
-- The [OpenAPI 3.1 JSON draft](openapi-proposal.json) defines 15 path templates and 19 operations after adding the registered candidate-lookup operation. It records the protected Village write contracts and retains candidate contracts for later review.
+- Use the [import-ready coursework OpenAPI](openapi-coursework.json) for functioning operations. Its server and operation metadata identify the standard and opt-in coursework compositions.
+- The [Phase 3 OpenAPI proposal](openapi-proposal.json) preserves historical design candidates, including unregistered operations and proposed real-data projections.
+- E13 selected API-Dog. The import instructions below use the implemented contract and preserve the scope of local tokens. [E13 decision](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
+
 - **Historical authority:** [E12 restricted Phase 3 design authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md), human-merged as PR #10. Later E17-A2 policy enabled assignment-aligned implementation; the remaining security and acceptance gates still apply.
 - **Related designs:** [ADR-001/002/003](../adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md) record accepted technical directions only; [Component architecture](../COMPONENT_AND_MODULE_ARCHITECTURE.md) and the full [ERD](../DATABASE_ERD_AND_DATA_INTEGRITY.md) remain detailed design documents and do not imply that every logical module is registered.
 - **Domain authority:** [D01–D16](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [37 PA + 56 PM cases](../../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md), [15 UCs](../../analysis/USE_CASES.md). CON-004 mandates `/api/v1`; CON-008 requires **API-Dog or an agreed equivalent**. API-Dog was selected in E13, but an API-Dog import/workspace is not yet evidenced.
@@ -12,13 +12,13 @@
 
 This proposes REST contracts for the existing seven logical modules: village/geography, population, historical/community knowledge, sources/provenance, identity/access/classification, verification/audit, and external integration. No module or table is mechanically translated to a public endpoint. Controllers coordinate validated use cases through published module interfaces; the actual authorization, provenance and transaction rules remain enforced behind the interface.
 
-**Critical constraints:** U01 actual scope/grant appointments are missing; U02 has no field-level public approval; U04 has no real-source rights clearance or accepted fully evidenced deferral; U05/full Phase 2 Exit remain incomplete. The Village routes use synthetic fixtures for positive verification. Privileged G/T_C paths and real-content imports remain blocked.
+**Critical constraints:** U01 actual scope/grant appointments are missing; U02 has no field-level public approval; U04 has no real-source rights clearance or accepted fully evidenced deferral; U05/full Phase 2 Exit remain incomplete. The Village routes use synthetic fixtures for positive verification. Operational G/T_C paths and real-content imports require their separate approval. The isolated coursework host composes a synthetic claim-scoped controlled-retirement participant.
 
-An `R` cell in the canonical permission matrix denotes a potentially eligible public resource. Public list/detail responses require a narrowly approved D15 field-level projection and fail closed without one. Eligible public reads are anonymous. Protected `W/V/S/T_C/G` actions require independently authenticated and properly scoped authority. E13 selected opaque bearer credentials with revocable server-side sessions. The global `AuthenticationGuard` verifies these sessions for Village POST, PATCH and candidate lookup. Token issuance, login, principal provisioning and real grants require further implementation and approval (U01). ADR-003 still decides the remaining auth flow details.
+An `R` cell in the canonical permission matrix denotes a potentially eligible public resource. Public list/detail responses require a narrowly approved D15 field-level projection and fail closed without one. Eligible public reads are anonymous. Protected `W/V/S/T_C/G` actions require independently authenticated and properly scoped authority. E13 selected opaque bearer credentials with revocable server-side sessions. The global `AuthenticationGuard` verifies protected requests. The local coursework seed command issues synthetic sessions with separate contributor, verifier, and retirement authorities. Operational identity provisioning and live grants require separate U01 authority.
 
 ## 2. Endpoint and permission matrix
 
-Every path begins `/api/v1`. The table enumerates **all 18 operations in the OpenAPI draft** (including 2 optional protected citation-state reads); resource scope and U02/U04 rights are additional gates, not inferred permissions.
+Every path begins `/api/v1`. The table retains the Phase 3 operation map. The implemented contract below identifies the active subset and its coursework boundaries. Resource scope and applicable field and Source rights remain independent checks.
 
 | Method | Route suffix after /api/v1 | Goal / major guard | Use Case |
 |---|---|---|---|
@@ -253,6 +253,33 @@ Source and title. A missing or changed head or Source denies the full result.
 Population write, correction, Citation and detail routes remain proposals.
 Operational U02 classification and U04 rights remain required for real data.
 
+### 2.6 Coursework Knowledge, exact-revision Citation and lifecycle
+
+These routes are present in the isolated Compose host. Each requires a valid synthetic bearer session. The standard runtime leaves them unregistered.
+
+| Method and path after `/api/v1` | Behavior |
+| --- | --- |
+| `GET /villages/{villageId}/knowledge-claims` | Returns eligible current claims. Accepts `limit` (1–100, default 20), `cursor` from the previous page, and exact `claimId`. Eligibility and retirement are applied before pagination. |
+| `GET /villages/{villageId}/knowledge-claims/{claimId}` | Returns the eligible current claim and approved Source metadata. Missing or retired claims yield 404. The detail route accepts no query controls. |
+| `POST /villages/{villageId}/knowledge-claims` | Admits a claim with initial Source evidence and returns 201 with `claimId` and `meaningRevision`. Use the returned ID in follow-up requests. |
+| `POST /villages/{villageId}/knowledge-claims/{claimId}/revisions` | Requires the expected meaning revision. Returns the committed successor on 201 and retains earlier revisions and Citations. |
+| `POST /villages/{villageId}/knowledge-claims/{claimId}/citations` | Requires the current meaning revision, evidence version, and independent Source Attribution authority. Returns 201 with `eventId`, `subjectRevision`, and `evidenceVersion`. Denied or ineligible protected Source references yield 404. |
+| `POST /assessments` | Records an independent assessment against the exact current meaning and evidence. The author and material editors receive 403 even with an otherwise eligible scope. |
+| `POST /retirements` | Retires the exact current meaning under controlled authority. Historical revisions and evidence stay stored. The claim is excluded from ordinary Knowledge reads. |
+
+The protected write handlers bind author, verifier or retirement actor to the trusted session. Required Audit participates in the owning transaction, and a required failure rolls it back. Known stale revisions yield 409. Confidential infrastructure failures surface as sanitized 503. See request bodies, receipt schemas, and synthetic examples in the [implemented OpenAPI](openapi-coursework.json).
+
+Population admission/correction HTTP, standalone Source CRUD, generalized public Knowledge publication, external real-data import, and real grant provisioning remain outside these functioning routes.
+
+### Import the implemented API into API-Dog
+
+1. In the target API-Dog project, open **Settings → Import Data** and choose a local file. Select [`openapi-coursework.json`](openapi-coursework.json) and confirm **OpenAPI/Swagger** as the format.
+2. Preview the operations and confirm import. Use `http://127.0.0.1:3300/api/v1` as the coursework environment. The standard local runtime uses port 3000.
+3. Start the [local demo](../../development/IDENTITY_ACCESS.md#final-01-local-coursework-demo). In the API-Dog desktop client or local agent, request `GET /health` and `GET /villages`. For protected calls, paste the chosen synthetic session into a private Bearer Token setting. Keep the token out of shared variables and exports.
+4. Request `GET /villages/final01-demo-orchard/population-observations` with that session and verify attributed results. Remove the private value after the demonstration.
+
+The import-ready file ships with the repository. Import into an authenticated API-Dog workspace is pending. See the [official local-file import procedure](https://docs.apidog.com/manual-import-633884m0).
+
 ## 3. Request and response schemas
 
 The [OpenAPI schema catalog](openapi-proposal.json) is the machine-readable starting point. All field names/types below are **technical candidates**. Real public field eligibility, including the use of external/public village identifiers, requires U02 authority.
@@ -332,14 +359,14 @@ Both text inputs are trimmed and accept up to 120 characters. For example, the d
 `GET /api/v1/villages?q=orch&name=Demo%20Orchard&sort=name&limit=1`.
 A cursor is a position in the filtered eligible list. Each request uses a fresh eligible snapshot, so data or eligibility changes between requests can shift pages. The cursor carries no authorization or record identity. Geographic filters and public disclosure still depend on U02/U04 evidence.
 
-**Other list designs remain proposals.**
+**Additional list controls remain proposals.** The implemented Knowledge collection controls are described above.
 - **Other lists:** `limit` (candidate range 1–100), opaque `cursor`; population can optionally filter by known `referenceYear`, knowledge by `kind`. Unknown-year observations are not silently assigned a fabricated year or dropped from unfiltered history.
 - **Response:** `{ "items": [...], "page": { "nextCursor": null, "hasMore": false } }`. No unconditional `totalCount`; even the presence and count of protected/retired/unclassified records can be sensitive.
 - **Information-flow ordering:** determine caller policy + approved record/field scope **first**; apply the authorized data predicate before query search/filter/sort/count/pagination; then shape the allowed response. Post-pagination redaction is **not** a substitute.
 - **Cursor safety for future lists:** bind cursor to query filters, sort, scope and a consistent position/snapshot strategy. Define stable tie-breakers, safe validation and concurrent change behavior before activation.
 - **List edge cases:** no matches -> `200` with empty items; unknown village in a nested request -> privacy-preserving 404; invalid controls -> structured 400/422 as reviewed. Empty history is not an error.
 
-No actual response field becomes publishable simply because it appears in the OpenAPI proposal. Until U02 is satisfied, public fixtures are examples of **future** eligible responses only.
+No actual response field becomes publishable simply because it appears in the OpenAPI proposal. The coursework host supplies fixture-only eligibility. Operational disclosure requires U02 and applicable Source rights.
 
 ## 5. HTTP statuses and common structured error
 

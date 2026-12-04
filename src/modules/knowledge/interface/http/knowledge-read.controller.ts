@@ -130,6 +130,7 @@ function project(value: KnowledgeReadSummary) {
     claimId: value.claimId.value,
     meaningRevision: value.meaningRevision,
     ...(value.statement ? { statement: value.statement.text } : {}),
+    ...(value.attribution ? value.attribution : {}),
   };
 }
 function mapped(error: unknown) {

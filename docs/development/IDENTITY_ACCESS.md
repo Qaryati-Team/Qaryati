@@ -235,80 +235,95 @@ demo_compose up -d --wait api
 curl -fsS http://127.0.0.1:3300/api/v1/health
 ```
 
-Run the smoke checks once on a fresh demo, before editing the fixture.
+Run the end-to-end smoke once on a fresh project before trying state-changing requests manually.
 
 ```bash
 node demo/smoke.mjs "$demo_dir/sessions.json" 3300
 ```
 
-For API-Dog or Postman, use the desktop client or local agent with base URL
-`http://127.0.0.1:3300/api/v1`. Copy the `contributor` value from the private
-session file into a local Bearer Token field. The resulting header has the
-format `Authorization: Bearer <contributor-token>`. Keep values out of shared
-collections and reports. The `ungranted`, `expired` and `revoked` values cover
-the corresponding denials. Active sessions last one hour and PostgreSQL stores
-only their digests. The demo API container disables Docker log collection so
-seed output stays in the redirected session file. Repeat the `seed` command to
-issue fresh sessions without resetting Village revisions. Previously issued
-active sessions expire normally.
+The smoke walks through the Village query controls and scoped edits, attributed Population History, Knowledge create/revise/Citation attachment, authorized and denied assessment, controlled retirement and post-retirement disclosure. Its fictional claim and revision IDs come from seed, read, or write receipts.
+
+### Browse the fixtures with curl or API-Dog
+
+Use the API-Dog desktop client or local agent with base URL `http://127.0.0.1:3300/api/v1`. The [implemented OpenAPI](../architecture/api/openapi-coursework.json) gives request examples and receipt shapes. See the [import instructions](../architecture/api/REST_API_CONTRACT.md#import-the-implemented-api-into-api-dog). Store bearer values in private local settings.
 
 ```bash
-demo_token="$(node -e 'process.stdout.write(require(process.argv[1]).contributor)' "$demo_dir/sessions.json")"
-demo_payload='{"names":[{"text":"Demo Lantern Village","roles":["current-common"]}],"identityContext":{"status":"resolved","facts":[{"kind":"place","description":"Fictional sample location"}]},"geography":{"administrativeAffiliation":{"state":"unknown"},"proximity":{"state":"unknown"}},"changeReason":"Synthetic coursework example"}'
 demo_url=http://127.0.0.1:3300/api/v1
-curl -si "$demo_url/villages"   # 200, exactly two eligible Village fixtures
-curl -si -H 'Content-Type: application/json' -d "$demo_payload" "$demo_url/villages"  # 401
-curl -si -H "Authorization: Bearer $demo_token" -H 'Content-Type: application/json' \
-  -d "$demo_payload" "$demo_url/villages"  # 201, with a generated villageId
+demo_session() {
+  node -e 'process.stdout.write(require(process.argv[1])[process.argv[2]])' \
+    "$demo_dir/sessions.json" "$1"
+}
+curl -fsS "$demo_url/villages?sort=name&limit=1"
+curl -fsS "$demo_url/villages?q=orch&name=Demo%20Orchard"
+curl -fsS "$demo_url/villages/final01-demo-orchard"
+curl -fsS -H "Authorization: Bearer $(demo_session contributor)" \
+  "$demo_url/villages/final01-demo-orchard/population-observations"
+curl -fsS -H "Authorization: Bearer $(demo_session contributor)" \
+  "$demo_url/villages/final01-demo-orchard/knowledge-claims?limit=20"
 ```
 
-The contributor has W for Create Village Information in the
-`synthetic-final01` creation scope and W for Edit Village / Geography / Economy
-only on `final01-demo-editable`. Editing `final01-demo-orchard` returns 403.
-The other principal has no grants. The only public records are the Orchard and
-Ridge fixtures, with exact ID and current display name. `names.roles` is
-approved solely for checking whether the display name is current. Created and
-editable records stay outside that allowlist and return 404 to public detail
-requests. The scope check and required Audit still run through the regular
-HTTP stack.
+The seed file contains `contributor`, `verifier`, `retirement`, `ungranted`, `expired`, and `revoked` sessions. It also reports the committed `targets.overview` and `targets.retirement` claims for lifecycle demonstration. The contributor has the existing Village and exact Knowledge/Source Attribution rights. The named verifier and retirement actor have separate, exact lifecycle scopes. The ungranted session authenticates without protected-write authority.
 
-The alternate image target requires `NODE_ENV=test`,
-`QARYATI_COURSEWORK_DEMO=true`, the Compose database host `db:5432`, and the
-dedicated database and owning non-superuser role `qaryati_final01_demo`.
-`PORT` controls the loopback host port. Use separate generated
-`DB_PASSWORD` and `DEMO_DB_ADMIN_PASSWORD` values. The override disables
-Nominatim and the normal image contains no demo provisioner. TypeORM keeps
-`synchronize` and `migrationsRun` disabled.
+To walk through the mutations manually on a fresh project, send the following requests using the [implementation examples](../architecture/api/openapi-coursework.json).
 
-Use the same shell and Compose project variables to remove the temporary
-project and its fixture data.
+1. With the contributor session, `POST /villages/final01-demo-orchard/knowledge-claims` with a fictional statement, change reason, and approved origin `fictional:source/1`. Keep the `claimId` returned with revision 1.
+2. On that same claim, `POST .../revisions` with `expectedRevision: 1`, a changed statement and its approved Citations, then `POST .../citations` against the new revision and current evidence version. The operations preserve the earlier revision and its evidence.
+3. With the verifier session, `POST /assessments` using the seeded `targets.overview` claim, its current meaning revision and evidence version. The contributor session yields 403 on the same action because it authored the claim.
+4. Try `POST /retirements` with the ungranted session first. Then use the retirement session for the same seeded `targets.retirement` claim and its current revision. A later GET for that claim yields 404 even though its historical rows remain in PostgreSQL.
+
+Use the following read-only commands in the same temporary Compose project to inspect persisted Audit and the two intentional fictional coordinates.
+
+```bash
+demo_compose exec -T db psql -U postgres -d qaryati_final01_demo <<'SQL'
+SELECT action, actor_id, count(*) FROM change_audit_event GROUP BY 1, 2 ORDER BY 1, 2;
+SELECT action, actor_id, count(*) FROM knowledge_d11_audit_event GROUP BY 1, 2 ORDER BY 1, 2;
+SELECT action, actor_id, count(*) FROM verification_d11_audit_event GROUP BY 1, 2 ORDER BY 1, 2;
+SELECT action, actor_id, count(*) FROM knowledge_retirement_d11_audit_event GROUP BY 1, 2 ORDER BY 1, 2;
+SELECT village_id, latitude, longitude, terrain FROM coursework_village_location ORDER BY village_id;
+SQL
+```
+
+The contributor can edit `final01-demo-editable`. Editing `final01-demo-orchard` returns 403. Public Village reads show only the Orchard and Ridge fixtures and their current approved display names. Authenticated Knowledge may be eligible for all three fixture Villages, including the Workshop. Created Village records stay outside the public list. Named historical conflicts remain independent claims or observations. Required Audit and lifecycle checks share the owning persistence transaction.
+
+### Configuration, renewal and cleanup
+
+The coursework image requires `NODE_ENV=test`, `QARYATI_COURSEWORK_DEMO=true`, `db:5432`, and the dedicated database and restricted owning role `qaryati_final01_demo`. The API maps to loopback port 3300 via `PORT`. Generate separate database and admin passwords. The coursework configuration disables Nominatim, TypeORM synchronization and startup migration. The normal image contains no demo provisioner.
+
+Local sessions expire after one hour and persist as digests. API container logging is disabled and the seed command writes credentials to the private redirected file. Repeat the seed command to renew sessions and keep the existing history and Audit. CORS stays disabled, so use a local client. The API exposes structured `application/problem+json` errors and its protected DTOs reject unsupported inputs.
+
+The candidate endpoint is an optional standard-runtime integration. In the demo explain, rather than call, its authorization, provider boundary, timeout, rate limit, bounded cache and no-retry decision. The recorded live lookup returned an empty candidate list, and unverified results are never persisted as Village data. The historical k6 report shows improved read latency and mixed authenticated write results. [External evidence](../architecture/INT01_LIVE_INTEGRATION_EVIDENCE.md) · [Performance evidence](../../perf/k6/BASELINE.md) · [Architecture and trade-offs](../architecture/COMPONENT_AND_MODULE_ARCHITECTURE.md).
+
+Use the same project variables to clean up only this disposable project.
 
 ```bash
 demo_compose down --volumes
-unset demo_token
 rm "$demo_dir/sessions.json" "$demo_dir/compose.env"
 rmdir "$demo_dir"
 ```
 
-### Runtime handoff and configuration review
-
-- Village query support belongs to the shared runtime composition. Apply the
-  approved record and field decisions before filtering, sorting, counting, or
-  pagination. The current controller rejects query controls. The synthetic
-  adapter only classifies `id`, `displayName`, and `names.roles` for Village.
-- Population History, Knowledge, Sources, verification and controlled retirement
-  still require their shared runtime composition under #178. Protected
-  operations must use the existing exact scope policy and required Audit.
-  Their isolated harnesses remain the evidence for Source-use ordering,
-  independent verification, retirement, and Audit rollback. Demo Village
-  classification supplies no Source-use decision or authority for those modules.
-- CORS is disabled. Use a native/local client. The protected DTOs reject unknown
-  fields and errors use `application/problem+json`. The API and TypeORM do not
-  log bearer tokens or SQL parameters in normal operation. Issuance is a local
-  command with no login endpoint to throttle. The optional candidate lookup
-  retains its existing request limits and is disabled for this demo.
-
 ### FINAL-01 verification
+
+The integrated runtime was tested on December 4, 2026 at
+`1ad1cdebff6f65ce7485ffad606479c49f9b1685` with Node 24,
+PostgreSQL 18.7 and standalone Docker Compose v2.39.4.
+
+| Command or check | Result |
+| --- | --- |
+| `npm ci`, `npm run typecheck`, `npm run build`, `npm run lint`, `npm run format:check`, `git diff --check` | Passed. The dependency lockfile matches approved main. |
+| `npm test` | 69 suites, 2,315 passed, zero failed or skipped. |
+| `npm run test:integration` with `IDENTITY_TEST_ALLOW_SCHEMA=true` and `SOURCE_TEST_ALLOW_SCHEMA=true` | 16 suites passed. 283 tests passed, zero failed, 464 skipped under the configured opt-in profile. |
+| Restricted Village read and focused coursework lifecycle PostgreSQL | 8 Village read and 4 coursework HTTP tests passed with zero failures or skips. The coursework suite is included in the general profile. It also verified that a revoked Village grant denies access before the protected claim-slot query. |
+| Fresh coursework Compose and `node demo/smoke.mjs` | 18 explicit migrations, zero on repeat, and 43 HTTP scenarios. Provisioning before migration and in production mode was denied. |
+| Persisted PostgreSQL evidence | Confirmed the exact actor and target for Village writes, Knowledge creation, revision, Citation, assessment and retirement. Historical revisions and Citations remained after retirement. |
+| Mandatory Audit failure | PostgreSQL HTTP tests forced the required assessment and retirement Audit inserts to fail. Both writes returned 503 and the owning transaction rolled back. |
+| Repeat seed and cleanup | All six demo sessions renewed. Claim IDs, revisions, Citations, location rows and typed Audit matched the previous persisted snapshot. Disposable containers, volumes and local credentials were removed. |
+| Implemented OpenAPI | Validated against the official OpenAPI 3.0 schema. All local references, path parameters and 14 operation IDs across 11 paths resolved. API-Dog workspace import remains pending. |
+
+An earlier provisional Compose migration invocation exited 1. The isolated
+database and restricted role were checked directly before running the fresh
+committed build above. The Compose tests used synthetic data throughout.
+
+#### Earlier PR #179 evidence
 
 Local implementation SHA `6d1d32e0bad76a06012317298b1264ea1467a76d` was
 tested on December 4, 2026 with Node 24 and disposable PostgreSQL 18.7.
@@ -326,8 +341,7 @@ tested on December 4, 2026 with Node 24 and disposable PostgreSQL 18.7.
 The PostgreSQL Village HTTP suite forced the real required Audit insert to
 fail and verified rollback of the Village revision and related rows. The
 verification and retirement application suites exercised their existing
-independent actor, authority, and mandatory Audit checks. The HTTP smoke
-covered the Village runtime. The other cross-member routes remain pending.
+independent actor, authority, and mandatory Audit checks. That run covered the earlier Village-only HTTP smoke.
 
 The host had Docker Engine but no installed Compose plugin. Verification used
 the checksum-verified standalone Compose v2.39.4 executable. The initial
@@ -411,14 +425,14 @@ contracts; no reviewer acceptance is invented here.
 
 ## FINAL-01 dependency audit
 
-On December 4, 2026, the approved base reported 28 affected entries in
+On December 4, 2026, the pre-fix dependency baseline reported 28 affected entries in
 `npm audit` and four in `npm audit --omit=dev`. Both included one critical
 entry for `cross-spawn` on Windows. The compatible lockfile update to
 `cross-spawn@7.1.2` cleared both of its advisories.
 [Command injection advisory](https://github.com/advisories/GHSA-ghv9-86vm-4v8m),
 [argument injection advisory](https://github.com/advisories/GHSA-m6qr-m48x-3xhh).
 
-The updated lockfile reports 27 moderate entries in `npm audit` and three
+The final coursework lockfile matches the PR #179 updated lockfile. A fresh final coursework audit also reports 27 moderate entries in `npm audit` and three
 moderate entries in `npm audit --omit=dev`. Both return exit 1 and report zero
 high or critical findings. The production entries are TypeORM, glob and
 minimatch. Glob cancellation and pattern matching can cause extra traversal,
@@ -436,6 +450,10 @@ process repository-controlled paths and configuration in local and CI
 workflows. The reported tooling chains remain on compatible locked versions
 pending upstream fixes or a tooling upgrade with independent verification.
 [Glob ignore-pattern advisory](https://github.com/advisories/GHSA-qxr8-q827-836c).
+
+The final integration retained the approved lockfile. Rerunning both audit
+commands on December 4 reproduced the 27 moderate full and three moderate
+production-only findings, with exit 1 for each command.
 
 Implementation references:
 [TypeORM transactions](https://typeorm.io/docs/transactions/),

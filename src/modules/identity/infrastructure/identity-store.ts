@@ -6,7 +6,7 @@ import {
   SessionStore,
 } from '../application/authentication';
 import { AuthorityState } from '../application/policy';
-import { EffectiveAuthority } from '../domain/authorization';
+import { EffectiveAuthority, PolicyRequest } from '../domain/authorization';
 import { Principal } from '../domain/principal';
 import { AuthorityEntity, PrincipalEntity, SessionEntity } from './entities';
 import { IdentityUnitOfWork } from './unit-of-work';
@@ -159,6 +159,10 @@ export class IdentityStore implements SessionStore, AuthorityState {
       approval: row.approval ?? undefined,
     }));
   }
+  materialEditors(
+    request: PolicyRequest,
+    transaction: TransactionContext,
+  ): Promise<readonly string[] | undefined>;
   async materialEditors(): Promise<undefined> {
     return undefined;
   }

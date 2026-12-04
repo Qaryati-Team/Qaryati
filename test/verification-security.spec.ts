@@ -57,6 +57,21 @@ describe('TEST-01 trusted Verifier authority security', () => {
 
     await expect(f.evaluate(req)).rejects.toThrow();
     expect(f.commits).not.toHaveBeenCalled();
+    expect(f.state.materialEditors).not.toHaveBeenCalled();
+  });
+
+  it('denies a V grant that expires while loading protected editor history', async () => {
+    const f = await identityFixture();
+    const req = verificationRequest();
+    const grant = verifierGrant(req);
+    f.data.grants = [grant];
+    jest.mocked(f.state.materialEditors).mockImplementation(async () => {
+      f.data.now = grant.expiresAt;
+      return ['principal::author'];
+    });
+
+    await expect(f.evaluate(req)).rejects.toThrow();
+    expect(f.commits).not.toHaveBeenCalled();
   });
 
   it('does not inherit V from an unrelated operation grant', async () => {

@@ -36,12 +36,21 @@ export type KnowledgeRecordResult =
 
 /** Candidate protected projection, NOT an approved public field allowlist.
  * Found identity/revision require disclosure permission; statement is optional
- * and must be explicitly permitted. No source/evidence/verification fields.
+ * and must be explicitly permitted. Attribution requires separate eligibility.
  */
 export interface KnowledgeReadSummary {
   readonly claimId: KnowledgeClaimId;
   readonly meaningRevision: number;
   readonly statement?: KnowledgeStatement;
+  readonly attribution?: KnowledgeReadAttribution;
+}
+
+export interface KnowledgeReadAttribution {
+  readonly evidenceVersion: number;
+  readonly sources: readonly {
+    readonly sourceId: string;
+    readonly sourceTitle: string;
+  }[];
 }
 
 export type KnowledgeReadResult =

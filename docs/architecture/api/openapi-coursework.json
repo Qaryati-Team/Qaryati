@@ -1,0 +1,2301 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Qaryati Coursework API",
+    "version": "1.0.0",
+    "description": "Implemented versioned routes for the standard local runtime and the explicitly isolated coursework runtime. Start Compose and run the local seed command to obtain opaque coursework bearer sessions. There is no HTTP session-issuance route."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:3300/api/v1",
+      "description": "Opt-in isolated coursework runtime"
+    },
+    {
+      "url": "http://127.0.0.1:3000/api/v1",
+      "description": "Standard local runtime"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Health"
+    },
+    {
+      "name": "Village"
+    },
+    {
+      "name": "Population"
+    },
+    {
+      "name": "Knowledge"
+    },
+    {
+      "name": "Lifecycle"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "checkHealth",
+        "summary": "Check readiness",
+        "description": "Execute a PostgreSQL readiness query.",
+        "tags": [
+          "Health"
+        ],
+        "security": [],
+        "x-runtime": "both",
+        "responses": {
+          "200": {
+            "description": "Database is responding.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                },
+                "example": {
+                  "status": "ok",
+                  "database": "up"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        }
+      }
+    },
+    "/villages": {
+      "get": {
+        "operationId": "listVillages",
+        "summary": "List eligible Villages",
+        "description": "The coursework host returns the eligible names. The standard host registers the route and returns 503 while disclosure configuration is unavailable. Controls run on eligible records only; repeat the same controls on subsequent pages.",
+        "tags": [
+          "Village"
+        ],
+        "security": [],
+        "x-runtime": "both",
+        "responses": {
+          "200": {
+            "description": "Eligible page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VillagePage"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "id": "final01-demo-orchard",
+                      "displayName": "Demo Orchard"
+                    }
+                  ],
+                  "page": {
+                    "nextCursor": null,
+                    "hasMore": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Case-insensitive display-name substring.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "example": "orch"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "description": "Exact eligible display name.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "example": "Demo Orchard"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "ID order by default; display name with ID as stable tie-breaker.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "id",
+                "name",
+                "-name"
+              ],
+              "default": "id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum items returned.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Use the previous nextCursor unchanged.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createVillage",
+        "summary": "Create a Village",
+        "description": "Requires W for Village creation. The response contains the committed identity; public visibility is a separate eligibility decision.",
+        "tags": [
+          "Village"
+        ],
+        "security": [
+          {
+            "opaqueBearer": []
+          }
+        ],
+        "x-runtime": "both",
+        "responses": {
+          "201": {
+            "description": "Village and mandatory Audit committed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VillageCreationReceipt"
+                },
+                "example": {
+                  "villageId": "id-from-response"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVillage"
+              },
+              "example": {
+                "names": [
+                  {
+                    "text": "Demo Lantern Village",
+                    "roles": [
+                      "current-common",
+                      "english"
+                    ]
+                  }
+                ],
+                "identityContext": {
+                  "status": "resolved",
+                  "facts": [
+                    {
+                      "kind": "place",
+                      "description": "Fictional sample location"
+                    }
+                  ]
+                },
+                "geography": {
+                  "administrativeAffiliation": {
+                    "state": "unknown"
+                  },
+                  "proximity": {
+                    "state": "unknown"
+                  }
+                },
+                "changeReason": "Synthetic coursework example"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/villages/{villageId}": {
+      "get": {
+        "operationId": "getVillage",
+        "summary": "Retrieve an eligible Village",
+        "description": "Returns the approved projection. The standard host returns 503 while disclosure configuration is unavailable.",
+        "tags": [
+          "Village"
+        ],
+        "security": [],
+        "x-runtime": "both",
+        "responses": {
+          "200": {
+            "description": "Eligible Village.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VillageSummary"
+                },
+                "example": {
+                  "id": "final01-demo-orchard",
+                  "displayName": "Demo Orchard"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "villageId",
+            "in": "path",
+            "required": true,
+            "description": "Opaque Village identity.",
+            "schema": {
+              "type": "string",
+              "example": "final01-demo-orchard"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "updateVillage",
+        "summary": "Edit a Village",
+        "description": "Requires W for the exact Village. Rejects a stale expected revision.",
+        "tags": [
+          "Village"
+        ],
+        "security": [
+          {
+            "opaqueBearer": []
+          }
+        ],
+        "x-runtime": "both",
+        "responses": {
+          "200": {
+            "description": "Committed Village revision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VillageUpdateReceipt"
+                },
+                "example": {
+                  "villageId": "final01-demo-editable",
+                  "revision": 2
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "parameters": [
+          {
+            "name": "villageId",
+            "in": "path",
+            "required": true,
+            "description": "Opaque Village identity.",
+            "schema": {
+              "type": "string",
+              "example": "final01-demo-orchard"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVillage"
+              },
+              "example": {
+                "expectedRevision": 1,
+                "names": [
+                  {
+                    "text": "Updated Demo Workshop",
+                    "roles": [
+                      "current-common"
+                    ]
+                  }
+                ],
+                "changeReason": "Synthetic coursework edit"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/villages/candidate-lookup": {
+      "post": {
+        "operationId": "lookupVillageCandidates",
+        "summary": "Propose place candidates",
+        "description": "Optional Nominatim adapter, disabled by default and in coursework Compose. Requires Village creation permission. Suggestions never update a Village.",
+        "tags": [
+          "Village"
+        ],
+        "security": [
+          {
+            "opaqueBearer": []
+          }
+        ],
+        "x-runtime": "standard",
+        "responses": {
+          "200": {
+            "description": "Unverified candidate collection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupResult"
+                },
+                "example": {
+                  "provider": "nominatim",
+                  "attribution": {
+                    "text": "© OpenStreetMap contributors",
+                    "url": "https://www.openstreetmap.org/copyright"
+                  },
+                  "verification": "unverified",
+                  "candidates": []
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "429": {
+            "$ref": "#/components/responses/Status429"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3000/api/v1",
+            "description": "Standard local runtime"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LookupRequest"
+              },
+              "example": {
+                "query": "Burqah, Nablus",
+                "publicPlaceOnly": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "/villages/{villageId}/population-observations": {
+      "get": {
+        "operationId": "listPopulationHistory",
+        "summary": "Read Population History",
+        "description": "Authenticated fixture-only history. Returns eligible current observation revisions in deterministic reference-period order, with exact counts as decimal strings and approved Source titles.",
+        "tags": [
+          "Population"
+        ],
+        "security": [
+          {
+            "opaqueBearer": []
+          }
+        ],
+        "x-runtime": "coursework",
+        "responses": {
+          "200": {
+            "description": "Eligible historical observations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PopulationHistory"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "populationCount": "1200",
+                      "referencePeriod": {
+                        "state": "known",
+                        "value": "2020",
+                        "precision": "year"
+                      },
+                      "sourceAttribution": {
+                        "title": "Fictional Coursework Population Register"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3300/api/v1",
+            "description": "Opt-in isolated coursework runtime"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "villageId",
+            "in": "path",
+            "required": true,
+            "description": "Opaque Village identity.",
+            "schema": {
+              "type": "string",
+              "example": "final01-demo-orchard"
+            }
+          }
+        ]
+      }
+    },
+    "/villages/{villageId}/knowledge-claims": {
+      "get": {
+        "operationId": "listKnowledgeClaims",
+        "summary": "List eligible current Knowledge",
+        "description": "Authenticated coursework reader. Results are eligible current claims and exclude retired claims before pagination.",
+        "tags": [
+          "Knowledge"
+        ],
+        "security": [
+          {
+            "opaqueBearer": []
+          }
+        ],
+        "x-runtime": "coursework",
+        "responses": {
+          "200": {
+            "description": "Claim page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgePage"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "claimId": "claim-id-from-response",
+                      "meaningRevision": 1,
+                      "statement": "A fictional orchard stood beside the old spring.",
+                      "sources": [
+                        {
+                          "sourceId": "fictional:source/1",
+                          "sourceTitle": "Fictional village chronicle"
+                        }
+                      ],
+                      "evidenceVersion": 1
+                    }
+                  ],
+                  "page": {
+                    "nextCursor": null,
+                    "hasMore": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3300/api/v1",
+            "description": "Opt-in isolated coursework runtime"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "villageId",
+            "in": "path",
+            "required": true,
+            "description": "Opaque Village identity.",
+            "schema": {
+              "type": "string",
+              "example": "final01-demo-orchard"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Maximum claims per page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque claim ID returned by the previous page as nextCursor.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "claimId",
+            "in": "query",
+            "required": false,
+            "description": "Exact claim identity filter.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createKnowledgeClaim",
+        "summary": "Create an attributed Knowledge claim",
+        "description": "Requires scoped Knowledge W and exact eligible Source attribution. Retain the committed claim ID from the response.",
+        "tags": [
+          "Knowledge"
+        ],
+        "security": [
+          {
+            "opaqueBearer": []
+          }
+        ],
+        "x-runtime": "coursework",
+        "responses": {
+          "201": {
+            "description": "Revision 1, Citation evidence and required Audit committed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeReceipt"
+                },
+                "example": {
+                  "claimId": "claim-id-from-response",
+                  "meaningRevision": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3300/api/v1",
+            "description": "Opt-in isolated coursework runtime"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "villageId",
+            "in": "path",
+            "required": true,
+            "description": "Opaque Village identity.",
+            "schema": {
+              "type": "string",
+              "example": "final01-demo-orchard"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKnowledge"
+              },
+              "example": {
+                "statement": "A fictional orchard stood beside the old spring.",
+                "origins": [
+                  {
+                    "sourceId": "fictional:source/1",
+                    "locator": "Fictional chronicle, chapter 1"
+                  }
+                ],
+                "reason": "Record the fictional chronicle account"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/villages/{villageId}/knowledge-claims/{claimId}": {
+      "get": {
+        "operationId": "getKnowledgeClaim",
+        "summary": "Read an eligible current Knowledge claim",
+        "description": "Returns the allowed current projection. A missing or retired claim is unavailable through this read.",
+        "tags": [
+          "Knowledge"
+        ],
+        "security": [
+          {
+            "opaqueBearer": []
+          }
+        ],
+        "x-runtime": "coursework",
+        "responses": {
+          "200": {
+            "description": "Current Knowledge claim.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeSummary"
+                },
+                "example": {
+                  "claimId": "claim-id-from-response",
+                  "meaningRevision": 1,
+                  "statement": "A fictional orchard stood beside the old spring.",
+                  "sources": [
+                    {
+                      "sourceId": "fictional:source/1",
+                      "sourceTitle": "Fictional village chronicle"
+                    }
+                  ],
+                  "evidenceVersion": 1
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3300/api/v1",
+            "description": "Opt-in isolated coursework runtime"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "villageId",
+            "in": "path",
+            "required": true,
+            "description": "Opaque Village identity.",
+            "schema": {
+              "type": "string",
+              "example": "final01-demo-orchard"
+            }
+          },
+          {
+            "name": "claimId",
+            "in": "path",
+            "required": true,
+            "description": "Opaque committed claim identity returned by create or read.",
+            "schema": {
+              "type": "string",
+              "example": "claim-id-from-response"
+            }
+          }
+        ]
+      }
+    },
+    "/villages/{villageId}/knowledge-claims/{claimId}/revisions": {
+      "post": {
+        "operationId": "reviseKnowledgeClaim",
+        "summary": "Add a material Knowledge revision",
+        "description": "Requires exact scoped Knowledge W. The successor and its Citations commit atomically while previous revisions and evidence remain stored.",
+        "tags": [
+          "Knowledge"
+        ],
+        "security": [
+          {
+            "opaqueBearer": []
+          }
+        ],
+        "x-runtime": "coursework",
+        "responses": {
+          "201": {
+            "description": "New meaning revision committed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeReceipt"
+                },
+                "example": {
+                  "claimId": "claim-id-from-response",
+                  "meaningRevision": 2
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "422": {
+            "$ref": "#/components/responses/Status422"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3300/api/v1",
+            "description": "Opt-in isolated coursework runtime"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "villageId",
+            "in": "path",
+            "required": true,
+            "description": "Opaque Village identity.",
+            "schema": {
+              "type": "string",
+              "example": "final01-demo-orchard"
+            }
+          },
+          {
+            "name": "claimId",
+            "in": "path",
+            "required": true,
+            "description": "Opaque committed claim identity returned by create or read.",
+            "schema": {
+              "type": "string",
+              "example": "claim-id-from-response"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviseKnowledge"
+              },
+              "example": {
+                "expectedRevision": 1,
+                "statement": "The fictional orchard stood east of the old spring.",
+                "citations": [
+                  {
+                    "sourceId": "fictional:source/1",
+                    "locator": "Fictional chronicle, chapter 1"
+                  }
+                ],
+                "changeReason": "Clarify the location in the account"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/villages/{villageId}/knowledge-claims/{claimId}/citations": {
+      "post": {
+        "operationId": "attachKnowledgeCitation",
+        "summary": "Append an exact-revision Citation",
+        "description": "Requires matching current meaning revision, evidence version, and Source Attribution W. Ineligible or unknown protected references yield the same 404.",
+        "tags": [
+          "Knowledge"
+        ],
+        "security": [
+          {
+            "opaqueBearer": []
+          }
+        ],
+        "x-runtime": "coursework",
+        "responses": {
+          "201": {
+            "description": "Citation and mandatory Audit committed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CitationReceipt"
+                },
+                "example": {
+                  "eventId": "event-id-from-response",
+                  "subjectRevision": 2,
+                  "evidenceVersion": 3
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3300/api/v1",
+            "description": "Opt-in isolated coursework runtime"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "villageId",
+            "in": "path",
+            "required": true,
+            "description": "Opaque Village identity.",
+            "schema": {
+              "type": "string",
+              "example": "final01-demo-orchard"
+            }
+          },
+          {
+            "name": "claimId",
+            "in": "path",
+            "required": true,
+            "description": "Opaque committed claim identity returned by create or read.",
+            "schema": {
+              "type": "string",
+              "example": "claim-id-from-response"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachCitation"
+              },
+              "example": {
+                "expectedRevision": 2,
+                "expectedEvidenceVersion": 2,
+                "citation": {
+                  "sourceRef": "fictional:source/2",
+                  "locator": "Fictional oral account, clip 2"
+                },
+                "changeReason": "Attach the second fictional account"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/assessments": {
+      "post": {
+        "operationId": "assessKnowledge",
+        "summary": "Record an independent Knowledge assessment",
+        "description": "Checks exact V authority, original author and material editor independence, the current meaning revision and currently demonstrated Citation evidence.",
+        "tags": [
+          "Lifecycle"
+        ],
+        "security": [
+          {
+            "opaqueBearer": []
+          }
+        ],
+        "x-runtime": "coursework",
+        "responses": {
+          "201": {
+            "description": "Assessment and mandatory Audit committed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentReceipt"
+                },
+                "example": {
+                  "claimId": "final01-demo-knowledge-overview",
+                  "meaningRevision": 2,
+                  "assessedEvidenceVersion": 2
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3300/api/v1",
+            "description": "Opt-in isolated coursework runtime"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentRequest"
+              },
+              "example": {
+                "target": {
+                  "kind": "knowledge_claim",
+                  "villageId": "final01-demo-orchard",
+                  "targetId": "final01-demo-knowledge-overview",
+                  "revision": 2
+                },
+                "expectedEvidenceVersion": 2,
+                "changeReason": "Independent fixture assessment"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/retirements": {
+      "post": {
+        "operationId": "retireKnowledge",
+        "summary": "Retire Knowledge without deleting history",
+        "description": "Checks the exact controlled-retirement authority and expected current meaning. Preserves historical revisions and evidence while excluding the claim from ordinary reads.",
+        "tags": [
+          "Lifecycle"
+        ],
+        "security": [
+          {
+            "opaqueBearer": []
+          }
+        ],
+        "x-runtime": "coursework",
+        "responses": {
+          "201": {
+            "description": "Retirement and mandatory Audit committed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetirementReceipt"
+                },
+                "example": {
+                  "claimId": "final01-demo-knowledge-event-alternative"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Status400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Status401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Status403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Status404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Status409"
+          },
+          "503": {
+            "$ref": "#/components/responses/Status503"
+          }
+        },
+        "servers": [
+          {
+            "url": "http://127.0.0.1:3300/api/v1",
+            "description": "Opt-in isolated coursework runtime"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetirementRequest"
+              },
+              "example": {
+                "target": {
+                  "kind": "knowledge_claim",
+                  "villageId": "final01-demo-orchard",
+                  "targetId": "final01-demo-knowledge-event-alternative",
+                  "expectedRevision": 1
+                },
+                "changeReason": "Controlled fictional retirement demonstration"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "opaqueBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "opaque",
+        "description": "A short-lived local test session from the demo seed command. Paste the opaque value in the local client's Bearer Token setting."
+      }
+    },
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail"
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          },
+          "database": {
+            "type": "string",
+            "enum": [
+              "up"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "database"
+        ]
+      },
+      "Page": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "nextCursor",
+          "hasMore"
+        ]
+      },
+      "VillageSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName"
+        ]
+      },
+      "VillagePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VillageSummary"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/Page"
+          }
+        },
+        "required": [
+          "items",
+          "page"
+        ]
+      },
+      "VillageNameContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "type": "string"
+          },
+          "script": {
+            "type": "string"
+          },
+          "temporalContext": {
+            "type": "string"
+          }
+        }
+      },
+      "VillageName": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "current-common",
+                "english",
+                "alternative",
+                "transliterated",
+                "historical"
+              ]
+            },
+            "minItems": 1
+          },
+          "context": {
+            "$ref": "#/components/schemas/VillageNameContext"
+          }
+        },
+        "required": [
+          "text",
+          "roles"
+        ]
+      },
+      "IdentityFact": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "place",
+              "administrative-affiliation",
+              "geographic-context"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "kind",
+          "description"
+        ]
+      },
+      "IdentityContext": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "resolved"
+                ]
+              },
+              "facts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IdentityFact"
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "status",
+              "facts"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "unresolved"
+                ]
+              },
+              "facts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/IdentityFact"
+                }
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          }
+        ]
+      },
+      "Place": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "designation": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "designation"
+        ]
+      },
+      "Affiliation": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "unknown",
+                  "not-applicable"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "known",
+                  "not-verified"
+                ]
+              },
+              "place": {
+                "$ref": "#/components/schemas/Place"
+              }
+            },
+            "required": [
+              "state",
+              "place"
+            ]
+          }
+        ]
+      },
+      "Proximity": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "unknown",
+                  "not-applicable"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "known",
+                  "not-verified"
+                ]
+              },
+              "places": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Place"
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "state",
+              "places"
+            ]
+          }
+        ]
+      },
+      "VillageGeography": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "administrativeAffiliation": {
+            "$ref": "#/components/schemas/Affiliation"
+          },
+          "proximity": {
+            "$ref": "#/components/schemas/Proximity"
+          }
+        },
+        "required": [
+          "administrativeAffiliation",
+          "proximity"
+        ]
+      },
+      "VillageGeographyPatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "administrativeAffiliation": {
+            "$ref": "#/components/schemas/Affiliation"
+          },
+          "proximity": {
+            "$ref": "#/components/schemas/Proximity"
+          }
+        }
+      },
+      "CreateVillage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VillageName"
+            },
+            "minItems": 1
+          },
+          "identityContext": {
+            "$ref": "#/components/schemas/IdentityContext"
+          },
+          "geography": {
+            "$ref": "#/components/schemas/VillageGeography"
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "names",
+          "identityContext",
+          "geography",
+          "changeReason"
+        ],
+        "description": "An admitted Village needs at least one current-common name and a resolved distinguishing identity."
+      },
+      "UpdateVillage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "names": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VillageName"
+            },
+            "minItems": 1
+          },
+          "identityContext": {
+            "$ref": "#/components/schemas/IdentityContext"
+          },
+          "geography": {
+            "$ref": "#/components/schemas/VillageGeographyPatch"
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "changeReason"
+        ],
+        "description": "Submit at least one supported change. The server checks the expected revision inside the transaction."
+      },
+      "VillageCreationReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "villageId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "villageId"
+        ]
+      },
+      "VillageUpdateReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "villageId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "villageId",
+          "revision"
+        ]
+      },
+      "LookupRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "publicPlaceOnly": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "query",
+          "publicPlaceOnly"
+        ]
+      },
+      "LookupResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "attribution": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "text",
+              "url"
+            ]
+          },
+          "verification": {
+            "type": "string",
+            "enum": [
+              "unverified"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "externalReference": {
+                  "type": "string"
+                },
+                "coordinates": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "latitude": {
+                      "type": "number",
+                      "minimum": -90,
+                      "maximum": 90
+                    },
+                    "longitude": {
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    }
+                  },
+                  "required": [
+                    "latitude",
+                    "longitude"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "externalReference"
+              ]
+            },
+            "maxItems": 5
+          }
+        },
+        "required": [
+          "provider",
+          "attribution",
+          "verification",
+          "candidates"
+        ]
+      },
+      "ReferencePeriod": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "unknown"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "known"
+                ]
+              },
+              "precision": {
+                "type": "string",
+                "enum": [
+                  "year",
+                  "month",
+                  "day"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "example": "2024-05-16"
+              },
+              "qualifier": {
+                "type": "string",
+                "enum": [
+                  "mid-year"
+                ]
+              }
+            },
+            "required": [
+              "state",
+              "precision",
+              "value"
+            ]
+          }
+        ]
+      },
+      "PopulationHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "populationCount": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)$"
+                },
+                "populationValueKind": {
+                  "type": "string",
+                  "enum": [
+                    "observed",
+                    "estimated",
+                    "projected"
+                  ]
+                },
+                "referencePeriod": {
+                  "$ref": "#/components/schemas/ReferencePeriod"
+                },
+                "sourceAttribution": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "title"
+                  ]
+                }
+              },
+              "required": [
+                "populationCount",
+                "referencePeriod"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "KnowledgeOrigin": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "sourceId": {
+            "type": "string"
+          },
+          "locator": {
+            "type": "string"
+          },
+          "usageContext": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceId"
+        ]
+      },
+      "CreateKnowledge": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "origins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeOrigin"
+            },
+            "minItems": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "statement",
+          "origins",
+          "reason"
+        ]
+      },
+      "ReviseKnowledge": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeOrigin"
+            },
+            "minItems": 1
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "statement",
+          "citations",
+          "changeReason"
+        ]
+      },
+      "AttachCitation": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "expectedEvidenceVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740990
+          },
+          "citation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "sourceRef": {
+                "type": "string"
+              },
+              "locator": {
+                "type": "string"
+              },
+              "usageContext": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "sourceRef"
+            ]
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "expectedEvidenceVersion",
+          "citation",
+          "changeReason"
+        ]
+      },
+      "KnowledgeReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "claimId": {
+            "type": "string"
+          },
+          "meaningRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "claimId",
+          "meaningRevision"
+        ]
+      },
+      "CitationReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "subjectRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "evidenceVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "eventId",
+          "subjectRevision",
+          "evidenceVersion"
+        ]
+      },
+      "KnowledgeSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "claimId": {
+            "type": "string"
+          },
+          "meaningRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "statement": {
+            "type": "string"
+          },
+          "evidenceVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "sourceId": {
+                  "type": "string"
+                },
+                "sourceTitle": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sourceId",
+                "sourceTitle"
+              ]
+            }
+          }
+        },
+        "required": [
+          "claimId",
+          "meaningRevision"
+        ]
+      },
+      "KnowledgePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeSummary"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/Page"
+          }
+        },
+        "required": [
+          "items",
+          "page"
+        ]
+      },
+      "AssessmentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "knowledge_claim"
+                ]
+              },
+              "villageId": {
+                "type": "string"
+              },
+              "targetId": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "kind",
+              "villageId",
+              "targetId",
+              "revision"
+            ]
+          },
+          "expectedEvidenceVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "target",
+          "expectedEvidenceVersion",
+          "changeReason"
+        ]
+      },
+      "AssessmentReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "claimId": {
+            "type": "string"
+          },
+          "meaningRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "assessedEvidenceVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "claimId",
+          "meaningRevision",
+          "assessedEvidenceVersion"
+        ]
+      },
+      "RetirementRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "knowledge_claim"
+                ]
+              },
+              "villageId": {
+                "type": "string"
+              },
+              "targetId": {
+                "type": "string"
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "kind",
+              "villageId",
+              "targetId",
+              "expectedRevision"
+            ]
+          },
+          "changeReason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "target",
+          "changeReason"
+        ]
+      },
+      "RetirementReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "claimId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "claimId"
+        ]
+      }
+    },
+    "responses": {
+      "Status400": {
+        "description": "Malformed parameters or a structurally invalid request body.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Bad Request"
+            }
+          }
+        }
+      },
+      "Status401": {
+        "description": "The bearer session is missing, invalid, expired, or revoked.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "Unauthorized",
+              "status": 401,
+              "detail": "Unauthorized"
+            }
+          }
+        }
+      },
+      "Status403": {
+        "description": "The caller lacks the exact scope, operation or independence required.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "Forbidden",
+              "status": 403,
+              "detail": "Forbidden"
+            }
+          }
+        }
+      },
+      "Status404": {
+        "description": "No matching eligible resource was found.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "Not Found",
+              "status": 404,
+              "detail": "Not Found"
+            }
+          }
+        }
+      },
+      "Status409": {
+        "description": "A current revision, evidence version, lifecycle state or identity conflicts.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "Conflict",
+              "status": 409,
+              "detail": "Conflict"
+            }
+          }
+        }
+      },
+      "Status422": {
+        "description": "The structure is valid, but the domain cannot admit the request.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "Unprocessable Entity",
+              "status": 422,
+              "detail": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "Status429": {
+        "description": "The candidate lookup is temporarily rate limited.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "Too Many Requests",
+              "status": 429,
+              "detail": "Too Many Requests"
+            }
+          }
+        }
+      },
+      "Status503": {
+        "description": "A required provider, database transaction, or disclosure decision is unavailable.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "type": "about:blank",
+              "title": "Service Unavailable",
+              "status": 503,
+              "detail": "The request could not be completed."
+            }
+          }
+        }
+      }
+    }
+  }
+}
