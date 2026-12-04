@@ -346,4 +346,46 @@ describe('Controlled Retirement application with synthetic T_C authority', () =>
     expect(retirementBlocksOrdinaryPublic('active')).toBe(false);
     // "active" does not itself authorize public release: U02 remains separate.
   });
+
+  it.each(['missing', 'denied', 'unavailable'] as const)(
+    'rejects %s target resolution without a retirement write',
+    async (status) => {
+      const f = await fixture();
+      f.targets.loadLocked.mockResolvedValue({ status });
+      expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
+        status,
+      });
+      expect(f.writer.markRetired).not.toHaveBeenCalled();
+      expect(f.audit.append).not.toHaveBeenCalled();
+      expect(f.commits).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { meaningRevision: 0 },
+    { lifecycle: 'unknown' },
+    { claimId: { value: 'knowledge::synthetic/one' } },
+  ])('rejects malformed retirement target snapshots before writing: %p', async (bad) => {
+    const f = await fixture();
+    f.targets.loadLocked.mockResolvedValue({
+      status: 'current',
+      target: { ...f.subject, ...bad },
+    });
+    expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
+      status: 'unavailable',
+    });
+    expect(f.writer.markRetired).not.toHaveBeenCalled();
+    expect(f.audit.append).not.toHaveBeenCalled();
+    expect(f.commits).not.toHaveBeenCalled();
+  });
+
+  it('refuses a failed mandatory retirement writer without Audit or commit', async () => {
+    const f = await fixture();
+    f.writer.markRetired.mockRejectedValue(new Error('private persistence fault'));
+    expect(await f.app.execute(f.input, f.resolved.context)).toEqual({
+      status: 'unavailable',
+    });
+    expect(f.audit.append).not.toHaveBeenCalled();
+    expect(f.commits).not.toHaveBeenCalled();
+  });
 });
