@@ -3,9 +3,13 @@
 - **Status: ACCEPTED — TECHNICAL DIRECTION ONLY (E13, November 8, 2026).** Owner selected trusted identity adapter, opaque bearer credentials + revocable server-side sessions, scoped default-deny access and protected atomic audit. Provisioning details, operational grants and final M3 review remain pending.
 - **Originally proposed:** November 6, 2026
 - **Actual owner decision:** [E13 approved technical direction](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md) on November 8, 2026. Not Phase 2 Exit PASS or code authorization.
-- **Authority:** [E12 limited Phase 3 design authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md), design documentation only.
+- **Historical authority:** [E12 limited Phase 3 design authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md) originally covered design documentation only; later E17-A2 policy enabled assignment-aligned implementation.
 - **Internal inputs:** [D01–D16 and canonical 56-cell permission matrix](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [37 PA/56 PM acceptance specifications](../../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md), [15-group initial field inventory](../../analysis/domain/FIELD_CLASSIFICATION_INVENTORY.md), [API design](../api/REST_API_CONTRACT.md) and [security threat model](../SECURITY_ARCHITECTURE_AND_THREAT_MODEL.md).
 - **Requirements:** FR-021–026; BR-006/007/013/014; CON-005; NFR-007/011/012/013; UC-010/011/013/014/015; D09/D11/D13/D14/D15/D16.
+
+## Current implementation checkpoint — 2026-12-04
+
+The global `AuthenticationGuard` and opaque bearer-session validation are implemented for protected Village creation, update and candidate lookup. The protected use cases still enforce exact operation/type/object scope and atomic Audit requirements. There is no login/token-issuance or real principal/grant provisioning endpoint. Positive integration evidence uses synthetic test sessions/grants. Village list/detail remain fail-closed without an approved visibility provider. U01/U02/U04 and formal Phase 2/M3 acceptance remain unresolved. See the [runtime implementation status](../RUNTIME_IMPLEMENTATION_STATUS.md).
 
 ## 1. Mandatory Phase 2 policy (not reopened)
 
