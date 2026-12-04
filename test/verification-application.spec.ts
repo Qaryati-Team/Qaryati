@@ -383,7 +383,7 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
       status: 'current',
       villageId: f.input.villageId,
       target: { ...f.target, ...bad },
-    });
+    } as unknown as Awaited<ReturnType<typeof f.targets.loadLocked>>);
     expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
       status: 'unavailable',
     });
