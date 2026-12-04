@@ -370,4 +370,38 @@ describe('VER-01 scoped assessment application contract (synthetic adapters)', (
     });
     expect(getter).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { meaningRevision: Number.NaN },
+    { evidenceVersion: -1 },
+    { authorPrincipalId: '' },
+    { materialEditorPrincipalIds: [''] },
+    { materialEditorPrincipalIds: 'synthetic-principal' },
+  ])('rejects malformed trusted target snapshots before persisted writes: %p', async (bad) => {
+    const f = await fixture();
+    f.targets.loadLocked.mockResolvedValue({
+      status: 'current',
+      villageId: f.input.villageId,
+      target: { ...f.target, ...bad },
+    });
+    expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
+      status: 'unavailable',
+    });
+    expect(f.writer.append).not.toHaveBeenCalled();
+    expect(f.audit.append).not.toHaveBeenCalled();
+    expect(f.commits).not.toHaveBeenCalled();
+  });
+
+  it('rolls back after mandatory Audit if the original evidence decision is revoked', async () => {
+    const f = await fixture();
+    f.audit.append.mockImplementation(async () => {
+      f.evidence.recheck.mockResolvedValue(false);
+    });
+    expect(await f.app.assess(f.input, f.resolved.context)).toEqual({
+      status: 'denied',
+    });
+    expect(f.writer.append).toHaveBeenCalledTimes(1);
+    expect(f.audit.append).toHaveBeenCalledTimes(1);
+    expect(f.commits).not.toHaveBeenCalled();
+  });
 });
