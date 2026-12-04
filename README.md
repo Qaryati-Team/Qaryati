@@ -91,6 +91,10 @@ PERF-01 has a retained local synthetic k6 report with three baseline and three p
 - [ERD and data integrity](docs/architecture/DATABASE_ERD_AND_DATA_INTEGRITY.md) — full design proposal, with current migration coverage called out.
 - [Developer onboarding](docs/development/ONBOARDING.md) and [documentation index](docs/README.md).
 
+## Dependency security status
+
+The previous README recorded a dependency audit on 2026-11-12 with 29 findings (28 moderate, one low). That is a historical result, not a current vulnerability count. This documentation-only update did not run `npm audit`; re-run it against the current lockfile before final submission and record the exact date and lockfile commit. Do not assume the old findings are still open or already fixed.
+
 ## Delivery boundary
 
 Local Docker Compose and CI infrastructure are implemented; a production/cloud deployment has not been verified. API-Dog was selected, but a completed API-Dog import/workspace is not evidenced. U01 real grant appointments, U02 field-level publication approval, U04 source rights, U05 and formal final acceptance remain separate gates. Completing an Issue or merging a PR does not by itself establish full rubric completion.
