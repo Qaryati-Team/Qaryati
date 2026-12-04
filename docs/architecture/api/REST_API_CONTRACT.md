@@ -1,12 +1,12 @@
 # Phase 3 Step 3.4 — REST API Design and Contract Review
 
-- [Village creation](#21-implemented-post-apiv1villages) and [Village updates](#23-protected-village-updates) are implemented and verified with synthetic sessions and grants. [Village list and detail](#22-fail-closed-village-reads) remain fail-closed pending U02. The other 14 OpenAPI operations remain proposals and the overall contract remains under review.
+- **Current runtime checkpoint (main `ed2a744`, 2026-12-04):** Village creation and revision-safe update are implemented; list/detail controllers are registered but fail closed because `VILLAGE_READ_VISIBILITY` is not composed and fields remain `Unknown`; authenticated candidate lookup is implemented with an opt-in Nominatim provider. The other 14 OpenAPI operations are not registered and remain proposals.
 - **Date:** November 6, 2026
-- **E13 tool decision (November 8, 2026):** Project Owner explicitly selected **API-Dog** for documentation and approved the focused API-refinement direction M3-D10. The **exact 16-operation contract, schema fields and client credential flow remain PROPOSED**, and no API-Dog import or endpoint test has been performed. [E13 decision](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
-- The [OpenAPI 3.1 JSON draft](openapi-proposal.json) defines 14 path templates and 18 operations. It records the protected Village write contracts and retains candidate contracts for later review.
+- **E13 tool decision (November 8, 2026):** Project Owner explicitly selected **API-Dog** for documentation and approved the focused API-refinement direction M3-D10. The **full 19-operation OpenAPI draft, unimplemented schemas and client credential flow remain under review**, and no API-Dog import or endpoint test has been performed. [E13 decision](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
+- The [OpenAPI 3.1 JSON draft](openapi-proposal.json) defines 15 path templates and 19 operations after adding the registered candidate-lookup operation. It records the protected Village write contracts and retains candidate contracts for later review.
 - **Authority:** [E12 restricted Phase 3 design authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md), already human-merged as PR #10.
-- **Related designs:** [ADR-001](../adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [Component architecture](../COMPONENT_AND_MODULE_ARCHITECTURE.md), [ADR-002](../adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md), [proposed ERD](../DATABASE_ERD_AND_DATA_INTEGRITY.md); **all remain PROPOSED unless an actual adoption decision is separately recorded.**
-- **Domain authority:** [D01–D16](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [37 PA + 56 PM cases](../../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md), [15 UCs](../../analysis/USE_CASES.md). CON-004 mandates `/api/v1`; CON-008 requires **API-Dog or an agreed equivalent**—export/import tooling decision is still pending.
+- **Related designs:** [ADR-001/002/003](../adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md) record accepted technical directions only; [Component architecture](../COMPONENT_AND_MODULE_ARCHITECTURE.md) and the full [ERD](../DATABASE_ERD_AND_DATA_INTEGRITY.md) remain detailed design documents and do not imply that every logical module is registered.
+- **Domain authority:** [D01–D16](../../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [37 PA + 56 PM cases](../../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md), [15 UCs](../../analysis/USE_CASES.md). CON-004 mandates `/api/v1`; CON-008 requires **API-Dog or an agreed equivalent**. API-Dog was selected in E13, but an API-Dog import/workspace is not yet evidenced.
 
 ## 1. Architectural boundary and scope
 
@@ -14,7 +14,7 @@ This proposes REST contracts for the existing seven logical modules: village/geo
 
 **Critical constraints:** U01 actual scope/grant appointments are missing; U02 has no field-level public approval; U04 has no real-source rights clearance or accepted fully evidenced deferral; U05/full Phase 2 Exit remain incomplete. The Village routes use synthetic fixtures for positive verification. Privileged G/T_C paths and real-content imports remain blocked.
 
-An `R` cell in the canonical permission matrix denotes a potentially eligible public resource. Public list/detail responses require a narrowly approved D15 field-level projection and fail closed without one. Eligible public reads are anonymous. Protected `W/V/S/T_C/G` actions require independently authenticated and properly scoped authority. E13 selected opaque bearer credentials with revocable server-side sessions. The global `AuthenticationGuard` verifies these sessions for Village POST and PATCH. Token issuance, login, principal provisioning and real grants require further implementation and approval (U01). ADR-003 still decides the remaining auth flow details.
+An `R` cell in the canonical permission matrix denotes a potentially eligible public resource. Public list/detail responses require a narrowly approved D15 field-level projection and fail closed without one. Eligible public reads are anonymous. Protected `W/V/S/T_C/G` actions require independently authenticated and properly scoped authority. E13 selected opaque bearer credentials with revocable server-side sessions. The global `AuthenticationGuard` verifies these sessions for Village POST, PATCH and candidate lookup. Token issuance, login, principal provisioning and real grants require further implementation and approval (U01). ADR-003 still decides the remaining auth flow details.
 
 ## 2. Endpoint and permission matrix
 
@@ -26,6 +26,7 @@ Every path begins `/api/v1`. The table enumerates **all 18 operations in the Ope
 | POST | `/villages` | **IMPLEMENTED** ([§2.1](#21-implemented-post-apiv1villages)): `W` creation scope; D01/D02 identifiable context + name; D11 audit | UC-004 |
 | GET | `/villages/{villageId}` | [Fail-closed detail](#22-fail-closed-village-reads) by opaque Village ID | UC-002 |
 | PATCH | `/villages/{villageId}` | [Protected update](#23-protected-village-updates) with exact Village W, expected revision and atomic D11 audit | UC-005 |
+| POST | `/villages/candidate-lookup` | **IMPLEMENTED — OPT-IN PROVIDER** ([§2.4](#24-implemented-bounded-village-candidate-lookup)): authenticated Create Village W; public-place-only query; unverified Nominatim suggestions; no persistence | UC-009 |
 | GET | `/villages/{villageId}/population-observations` | All eligible independent history, conflicts and incomplete context | UC-003 |
 | POST | `/villages/{villageId}/population-observations` | `W`; D08 admission and duplicate/evidence rule; atomic audit | UC-006/012 |
 | GET | `/villages/{villageId}/population-observations/{observationId}` | Public-eligible single observation and permitted citations | UC-003 |
@@ -43,7 +44,7 @@ Every path begins `/api/v1`. The table enumerates **all 18 operations in the Ope
 
 The two citation-attachment routes remain **optional candidate hosts** rather than mandatory separate use cases. **M3-F02/F05 refinement (PROPOSED):** an attachment appends an immutable source-evidence event tied to the current content revision. It requires **both** `expectedRevision` and `expectedEvidenceVersion`, commits trusted actor/time and D11 protected audit atomically, and returns **201 Created** with an `EvidenceEventReceipt`. It does not mutate the claim's meaning or automatically re-verify/publish it. Stale meaning/evidence heads produce 409, with no successful partial write. The candidate details and alternate new-revision model still require actual owner/team approval; see [focused M3 contract refinement](../M3_CONTRACT_INTEGRITY_REFINEMENT.md).
 
-No standalone `/conflict-resolutions` or `/enrichment` route: UC-012 conflict/incompleteness stays inside authorized writes and UC-009 external enrichment stays inside a selected host operation. A future external API adapter must actually improve village information while containing failure, but provider, host and source rights are still unselected. No public registration, mandatory `/login`, broad user CRUD or unapproved admin route is implied by UC-010/015.
+No standalone `/conflict-resolutions` or `/enrichment` route: UC-012 conflict/incompleteness stays inside authorized writes and UC-009 external enrichment stays inside a selected host operation. The bounded external lookup is now implemented through OpenStreetMap Nominatim behind an opt-in provider. It returns unverified suggestions only and never persists or publishes them. U04 still governs any future source import, redistribution or public reuse. No public registration, mandatory `/login`, broad user CRUD or unapproved admin route is implied by UC-010/015.
 
 **Deferred interface candidates (not in the OpenAPI draft):** bounded `G` audit inspection and D14 scoped `S` access assignment could use API endpoints **or** an authorized operational procedure. Neither requires a standalone public API by policy and neither can execute without U01 real evidence. Their actual interface, recipient scopes and auth design belong to ADR-003.
 
@@ -196,6 +197,29 @@ This slice provides implementation evidence for Issue #27 using synthetic
 sessions and grants. U01/F04 provisioning, U02 public field eligibility,
 Phase 2 Exit and final M3 acceptance remain open.
 
+## 2.4 Implemented: bounded Village candidate lookup
+
+`POST /api/v1/villages/candidate-lookup` is registered by `VillageCandidateLookupController`. It requires an authenticated session and the exact Create Village Information / W / Village Information authority. The request must contain a query and `publicPlaceOnly: true`; the server normalizes and bounds the query before the external call.
+
+| Field | Contract |
+|---|---|
+| Request | `{ "query": "Burqah, Nablus", "publicPlaceOnly": true }` |
+| Success | HTTP `200`, provider identity, OpenStreetMap attribution, `verification: "unverified"`, and up to five candidates. The list may be empty. |
+| Candidate | Display name and OpenStreetMap object reference; coordinates only when the provider returns valid coordinates. |
+| Cache | `Cache-Control: no-store` on the HTTP response. |
+
+| Status | Meaning |
+|---|---|
+| `200` | Candidate list, possibly empty. |
+| `400` | Invalid query or `publicPlaceOnly` is not true. |
+| `401` | Missing or invalid bearer session. |
+| `403` | Exact Village creation W authority denied. |
+| `429` | Local request gate or provider rate limit. |
+| `503` | Provider disabled, authorization recheck unavailable, timeout, malformed response or other provider failure. |
+
+`VILLAGE_NOMINATIM_ENABLED` defaults to `false`; `VILLAGE_NOMINATIM_BASE_URL` accepts HTTPS only. The provider enforces a three-second timeout, at most one request start per second, one in-flight request, a ten-minute in-memory cache capped at 128 entries, at most five candidates, and a 64 KiB response limit. It rejects redirects, honors a valid `Retry-After` on provider 429 and does not retry. Automated tests use stubs; the separate single-request live INT-01 demonstration returned HTTP 200 in 494 ms with an empty candidate list.
+
+The route is a contributor aid, not a Village write operation. It does not save coordinates, create a Village, append a Citation, create Audit evidence, verify a candidate or publish external data. Any later import/republication remains subject to U04 and public disclosure to U02/D15. See the [external integration design](../EXTERNAL_API_INTEGRATION_DESIGN.md) and [INT-01 evidence](../INT01_LIVE_INTEGRATION_EVIDENCE.md).
 ## 3. Request and response schemas
 
 The [OpenAPI schema catalog](openapi-proposal.json) is the machine-readable starting point. All field names/types below are **technical candidates**. Real public field eligibility, including the use of external/public village identifiers, requires U02 authority.
