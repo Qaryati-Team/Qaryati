@@ -1,3 +1,6 @@
+import { createCourseworkPopulationHistory } from '../demo/population-history';
+import { PublicEligibility } from '../src/modules/identity/application/public-eligibility';
+import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { ConnectionIsNotSetError, DataSource } from 'typeorm';
@@ -868,6 +871,113 @@ describe('Population PostgreSQL persistence (POP-02)', () => {
       await new PopulationInitialRevision1800000000000().up(queryRunner);
     });
   }
+
+  it(
+    'projects only approved coursework Population fields from the exact revision and persisted Source',
+    async () => {
+      await inIsolatedSchema('coursework_history', async (source) => {
+        const village = 'final01-demo-orchard';
+        await insertVillage(source, village);
+        await applyRevisionMigration(source);
+        await source.transaction(async ({ queryRunner }) => {
+          if (!queryRunner)
+            throw new Error('Expected a migration transaction.');
+          await new ProtectedSources1795110000000().up(queryRunner);
+        });
+        const title = 'Fictional Coursework Population Register';
+        const sourceId = 'final01-demo-population-source';
+        await source.query(
+          `INSERT INTO information_source (id, origin_type, origin_context, title)
+           VALUES ($1, 'publication', 'private context', $2)`,
+          [sourceId, title],
+        );
+        await source.query(
+          `INSERT INTO population_observation (
+             id, village_id, population_count, reference_period_state, reference_period_value,
+             reference_period_precision, source_state, source_reference, citation_context, contextual_evidence
+           ) VALUES
+             ('final01-demo-population-2024', $1, 1350, 'known', '2024-05-16', 'day', 'traceable', $2, 'private locator', 'sufficient'),
+             ('final01-demo-population-2020', $1, 1200, 'known', '2020', 'year', 'traceable', $2, 'private locator', 'sufficient'),
+             ('outside-demo-allowlist', $1, 9999, 'known', '2024', 'year', 'traceable', $2, 'private locator', 'sufficient')`,
+          [village, sourceId],
+        );
+        const fields = new PublicEligibility({
+          classify: async () => 'Public',
+        });
+        const history = createCourseworkPopulationHistory(source, fields);
+        const result = await history.execute(village);
+        expect(result.status).toBe('found');
+        if (result.status !== 'found')
+          throw new Error('Expected eligible demo history.');
+        expect(result.items).toEqual([
+          {
+            populationCount: '1200',
+            referencePeriod: expect.objectContaining({
+              value: '2020',
+              precision: 'year',
+            }),
+            sourceAttribution: { title },
+          },
+          {
+            populationCount: '1350',
+            referencePeriod: expect.objectContaining({
+              value: '2024-05-16',
+              precision: 'day',
+            }),
+            sourceAttribution: { title },
+          },
+        ]);
+        expect(JSON.stringify(result)).not.toMatch(
+          /private context|private locator|final01-demo-population-source/,
+        );
+        const deniedFields = new PublicEligibility({
+          classify: async (_type, field) =>
+            field === 'sourceAttribution.title' ? 'Unknown' : 'Public',
+        });
+        await expect(
+          createCourseworkPopulationHistory(source, deniedFields).execute(
+            village,
+          ),
+        ).resolves.toEqual({ status: 'unavailable' });
+
+        const rollback = new Error('Rollback the simulated broken evidence.');
+        await expect(
+          source.transaction(async (manager) => {
+            await manager.query(
+              'ALTER TABLE information_source DISABLE TRIGGER trg_source_immutable',
+            );
+            await manager.query(
+              'UPDATE information_source SET title = $1 WHERE id = $2',
+              ['Unapproved title', sourceId],
+            );
+            await expect(
+              createCourseworkPopulationHistory(manager, fields).execute(
+                village,
+              ),
+            ).resolves.toEqual({ status: 'unavailable' });
+            await manager.query(
+              'UPDATE information_source SET title = $1 WHERE id = $2',
+              [title, sourceId],
+            );
+            await manager.query(
+              'ALTER TABLE population_revision_head DISABLE TRIGGER trg_population_revision_immutable',
+            );
+            await manager.query(
+              "DELETE FROM population_revision_head WHERE observation_id = 'final01-demo-population-2024'",
+            );
+            await expect(
+              createCourseworkPopulationHistory(manager, fields).execute(
+                village,
+              ),
+            ).resolves.toEqual({ status: 'unavailable' });
+            throw rollback;
+          }),
+        ).rejects.toBe(rollback);
+        await expect(history.execute(village)).resolves.toEqual(result);
+      });
+    },
+    sharedTestTimeout(VILLAGE_INSERT_STATEMENTS + 32),
+  );
 
   it(
     'backfills exact Revision 1 meaning and its head from the original observation',

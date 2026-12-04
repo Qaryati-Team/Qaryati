@@ -7,6 +7,10 @@ import { DataSource, type DataSourceOptions } from 'typeorm';
 import { configureApp } from '../src/config/configure-app';
 import { validateEnvironment } from '../src/config/environment';
 import { databaseOptions } from '../src/database/database-options';
+import { PopulationInitialRevision1800000000000 } from '../src/modules/population/infrastructure/persistence';
+import { ProtectedSources1795110000000 } from '../src/modules/sources/infrastructure/persistence/protected-source.migration';
+import { ProtectedSourceEntity } from '../src/modules/sources/infrastructure/persistence/source.entity';
+import { CourseworkPopulationHistoryModule } from './population-history';
 import { provisionDemo } from './provision';
 import { CourseworkVisibilityModule } from './visibility';
 
@@ -47,7 +51,13 @@ async function run(): Promise<void> {
 
   if (action === 'serve') {
     const { AppModule } = await import('../src/app.module');
-    @Module({ imports: [AppModule, CourseworkVisibilityModule] })
+    @Module({
+      imports: [
+        AppModule,
+        CourseworkVisibilityModule,
+        CourseworkPopulationHistoryModule,
+      ],
+    })
     class CourseworkModule {}
 
     const app = await NestFactory.create<NestExpressApplication>(
@@ -66,9 +76,16 @@ async function run(): Promise<void> {
     return;
   }
 
-  const source = await new DataSource(
-    databaseOptions(config) as DataSourceOptions,
-  ).initialize();
+  const base = databaseOptions(config) as DataSourceOptions;
+  const source = await new DataSource({
+    ...base,
+    entities: [...Object.values(base.entities ?? {}), ProtectedSourceEntity],
+    migrations: [
+      ...Object.values(base.migrations ?? {}),
+      ProtectedSources1795110000000,
+      PopulationInitialRevision1800000000000,
+    ],
+  }).initialize();
   try {
     await requireDemoDatabase(source);
     if (action === 'migrate') {

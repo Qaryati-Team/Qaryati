@@ -19,6 +19,7 @@ import {
   VillageNameRole,
 } from '../src/modules/village/domain';
 import { TypeOrmVillageRepository } from '../src/modules/village/infrastructure/persistence';
+import { seedCourseworkPopulation } from './population-history';
 import { DEMO_VILLAGES, EDITABLE_VILLAGE_ID } from './visibility';
 
 const contributorId = 'f1000000-0000-4000-8000-000000000001';
@@ -70,6 +71,8 @@ export async function provisionDemo(source: DataSource) {
         );
       }
     }
+
+    await seedCourseworkPopulation(work, manager, transaction);
 
     const now = await store.now(transaction);
     const grant = {
