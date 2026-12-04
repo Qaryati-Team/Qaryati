@@ -2,17 +2,13 @@
 
 **Verified:** 2026-12-04
 **Repository:** Qaryati-Team/Qaryati
-**Application-code baseline:** `12da2e57c18583d1695eae9570a0dd794363e951` (merge commit for PR #174; this documentation synchronization is subsequent and does not change application code)
-
-This document is the current implementation/runtime checkpoint. Older Phase 3 design records remain useful as decision history, but statements such as “not implemented” or “not authorized under E12” must be read in their dated historical context. Issue #27 is closed for the bounded university coursework delivery; that Project Lead decision does not claim operational readiness, public-disclosure approval, production deployment or an instructor-issued grade.
+**FINAL-01 integration base:** `6c6eccd`, including merged PRs [#179](https://github.com/Qaryati-Team/Qaryati/pull/179), [#180](https://github.com/Qaryati-Team/Qaryati/pull/180), [#181](https://github.com/Qaryati-Team/Qaryati/pull/181), and [#182](https://github.com/Qaryati-Team/Qaryati/pull/182). See the [local verification record](../development/IDENTITY_ACCESS.md#final-01-verification) for tested code and environment.
 
 ## 1. Runtime composition
 
-The current NestJS application is a modular monolith. `AppModule` composes configuration and TypeORM infrastructure, `IdentityModule`, and `VillageIntegrationModule.register([AuditModule])`. `HealthController` is registered at the application boundary. The Village integration module registers the create, read, update, and candidate-lookup HTTP controllers.
+The NestJS modular monolith shares the health, Identity, Village and Audit base through `ApplicationRuntimeModule`. The standard `AppModule` uses the base database configuration.
 
-The opt-in [FINAL-01 coursework Compose project](../development/IDENTITY_ACCESS.md#final-01-local-coursework-demo) adds synthetic session provisioning and exact Village fixture visibility over the same HTTP stack. The route table below describes the standard composition. The demo enables Village list/detail for two fictional records and supports scoped Village creation and editing. The demo implements Village search, exact name filtering, deterministic sorting and bounded pagination over the approved current/common names. The demo also serves authenticated Population History with the two fictional observations and their approved Source title. Knowledge and standalone Sources routes still need integration.
-
-`AppModule` does **not** register a Population HTTP module, Sources, Knowledge, or Verification runtime modules. Their domain/application/persistence code and tests must not be described as operational HTTP capabilities merely because files or migrations exist.
+The opt-in [FINAL-01 coursework Compose project](../development/IDENTITY_ACCESS.md#final-01-local-coursework-demo) composes the existing Population History, Knowledge create/read/revise and Citation adapters, then adds the assessment and retirement controllers backed by the existing application and PostgreSQL participants. It uses the same trusted session, exact scoped policy, and transaction ownership across modules. Synthetic eligibility, grants and Source-use decisions live in the coursework composition and operate only on its fictional data.
 
 ## 2. Registered HTTP surface
 
@@ -25,38 +21,29 @@ The opt-in [FINAL-01 coursework Compose project](../development/IDENTITY_ACCESS.
 | `PATCH /api/v1/villages/{villageId}` | Implemented, protected | Requires an authenticated, exact Village-scoped Edit Village / Geography / Economy W grant. Uses `expectedRevision`; material updates append the next revision and `VillageUpdated` audit in the same transaction. |
 | `POST /api/v1/villages/candidate-lookup` | Implemented, protected, provider opt-in | Requires an authenticated principal with the exact Village-creation W authority and `publicPlaceOnly: true`. Nominatim is disabled by default. Results are unverified suggestions and are never persisted as Village data. |
 
-### Read-route fail-closed reason
+### Coursework routes and Village visibility
 
-The Village read controller is registered, but `VillageIntegrationModule` only treats `VILLAGE_READ_VISIBILITY` as an optional injection. `AppModule` does not supply it. In addition, `IdentityModule` constructs `PublicEligibility` with `UnclassifiedFields`, which classifies fields as `Unknown`. This is an intentional fail-closed state, not evidence that public Village reads are ready. The current response must remain unavailable until an approved U02/D15 visibility adapter and applicable U04 rights checks are composed and tested.
+| Method and path | Demonstrated composition |
+|---|---|
+| `GET /api/v1/villages` and `GET /api/v1/villages/{villageId}` | Two eligible fictional records by exact ID and current/common name. List supports substring search, exact name filter, deterministic ordering and bounded pagination. The normal app keeps the route fail-closed. |
+| `GET /api/v1/villages/{villageId}/population-observations` | Authenticated Population History with exact counts, reference periods and approved Source titles where applicable. |
+| `GET /api/v1/villages/{villageId}/knowledge-claims` and `GET .../knowledge-claims/{claimId}` | Authenticated eligible current claims, with approved Source projection. Retired claims are excluded before paging and from detail. |
+| `POST /api/v1/villages/{villageId}/knowledge-claims`, `POST .../{claimId}/revisions` and `POST .../{claimId}/citations` | Protected creation, immutable successor revision and exact-revision Citation attachment with required Audit. |
+| `POST /api/v1/assessments` and `POST /api/v1/retirements` | Protected independent assessment and controlled retirement of the authorized fixture claims, with current-revision checks and typed Audit. |
 
-### Population runtime boundary
+The standard Village read composition omits `VILLAGE_READ_VISIBILITY` and supplies `UnclassifiedFields`. Required eligibility is unavailable and causes a sanitized 503. The coursework host provides allowlisted ID and name pairs. Coordinates, affiliation, historical names, protected Source details, and private Audit are outside the public Village projection.
 
-Population domain rules, observation persistence, immutable revisions and the seven-migration application database configuration are present. The standard `AppModule` leaves Population HTTP unregistered. The opt-in coursework demo mounts the authenticated [Population History collection](api/REST_API_CONTRACT.md#25-authenticated-coursework-population-history). It reads the approved immutable revisions via their persisted heads and releases only a verified fictional Source title. The demo explicitly applies the existing protected Source and initial revision migrations. The correction implementation is now merged across PRs #171–#174: host foundation, trusted post-stage recognition, correction-specific Source-use participation, exact-revision Citation and exact-revision D11 correction Audit. These are backend/domain capabilities with isolated test evidence, not live HTTP capabilities. The POP-REV migrations `1800010000000`, `1800020000000` and `1800030000000` remain opt-in/unregistered. Issue #27 was closed on 2026-12-04 for the bounded university coursework scope; do not interpret that closeout as runtime activation or Population History API readiness.
+The Population correction chain merged in PRs #171–#174 has isolated application and PostgreSQL evidence. Population write, correction, detail, and standalone Source CRUD endpoints remain outside the registered routes. [Implemented REST/OpenAPI](api/REST_API_CONTRACT.md#26-coursework-knowledge-exact-revision-citation-and-lifecycle) · [Population correction evidence](../development/ISSUE_27_COURSEWORK_CLOSEOUT.md).
 
 ## 3. Authentication, authorization and disclosure
 
-- A global `AuthenticationGuard` validates opaque bearer sessions for protected Village operations.
-- Village creation, update and candidate lookup each perform operation-specific authorization; authentication alone is not authorization.
-- There is no public login, token issuance, refresh, principal provisioning, or operational grant-administration endpoint.
-- Available positive HTTP/integration evidence uses explicitly provisioned synthetic test principals and grants. It does not establish real user provisioning or operational appointments.
-- U01 real grant/appointment evidence remains unresolved. U02 field-level public disclosure approval remains unresolved. U04 real-source rights/import/republication clearance remains unresolved.
-- The anonymous Village list/detail routes stay fail-closed as described above. Candidate lookup does not persist or publish provider data.
+The global guard authenticates opaque server-side sessions. Protected writers use exact operation, information type and resource scope inside the transaction. Distinct synthetic actors demonstrate contributor rights, independent verification and controlled retirement. The demo uses a private local seed command, short-lived digested sessions and restricted transactions. Its UI-independent API exposes neither credential issuance nor Audit inspection. Verification requires a different actor from the original author and material editors. Missing eligibility or Source-use evidence prevents disclosure or admission.
+
+Operational appointments (U01), public field classification (U02), real Source rights (U04), and formal review (U05) remain separate. [IAM and demo guide](../development/IDENTITY_ACCESS.md#final-01-local-coursework-demo).
 
 ## 4. Persistence and migrations
 
-The runtime uses PostgreSQL with TypeORM. The current entity groups are Identity, Village, Audit, and Population. `DATABASE_MIGRATIONS` registers seven migrations in order:
-
-1. `IdentityAccess1794740000000`
-2. `VillagePersistence1794750000000`
-3. `VillageNameRoleIntegrity1794760000000`
-4. `AuditVillageCreated1794770000000`
-5. `PopulationObservationPersistence1794780000000`
-6. `VillageRevision1795800000000`
-7. `VillageUpdatedAudit1795810000000`
-
-The separate POP-REV correction migration chain (`1800010000000` → `1800020000000` → `1800030000000`) is retained as opt-in/unregistered work and is not part of `DATABASE_MIGRATIONS`. It was exercised only in isolated PostgreSQL acceptance tests; it is not automatically applied by the application.
-
-TypeORM has `synchronize: false` and `migrationsRun: false`; migrations are explicit, not applied automatically at application startup. The full proposed ERD is not the current physical schema: Sources, Knowledge/Citations, and Verification persistence are not registered in this runtime migration/entity set.
+The standard runtime explicitly applies seven Identity, Village, Population observation and Audit migrations. The coursework configuration adds the protected Source, Knowledge, Citation, assessment, retirement, current meaning, typed Audit and initial Population revision migrations, plus an isolated synthetic Village location table. TypeORM uses `synchronize: false` and `migrationsRun: false`. Migration, seed, and serve commands all select the same coursework configuration and verify database identity. [Actual ERD and ordered migration inventory](DATABASE_ERD_AND_DATA_INTEGRITY.md#implemented-postgresql-schema).
 
 ## 5. External API integration — Nominatim
 
@@ -88,13 +75,13 @@ The detailed report is [perf/k6/BASELINE.md](../../perf/k6/BASELINE.md). It reco
 
 The measured optimization combined the two PostgreSQL transaction-setting statements into one, reducing serial database commands per read from six to five. The read averages and p95 improved in the recorded trials. The write path's average latency worsened, p95 improved slightly, and throughput fell; the report says the cause of that write-latency difference is undetermined. Do not describe PERF-01 as an improvement across all workloads.
 
-**Measurement limitation:** these are historical local synthetic measurements against the exact tested commits and fixture documented in `BASELINE.md`, not a benchmark of the application-code baseline reviewed at `12da2e57` or a production deployment. The read workload used a test-only visibility fixture; Nominatim was disabled. Database scaling and maximum throughput were not measured.
+**Measurement limitation:** the exact historical commits, test-only read visibility and workload are recorded in the benchmark report. The FINAL-01 read check exercised the query controls and Village detail against the actual coursework stack. It passed all 120 requests at 7.46 ms average, 13.19 ms p95, and 7.73 requests/s. Its fixture, query and concurrency differ from the historical workload. Historical write metrics cover the earlier authenticated Village creation workload. Nominatim was disabled and database capacity remains unevaluated. [FINAL-01 read check](../../perf/k6/BASELINE.md#final-01-coursework-read-check).
 
 ## 7. Local deployment and CI
 
 `docker-compose.yml` provides a local API + PostgreSQL 18 topology. Both published host ports bind to loopback; PostgreSQL uses a named volume; the API waits for database health and exposes the health endpoint for its container check. The setup is for local development and CI, not a verified public/production deployment. There is no verified cloud deployment, public hostname, production TLS/edge configuration, or production operations runbook.
 
-The CI workflow defines a quality job (typecheck, build, lint, formatting, Jest) and a PostgreSQL 18 integration job. Test claims must always be tied to the exact PR head/run; this documentation task did not rerun application tests or claim a new current-main CI result.
+CI exercises quality checks and PostgreSQL integration. The coursework project has no published database port, exposes its API on loopback, and uses its own restricted database role and disposable volume. [Local commands and actual verification](../development/IDENTITY_ACCESS.md#final-01-verification).
 
 ## 8. Documentation and remaining acceptance gaps
 
@@ -102,8 +89,8 @@ The CI workflow defines a quality job (typecheck, build, lint, formatting, Jest)
 - The correction path has hosted isolated PostgreSQL evidence: [run #47299108548](https://github.com/Qaryati-Team/Qaryati/actions/runs/47299108548), restricted job [#144926996937](https://github.com/Qaryati-Team/Qaryati/actions/runs/47299108548/job/144926996937), Citation 12/12 and composed D11 16/16 (28/28, zero skips). The test Source-use provider is synthetic.
 
 - ADR-001/002/003 record accepted technical directions, not full M3/Phase 2 acceptance.
-- The complete conceptual/physical ERD remains a proposal; only the current Identity/Village/Audit/Population subset is represented in runtime entities and migrations.
-- The REST/OpenAPI draft describes proposed future operations as well as current routes. API-Dog was selected as the documentation tool, but an API-Dog import/workspace and full final contract acceptance are not evidenced here.
+- The [implemented ERD](DATABASE_ERD_AND_DATA_INTEGRITY.md#implemented-postgresql-schema) covers the actual standard and coursework schema. Later sections of that document preserve the Phase 3 design proposal.
+- [Implemented OpenAPI](api/openapi-coursework.json) and [API-Dog import instructions](api/REST_API_CONTRACT.md#import-the-implemented-api-into-api-dog) cover current routes. Authenticated workspace import remains pending.
 - The local Docker Compose path is implemented; production deployment remains unverified.
 - PERF-01 has measured read and authenticated write evidence, but the write results are mixed and should be presented honestly.
 - U01, U02, U04 and U05/formal acceptance gates remain distinct from code/test completion.
@@ -114,7 +101,7 @@ The CI workflow defines a quality job (typecheck, build, lint, formatting, Jest)
 
 - [Root README](../../README.md)
 - [REST API contract](api/REST_API_CONTRACT.md)
-- [OpenAPI draft](api/openapi-proposal.json)
+- [Implemented OpenAPI](api/openapi-coursework.json) and [historical proposal](api/openapi-proposal.json)
 - [Population REST readiness](../development/POPULATION_REST_API_READINESS.md)
 - [Identity and Access implementation](../development/IDENTITY_ACCESS.md)
 - [Performance plan and evidence](VERIFICATION_AND_PERFORMANCE_PLAN.md)

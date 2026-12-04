@@ -113,3 +113,28 @@ API CPU rose from 3.12–4.16 seconds per baseline trial to 3.89–4.44 seconds 
 - Node harness checks passed 11/11. The full Jest suite passed 1,942/1,942 across 54 suites in the loopback-only namespace. An initial sandboxed attempt was blocked by local socket and child-process permissions.
 - The live PostgreSQL Village read and protected HTTP suites passed 35/35 on `3c60b80baff0f75ed43bd23c6d96de7a01637e38`, including actual transaction mode checks, concurrent visibility, and atomic `VillageCreated` persistence.
 - Typecheck, production build, lint, formatting and Git whitespace checks passed.
+
+## FINAL-01 coursework read check
+
+On December 4, 2026, k6 1.8.1 measured the isolated Docker coursework runtime
+at `44a43eebbceaa225ef57c7cf1cd6b1c8559ccce0` on Linux x86-64 with
+Node 24 and PostgreSQL 18.7. Two constant VUs ran one 15-second trial after a
+five-second warm-up. Each iteration requested
+`GET /api/v1/villages?q=orch&name=Demo%20Orchard&sort=-name&limit=1` and
+`GET /api/v1/villages/final01-demo-orchard`, in that order, then slept for
+0.5 seconds. The existing `read-response.mjs` checks verified the eligible
+Village and exact projected fields in both responses. Redirects and Nominatim
+were disabled. Persisted domain and Audit snapshots matched before and after.
+
+| Requests and checks | Average latency | p95 latency | Requests/s | Error rate |
+| ---: | ---: | ---: | ---: | ---: |
+| 120/120 | 7.46 ms | 13.19 ms | 7.73 | 0% |
+
+The two eligible fixtures and pacing limit what this short trial can show.
+The historical unfiltered read workload measured a reduction from six to five
+database commands per request after combining transaction settings. The short
+FINAL-01 query trial uses different data, query parameters and concurrency,
+so its latency cannot establish a before/after improvement. This integration
+leaves the Village create handler and its Audit write path intact. The
+historical authenticated write measurements and their mixed results above
+remain the write evidence. No capacity claim follows from either workload.

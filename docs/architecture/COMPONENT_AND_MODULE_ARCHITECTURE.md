@@ -1,11 +1,32 @@
 # Phase 3 — Component and Module Architecture
 
-- **Status:** E13 architecture direction accepted; runtime implementation is partial. The current `AppModule` composes Identity, Village and Audit; Population HTTP, Sources, Knowledge and Verification are not registered. Detailed cross-module contracts and final M3 acceptance remain open. [E13](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
+- **Status:** E13 architecture direction accepted. The standard and isolated coursework compositions are shown below. Detailed design records preserve the Phase 3 decision history. [Runtime checkpoint](RUNTIME_IMPLEMENTATION_STATUS.md).
 - **Date:** November 6, 2026
 - **Scope:** Design documentation permitted under [E12](../planning/PHASE_3_DESIGN_AUTHORIZATION.md), merged in [PR #10](https://github.com/Qaryati-Team/Qaryati/pull/10).
 - **Preceding decision:** [ADR-001 — Architecture and Framework](adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md) is ACCEPTED at technical-direction level only; it does not claim every logical module is implemented.
 - **Source of domain truth:** [D01–D16](../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [Domain Model](../analysis/domain/DOMAIN_MODEL.md), [Relationships/DI](../analysis/domain/DOMAIN_RELATIONSHIPS.md), [15 Use Cases](../analysis/USE_CASES.md) and [37 PA + 56 PM specifications](../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md).
 - **Historical scope note:** E12 originally permitted design documentation only. Later E17-A2 authorization superseded that implementation restriction for assignment-aligned work. It did not waive U01/U02/U04/U05, security controls, or human-only merge policy.
+
+## Implemented runtime and dependency boundaries
+
+`AppModule` and the coursework root reuse `ApplicationRuntimeModule` for the NestJS application, readiness, Identity, Village, and Village Audit. The coursework root selects the expanded PostgreSQL migrations and composes the domain adapters below in the same process.
+
+```mermaid
+flowchart LR
+    Client["Local API client"] --> HTTP["NestJS HTTP, validation, and global auth guard"]
+    HTTP --> Core["Health and Village use cases"]
+    HTTP --> Demo["Coursework-only Population, Knowledge, assessment and retirement"]
+    Core --> Policy["Identity session and scoped policy"]
+    Demo --> Policy
+    Demo --> Evidence["Current meaning, Sources, Citation and eligibility ports"]
+    Core --> Work["Shared UnitOfWork and required Audit"]
+    Demo --> Work
+    Work --> DB[("PostgreSQL")]
+    Evidence --> DB
+    Core --> External["Optional Nominatim provider"]
+```
+
+Controllers map DTOs and safe errors. Application handlers check policy and domain invariants and own transaction completion. Infrastructure participants resolve protected evidence and append typed Audit in that same transaction. Public Village reads allow only approved fixture names before applying list controls. Protected Knowledge views apply Village and claim eligibility and exclude retired records before pagination. The coursework root supplies fixture decisions and local sessions. Standard assembly supplies the default-deny behavior when operational decisions are unavailable. [Runtime and API matrix](RUNTIME_IMPLEMENTATION_STATUS.md) · [Persistence and consistency](adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md).
 
 ## 1. Architectural intent
 

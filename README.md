@@ -36,15 +36,11 @@ All routes use the `/api/v1` prefix.
 | PATCH | `/villages/{villageId}` | Protected revision-safe update with atomic `VillageUpdated` audit. |
 | POST | `/villages/candidate-lookup` | Protected, bounded public-place candidate lookup; Nominatim is opt-in and disabled by default. |
 
-Population History HTTP, Knowledge, Sources/Citations, and Verification routes are **not registered in `AppModule`**. Population domain and persistence code include immutable revisions and the bounded correction flow. PR #171 established the correction-host foundation; PR #172 added trusted post-stage recognition; PR #173 added correction-specific Source-use participation and exact-revision Citation; PR #174 added exact-revision D11 correction Audit. These implementations are merged, but the correction path and its migrations remain opt-in/unregistered; they are not live HTTP capabilities.
+## Local coursework demonstration
 
-**Issue #27 coursework closeout:** the Project Lead closed Issue #27 on 2026-12-04 as complete for the bounded university assignment scope. The composed correction evidence is 28/28 on isolated PostgreSQL 18 (Citation 12/12; D11 16/16), using a synthetic Source-use decision provider. This is not an instructor-issued grade or operational-readiness claim; U02/U04 remain restricted. See the [coursework closeout record](docs/development/ISSUE_27_COURSEWORK_CLOSEOUT.md).
+The isolated coursework Compose project adds synthetic bearer sessions, Village search/filter/sort/pagination, authenticated Population History, attributed Knowledge reads and writes, exact-revision Citations, independent verification, and controlled retirement. It reuses the standard Village write operations. Its eligibility, Source-use decisions, and credentials apply to the fictional fixtures only. [Start the demo and run the end-to-end smoke test](docs/development/IDENTITY_ACCESS.md#final-01-local-coursework-demo).
 
-## Authentication and data disclosure
-
-Protected Village operations require a valid opaque bearer session and the exact operation/type/object scope. The repository does not provide public login, token issuance, principal provisioning, or real operational grant provisioning. Existing positive integration evidence uses explicitly provisioned synthetic test principals/grants.
-
-The standard runtime keeps Village list/detail fail-closed. The [FINAL-01 local demo](docs/development/IDENTITY_ACCESS.md#final-01-local-coursework-demo) uses a separate Docker Compose project with synthetic opaque sessions, scoped Village creation and editing, and a two-record disclosure allowlist. The demo supports Village search, exact name filtering, deterministic sorting and pagination. See the [Village list controls](docs/architecture/api/REST_API_CONTRACT.md#4-listfiltersortpagination-contract). Operational publication requires verified U02/D15 eligibility and applicable U04 rights.
+Protected operations use an opaque bearer session and the exact authority required by the operation and resource. The standard runtime leaves Population and Knowledge HTTP and the assessment and retirement routes unregistered. It serves the Village read routes fail-closed while operational publication decisions are unavailable.
 
 ## External API lookup
 
@@ -59,7 +55,7 @@ The provider uses a three-second timeout, a one-request-per-second gate, one in-
 
 ## Database and migrations
 
-The runtime uses PostgreSQL and TypeORM with seven explicitly registered migrations covering Identity, Village, Audit, Population observations and Village revisions/audit. `synchronize` and `migrationsRun` are both disabled. The complete proposed ERD includes future Sources, Knowledge/Citations and Verification areas that are not part of the current runtime schema.
+The standard runtime uses PostgreSQL and TypeORM with seven explicit migrations. The coursework project also applies the required Source, Knowledge, Citation, assessment, retirement, Audit, initial Population revision, and fictional Village location migrations. Both configurations keep `synchronize` and `migrationsRun` disabled. [Actual schema and migration inventory](docs/architecture/DATABASE_ERD_AND_DATA_INTEGRITY.md#implemented-postgresql-schema).
 
 ## Develop and test
 
@@ -88,9 +84,9 @@ PERF-01 has a retained local synthetic k6 report with three baseline and three p
 ## Engineering documentation
 
 - [Runtime implementation status](docs/architecture/RUNTIME_IMPLEMENTATION_STATUS.md) — authoritative current route, persistence, security, provider and performance checkpoint.
-- [REST API contract](docs/architecture/api/REST_API_CONTRACT.md) and [OpenAPI draft](docs/architecture/api/openapi-proposal.json) — implemented boundaries versus proposals.
+- [REST contract](docs/architecture/api/REST_API_CONTRACT.md), [import-ready coursework OpenAPI](docs/architecture/api/openapi-coursework.json), and [Phase 3 proposal](docs/architecture/api/openapi-proposal.json).
 - [ADR-001](docs/architecture/adr/ADR-001-BACKEND-ARCHITECTURE-AND-FRAMEWORK.md), [ADR-002](docs/architecture/adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md), [ADR-003](docs/architecture/adr/ADR-003-AUTHENTICATION-AUTHORIZATION-AND-AUDIT.md) — accepted technical directions and their remaining gates.
-- [ERD and data integrity](docs/architecture/DATABASE_ERD_AND_DATA_INTEGRITY.md) — full design proposal, with current migration coverage called out.
+- [Architecture and module boundaries](docs/architecture/COMPONENT_AND_MODULE_ARCHITECTURE.md), [actual ERD and data integrity](docs/architecture/DATABASE_ERD_AND_DATA_INTEGRITY.md#implemented-postgresql-schema), and [assignment traceability](docs/requirements/REQUIREMENTS_TRACEABILITY.md#final-coursework-coverage).
 - [Developer onboarding](docs/development/ONBOARDING.md), [documentation index](docs/README.md), and [Issue #27 coursework closeout](docs/development/ISSUE_27_COURSEWORK_CLOSEOUT.md).
 
 ## Dependency security status
@@ -99,6 +95,6 @@ The FINAL-01 [dependency audit](docs/development/IDENTITY_ACCESS.md#final-01-dep
 
 ## Delivery boundary
 
-Local Docker Compose and CI infrastructure are implemented; a production/cloud deployment has not been verified. API-Dog was selected, but a completed API-Dog import/workspace is not evidenced. Issue #27 is closed only for the bounded university coursework delivery; this does not clear U01 real grant appointments, U02 field-level publication approval, U04 source rights, U05 or operational deployment. It is not an instructor-issued grade or a production-readiness claim.
+The demo targets local Docker Compose. Operational grant appointments (U01), field disclosure approval (U02), real Source rights (U04), and formal review (U05) remain separate decisions. The actual OpenAPI is ready for local API-Dog import. Workspace import and instructor acceptance are pending. [API-Dog instructions](docs/architecture/api/REST_API_CONTRACT.md#import-the-implemented-api-into-api-dog) · [Issue #178](https://github.com/Qaryati-Team/Qaryati/issues/178).
 
 Follow [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Use a dedicated branch and PR for every change; an authorized human admin performs merges.

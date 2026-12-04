@@ -1,11 +1,88 @@
-# Phase 3 — Proposed Relational ERD and Data Integrity Design
+# PostgreSQL schema, data integrity and Phase 3 design
 
-- **Status:** The full ERD remains a design proposal; a partial PostgreSQL/TypeORM schema and explicit migrations are implemented for Identity, Village, Audit and Population.
-- **E13 approved technical direction (November 8, 2026):** PostgreSQL + TypeORM, **append-only citation evidence and typed audit target FKs**. The current runtime has a partial implemented schema; the full proposed table definitions, cross-module FK coverage and complete migration set remain under review; [E13](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
+- **Status:** The implemented standard and isolated coursework schemas are inventoried below. Later sections preserve the broader Phase 3 proposal.
+- **E13 approved technical direction (November 8, 2026):** PostgreSQL + TypeORM with append-only Citation evidence and typed Audit target foreign keys. [E13](../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md).
 - **Date:** November 6, 2026
 - **Historical scope:** E12 originally restricted Phase 3 to design documentation. Later E17-A2 and subsequent task decisions enabled assignment-aligned implementation; this ERD remains a full-schema proposal.
 - **Implemented technology direction:** PostgreSQL + TypeORM, as accepted at technical-direction level in ADR-002 and used by the current runtime.
 - **Inputs:** [Component architecture](COMPONENT_AND_MODULE_ARCHITECTURE.md), [ADR-002](adr/ADR-002-PERSISTENCE-AND-TRANSACTIONS.md), [conceptual concepts](../analysis/domain/DOMAIN_MODEL.md), [relationships](../analysis/domain/DOMAIN_RELATIONSHIPS.md), [D01–D16](../analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [field inventory](../analysis/domain/FIELD_CLASSIFICATION_INVENTORY.md), [PA/PM specifications](../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md).
+
+## Implemented PostgreSQL schema
+
+The standard runtime applies seven migrations that cover Identity, Village, Population observations and Village Audit. The coursework database additionally persists protected Sources, independent Population revisions, Knowledge revisions and Citations, verification, retirement, their typed Audit evidence, and fictional Village coordinates. These diagrams omit columns and show actual file-backed relationships relevant to the demo.
+
+```mermaid
+erDiagram
+    iam_principal ||--o{ iam_session : authenticates
+    iam_principal ||--o{ iam_authority : holds
+    village ||--o{ village_name : has
+    village_name ||--o{ village_name_role : classifies
+    village ||--o{ village_identity_fact : distinguishes
+    village ||--o| village_administrative_affiliation : belongs_to
+    village ||--o| village_geographic_proximity : describes
+    village_geographic_proximity ||--o{ village_geographic_proximity_place : names
+    village ||--o| coursework_village_location : locates
+    village ||--o{ population_observation : reports
+    population_observation ||--o{ population_revision : versions
+    population_observation ||--o| population_revision_head : tracks
+    population_revision ||--o| population_revision_head : selects
+    village ||--o{ change_audit_event : targets
+    iam_principal ||--o{ change_audit_event : performs
+```
+
+```mermaid
+erDiagram
+    iam_principal ||--o{ knowledge_claim : authors
+    iam_principal ||--o{ knowledge_revision : edits
+    village ||--o{ knowledge_claim_village : scoped_by
+    knowledge_claim ||--o{ knowledge_claim_village : scopes
+    knowledge_claim ||--o{ knowledge_revision : versions
+    knowledge_claim ||--o| knowledge_current_meaning : tracks
+    knowledge_revision ||--o| knowledge_current_meaning : selects
+    knowledge_claim ||--o| knowledge_citation_head : tracks
+    knowledge_citation_head ||--o{ knowledge_citation_event : sequences
+    knowledge_claim_village ||--o{ knowledge_citation_event : scopes
+    knowledge_revision ||--o{ knowledge_citation_event : evidences
+    information_source ||--o{ knowledge_citation_event : credits
+    knowledge_revision ||--o{ verification_assessment : assesses
+    knowledge_citation_event ||--o{ verification_assessment : correlates
+    verification_assessment ||--o| verification_d11_audit_event : requires
+    knowledge_revision ||--o| knowledge_retirement : retires
+    knowledge_retirement ||--o| knowledge_retirement_d11_audit_event : requires
+    knowledge_revision ||--o{ knowledge_d11_audit_event : targets
+    knowledge_citation_event o|--o{ knowledge_d11_audit_event : correlates
+```
+
+Village names and roles stay separate from identity facts. The editable Village has an optimistic revision counter on its row, with required Audit. The demo-only location row uses a Village foreign key and bounded latitude/longitude coordinates. An absent row represents unknown location. Eligible Village reads project identity and display name only.
+
+Population keeps observations independently identified, including reports sharing a reference period. The current demo reads exact stored revisions, and verifies their approved protected Source identity and title before attribution. The Citation foundation also creates separate Population evidence-head and event tables, which do not activate Population correction HTTP. The independent initial-revision migration introduces the selected Population revision/head pair. The read adapter checks the exact protected Source before releasing an approved title.
+
+Knowledge meaning revisions and Citation events are append-only. A current-meaning head and a Citation evidence head select the active revision and position separately. Composite keys bind the exact claim, revision, and Village, and a Source foreign key binds each Citation. Assessment references exact meaning and evidence. Retirement has a protected claim marker and required Audit, preserving historical rows. Completion of these transactions depends on the required Audit participants.
+
+### Explicit migration order
+
+| Order | Migration | Availability |
+|---:|---|---|
+| 1 | `IdentityAccess1794740000000` | Standard and coursework |
+| 2 | `VillagePersistence1794750000000` | Standard and coursework |
+| 3 | `VillageNameRoleIntegrity1794760000000` | Standard and coursework |
+| 4 | `AuditVillageCreated1794770000000` | Standard and coursework |
+| 5 | `PopulationObservationPersistence1794780000000` | Standard and coursework |
+| 6 | `ProtectedSources1795110000000` | Coursework |
+| 7 | `KnowledgeStorage1795160000000` | Coursework |
+| 8 | `CitationEvidence1795340000000` | Coursework |
+| 9 | `VerificationAssessment1795520000000` | Coursework |
+| 10 | `KnowledgeRetirement1795530000000` | Coursework |
+| 11 | `KnowledgeCurrentMeaning1795700000000` | Coursework |
+| 12 | `VillageRevision1795800000000` | Standard and coursework |
+| 13 | `VillageUpdatedAudit1795810000000` | Standard and coursework |
+| 14 | `KnowledgeD11Audit1795830000000` | Coursework |
+| 15 | `VerificationD11Audit1795840000000` | Coursework |
+| 16 | `KnowledgeRetirementD11Audit1795930000000` | Coursework |
+| 17 | `PopulationInitialRevision1800000000000` | Coursework |
+| 18 | `CourseworkVillageLocation1800040000000` | Coursework |
+
+These are ordered by migration timestamp. Synchronization and startup migration remain disabled. The Population successor chain and unrelated opt-in migrations stay outside this inventory. [Standard database options](../../src/database/database-options.ts) · [Coursework database options](../../demo/database.ts) · [Explicit local migration command](../development/IDENTITY_ACCESS.md#final-01-local-coursework-demo).
 
 ## 1. Design interpretation and non-decisions
 
