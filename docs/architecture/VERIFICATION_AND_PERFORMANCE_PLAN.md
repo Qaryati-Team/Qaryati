@@ -134,7 +134,7 @@ PERF-01 has since been executed and is summarized above. The remaining test spec
 - Provider: run load tests against **local stub only**; do not hit public Nominatim or other real provider at high frequency.
 - Failure: ensure returned Problem responses do not reveal private IDs, source contacts, audit details, tokens or environment keys.
 - Deployment: health-readiness should reflect DB connectivity without leaking configuration, while basic liveness should not expose secrets.
-- Documentation: API-Dog or an **explicitly agreed equivalent** must be selected for CON-008; the proposed OpenAPI document by itself does not prove tooling agreement or runtime contract accuracy.
+- Documentation: API-Dog was selected in E13 for CON-008; the API-Dog import/workspace remains unverified. The OpenAPI document by itself does not prove API-Dog contract accuracy.
 
 ## 8. Current evidence and remaining review decisions
 
