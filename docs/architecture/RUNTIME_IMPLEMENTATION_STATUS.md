@@ -90,7 +90,7 @@ CI exercises quality checks and PostgreSQL integration. The coursework project h
 
 - ADR-001/002/003 record accepted technical directions, not full M3/Phase 2 acceptance.
 - The [implemented ERD](DATABASE_ERD_AND_DATA_INTEGRITY.md#implemented-postgresql-schema) covers the actual standard and coursework schema. Later sections of that document preserve the Phase 3 design proposal.
-- [Implemented OpenAPI](api/openapi-coursework.json) and [API-Dog import instructions](api/REST_API_CONTRACT.md#import-the-implemented-api-into-api-dog) cover current routes. Authenticated workspace import remains pending.
+- The team manually verified the [implemented OpenAPI](api/openapi-coursework.json) import into project **Qaryati**, module **Qaryati Coursework API**, with 14/14 endpoints and 34/34 schemas. This establishes documentation import. The merged-main Docker run supplies live API evidence, and live requests in Apidog remain unverified. [Apidog import record](api/REST_API_CONTRACT.md#import-the-implemented-api-into-api-dog) · [Acceptance run](../development/IDENTITY_ACCESS.md#merged-main-acceptance).
 - The local Docker Compose path is implemented; production deployment remains unverified.
 - PERF-01 has measured read and authenticated write evidence, but the write results are mixed and should be presented honestly.
 - U01, U02, U04 and U05/formal acceptance gates remain distinct from code/test completion.
