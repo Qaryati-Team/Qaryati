@@ -2,7 +2,7 @@
 
 **Verified:** 2026-12-04
 **Repository:** Qaryati-Team/Qaryati
-**FINAL-01 integration base:** `6c6eccd`, including merged PRs [#179](https://github.com/Qaryati-Team/Qaryati/pull/179), [#180](https://github.com/Qaryati-Team/Qaryati/pull/180), [#181](https://github.com/Qaryati-Team/Qaryati/pull/181), and [#182](https://github.com/Qaryati-Team/Qaryati/pull/182). See the [local verification record](../development/IDENTITY_ACCESS.md#final-01-verification) for tested code and environment.
+**FINAL-01 merged runtime acceptance commit:** `92e78b83ca76e832d1623cf578b97dbbae46d5a3` (PR #183 merge, incorporating the implementation delivered in PRs [#179](https://github.com/Qaryati-Team/Qaryati/pull/179), [#180](https://github.com/Qaryati-Team/Qaryati/pull/180), [#181](https://github.com/Qaryati-Team/Qaryati/pull/181), and [#182](https://github.com/Qaryati-Team/Qaryati/pull/182)). The December 4 merged-main acceptance run verified this exact application commit. **Documentation baseline:** `2acb402abb648d418ae82e378b80754fb0b50f1c` (PR #184 merge); this follow-up is documentation-only. See the [local verification record](../development/IDENTITY_ACCESS.md#final-01-verification) for tested code and environment.
 
 ## 1. Runtime composition
 
