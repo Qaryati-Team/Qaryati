@@ -7,6 +7,7 @@ import request from 'supertest';
 import { DataSource, type DataSourceOptions } from 'typeorm';
 import { COURSEWORK_ACTORS } from '../demo/actors';
 import { courseworkDatabaseOptions } from '../demo/database';
+import { CourseworkKnowledgeModule } from '../demo/knowledge';
 import { CourseworkLifecycleModule } from '../demo/lifecycle';
 import { provisionDemo } from '../demo/provision';
 import { configureApp } from '../src/config/configure-app';
@@ -82,6 +83,7 @@ integration('Coursework lifecycle HTTP on isolated PostgreSQL', () => {
           providers: [{ provide: DataSource, useValue: database }],
           exports: [DataSource],
         },
+        CourseworkKnowledgeModule,
         CourseworkLifecycleModule,
       ],
     }).compile();
@@ -234,5 +236,33 @@ integration('Coursework lifecycle HTTP on isolated PostgreSQL', () => {
         actor_id: COURSEWORK_ACTORS.retirement,
       },
     ]);
+  });
+
+  it('denies the authenticated contributor before looking up claim slots after grant revocation', async () => {
+    const villageId = sessions.targets.overview.villageId;
+    await database!.query(
+      `UPDATE iam_authority SET revoked = true
+       WHERE "principalId" = $1 AND operation = 'Maintain Historical Knowledge'
+         AND scope ->> 'kind' = 'village' AND scope ->> 'villageId' = $2`,
+      [COURSEWORK_ACTORS.contributor, villageId],
+    );
+    const lock = database!.createQueryRunner();
+    try {
+      await lock.connect();
+      await lock.startTransaction();
+      await lock.query('LOCK TABLE knowledge_claim IN ACCESS EXCLUSIVE MODE');
+      await request(app.getHttpServer())
+        .post(`/api/v1/villages/${villageId}/knowledge-claims`)
+        .set('Authorization', `Bearer ${sessions.contributor}`)
+        .send({
+          statement: 'A fictional example.',
+          origins: [{ sourceId: 'fictional:source/1' }],
+          reason: 'Fictional denied creation',
+        })
+        .expect(403);
+    } finally {
+      if (lock.isTransactionActive) await lock.rollbackTransaction();
+      await lock.release();
+    }
   });
 });

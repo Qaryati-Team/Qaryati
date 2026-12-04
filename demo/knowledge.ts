@@ -4,7 +4,10 @@ import { DataSource } from 'typeorm';
 import { Member3KnowledgeDemoModule } from '../src/demo/member3-knowledge-demo.module';
 import { AuthenticationService } from '../src/modules/identity/application/authentication';
 import { PolicyDecision } from '../src/modules/identity/application/policy';
-import type { PolicyRequest } from '../src/modules/identity/domain/authorization';
+import {
+  AuthorizationDeniedError,
+  type PolicyRequest,
+} from '../src/modules/identity/domain/authorization';
 import { IdentityModule } from '../src/modules/identity/identity.module';
 import { AuthorityEntity } from '../src/modules/identity/infrastructure/entities';
 import { IdentityStore } from '../src/modules/identity/infrastructure/identity-store';
@@ -75,31 +78,48 @@ function courseworkKnowledgeOptions(
         return { status: 'denied' };
       const slots = newClaimSlots(command.villageId);
       if (!slots.length) return { status: 'denied' };
-      const occupied = await source.query<{ id: string }[]>(
-        'SELECT id FROM knowledge_claim WHERE id = ANY($1::text[])',
-        [slots.map((slot) => slot.value)],
-      );
-      const claimId = slots.find(
-        (slot) => !occupied.some(({ id }) => id === slot.value),
-      );
-      if (!claimId) return { status: 'conflict' };
-      const result = await createKnowledgeCreationIntegration(
-        creationForClaim(claimId),
-      ).create(command, context);
-      // Concurrent creates can select the same still-empty identity. PostgreSQL
-      // commits only one; the losing request can choose another slot on retry.
-      if (
-        result.status === 'unavailable' &&
-        (
-          await source.query<{ id: string }[]>(
-            'SELECT id FROM knowledge_claim WHERE id=$1',
-            [claimId.value],
-          )
-        ).length
-      ) {
-        return { status: 'conflict' };
+      const findOccupied = (ids: readonly KnowledgeClaimId[]) =>
+        work.run(async (transaction) => {
+          const decision = await policy.evaluate(
+            {
+              operation: 'Maintain Historical Knowledge',
+              permission: 'W',
+              informationType: 'Historical Knowledge',
+              scope: { kind: 'village', villageId: command.villageId.value },
+            },
+            { principal: actor.principal, transaction },
+          );
+          if (decision.effect !== 'allow') throw new AuthorizationDeniedError();
+          return work
+            .manager(transaction)
+            .query<{ id: string }[]>(
+              'SELECT id FROM knowledge_claim WHERE id = ANY($1::text[])',
+              [ids.map((id) => id.value)],
+            );
+        });
+      try {
+        const occupied = await findOccupied(slots);
+        const claimId = slots.find(
+          (slot) => !occupied.some(({ id }) => id === slot.value),
+        );
+        if (!claimId) return { status: 'conflict' };
+        const result = await createKnowledgeCreationIntegration(
+          creationForClaim(claimId),
+        ).create(command, context);
+        // Concurrent requests can select one empty slot. A retry can choose
+        // another slot after a fresh decision for the same Village.
+        if (
+          result.status === 'unavailable' &&
+          (await findOccupied([claimId])).length
+        ) {
+          return { status: 'conflict' };
+        }
+        return result;
+      } catch (error) {
+        if (error instanceof AuthorizationDeniedError)
+          return { status: 'denied' };
+        throw error;
       }
-      return result;
     },
   };
 
