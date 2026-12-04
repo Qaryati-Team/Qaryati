@@ -1,11 +1,15 @@
 # ADR-001 — Backend Architecture and Framework Selection
 
-- **Status:** **ACCEPTED — TECHNICAL DIRECTION ONLY (E13, November 8, 2026)**. Modular Monolith + NestJS + TypeScript selected; detailed architecture/M3 signoff and implementation remain pending.
+- **Status:** **ACCEPTED — TECHNICAL DIRECTION ONLY (E13, November 8, 2026)**. Modular Monolith + NestJS + TypeScript selected; partial runtime implementation is present, while detailed cross-module design and final M3 acceptance remain pending.
 - **Date proposed:** November 6, 2026
-- **Phase:** Phase 3 — Architecture and Database Design (design documents only)
+- **Phase:** Phase 3 architecture decision; later assignment-aligned implementation is active under E17-A2.
 - **Authority:** [E12 restricted Phase 3 authorization](../../planning/PHASE_3_DESIGN_AUTHORIZATION.md), human-merged as [PR #10](https://github.com/Qaryati-Team/Qaryati/pull/10)
 - **Decision authority:** Project Owner's actual [E13 direction approval](../../planning/PHASE_3_M3_OWNER_TECHNICAL_APPROVAL_E13.md); separate human independent review and final M3 acceptance not yet supplied.
 - **Related:** CON-001/002/003/004/005/006/007/014; NFR-005–NFR-015/017; OQ-015/OQ-016/OQ-017; D01–D16.
+
+## Current implementation checkpoint — 2026-12-04
+
+E13 accepted this architecture as a technical direction. Subsequent E17-A2 authorization enabled implementation. Current `main` composes a partial modular monolith: Identity, Village and Audit are registered; Population HTTP, Sources, Knowledge and Verification are not registered. See the [runtime implementation status](../RUNTIME_IMPLEMENTATION_STATUS.md). The original E12 “design-only” statement below records the historical authorization boundary at that time; it is not the current coding policy. Formal M3/Phase 2 acceptance and U01/U02/U04/U05 remain separate.
 
 ## 1. Context and decision drivers
 
