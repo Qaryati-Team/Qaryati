@@ -103,7 +103,7 @@ flowchart TD
 - The **infrastructure layer** implements ports. ORM entities and raw SQL are adapter details, not public cross-module types.
 - Technical helper libraries can hold generic result, clock or ID types only where justified; they must not become a hidden shared domain model or an authorization bypass.
 
-A proposed folder layout is `src/modules/<capability>/{interface,application,domain,infrastructure}`, with `src/shared` limited to small technical utilities. This is **design notation**, not an instruction to create files yet. A different structure with the same boundaries is acceptable after review.
+A proposed folder convention is `src/modules/<capability>/{interface,application,domain,infrastructure}`, with `src/shared` limited to small technical utilities. Current `main` implements this pattern for selected modules only; other logical capabilities remain unregistered or incomplete. See the [runtime implementation status](RUNTIME_IMPLEMENTATION_STATUS.md). A different structure with the same boundaries is acceptable after review.
 
 ## 4. Candidate interface contracts between modules
 
@@ -180,15 +180,15 @@ The contracts below identify responsibilities and invariants, **not final TypeSc
 | Disclosure | D15 list/detail/public-source equality, no field/filter/count/sort/cursor leak, protected/unknown fields excluded, retired visibility |
 | Consistency | Content+citation+audit atomic rollback; stale corrections, simultaneous submissions, verification/material-change races; required DB integration tests only **after** authorized implementation |
 | Integration | Timeout, rate limits, 4xx/5xx, retry/negative cache and invalid payload via substitute provider; no unsupported automatic source acceptance |
-| Performance/operability | Proposed structured logging without protected evidence, query/index reviews, later k6 read/write workload and before/after optimization; no guessed benchmark results |
+| Performance/operability | Structured logging without protected evidence, query/index reviews, and measured local PERF-01 k6 read/write evidence. Results are mixed; see the [runtime status](RUNTIME_IMPLEMENTATION_STATUS.md). No production-scale load evidence is claimed. |
 
-The documented [37 PA scenarios and 56 PM specifications](../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) are **future test oracles**, not executed tests. No test result or security compliance is claimed here.
+The documented [37 PA scenarios and 56 PM specifications](../analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) remain the canonical acceptance oracles. Tests have been executed for selected integrated slices; that evidence does not establish full oracle coverage or blanket security compliance. See the [runtime implementation status](RUNTIME_IMPLEMENTATION_STATUS.md) and exact-head CI.
 
 ## 8. Open design questions / follow-up ownership
 
 | Decision | Responsible design artifact and boundary |
 |---|---|
-| Approve ADR-001 status and module decomposition | Human/team architecture review; merge of a proposed ADR does **not** itself change `PROPOSED` |
+| Review detailed module decomposition and final M3 signoff | E13 accepted ADR-001's technical direction; current runtime is partial. Review the remaining module contracts against the [runtime implementation status](RUNTIME_IMPLEMENTATION_STATUS.md). |
 | Relational schema, claim revision persistence, cross-module transaction manager, locks and duplicate equivalence | **ADR-002** and proposed ERD. No constraints or tables selected by this document |
 | Authentication protocol, token/session handling, scope storage/grant provisioning, public projection policy, audit visibility | **ADR-003** and security design; U01/U02 authorities/evidence still pending |
 | REST routes, DTO field eligibility, page/cursor contracts, errors, expected version mechanism | Step 3.4 REST/OpenAPI contract review |
