@@ -62,8 +62,8 @@ async function fixture() {
     evaluate: jest.fn<
       ReturnType<PopulationCorrectionSourceUseAuthority['evaluate']>,
       Parameters<PopulationCorrectionSourceUseAuthority['evaluate']>
-    >(async (bound) => ({
-      request: bound,
+    >(async (binding) => ({
+      binding,
       decision,
       expiresAt: 200,
     })),
@@ -125,21 +125,16 @@ describe('Population correction Source-use', () => {
         },
         { principal: f.request.principal, transaction: tx },
       );
-      expect(f.provider.evaluate).toHaveBeenCalledWith(f.request, tx);
-      expect(f.provider.evaluate.mock.calls[0][0].actorId).toBe(
-        'synthetic-principal',
-      );
-      expect(f.provider.evaluate.mock.calls[0][0].sourceId).toBe(
-        f.request.sourceId,
-      );
+      const [binding, authorityTx] = f.provider.evaluate.mock.calls[0];
+      expect(binding.request).toBe(f.request);
+      expect(binding.expectedEvidenceVersion).toBe(0);
+      expect(Object.isFrozen(binding)).toBe(true);
+      expect(authorityTx).toBe(tx);
       expect(f.provider.recheck).not.toHaveBeenCalled();
       expect(f.register).not.toHaveBeenCalled();
       await expect(prepared?.recheck()).resolves.toBe(true);
-      expect(f.provider.recheck).toHaveBeenCalledWith(
-        f.decision,
-        f.request,
-        tx,
-      );
+      expect(f.provider.recheck).toHaveBeenCalledWith(f.decision, binding, tx);
+      expect(f.provider.recheck.mock.calls[0][1]).toBe(binding);
       expect(f.provider.evaluate).toHaveBeenCalledTimes(1);
       expect(f.evaluate).toHaveBeenCalledTimes(1);
     });
@@ -175,10 +170,22 @@ describe('Population correction Source-use', () => {
     const f = await fixture();
     Object.assign(f.state, { version: '2', events: '2' });
     await f.work.run(async (tx) => {
-      expect(
-        (await f.prepare.prepare(f.request, tx))?.expectedEvidenceVersion,
-      ).toBe(2);
+      const prepared = await f.prepare.prepare(f.request, tx);
+      const [binding] = f.provider.evaluate.mock.calls[0];
+      expect(prepared?.expectedEvidenceVersion).toBe(2);
+      expect(binding.expectedEvidenceVersion).toBe(2);
+      // The owning append can advance the stored head. Recheck retains its original
+      // pre-write watermark and decision instead of treating the new head as input.
+      Object.assign(f.state, { version: '3', events: '3' });
+      await expect(prepared?.recheck()).resolves.toBe(true);
+      const [decision, recheckedBinding, recheckedTx] =
+        f.provider.recheck.mock.calls[0];
+      expect(decision).toBe(f.decision);
+      expect(recheckedBinding).toBe(binding);
+      expect(recheckedBinding.expectedEvidenceVersion).toBe(2);
+      expect(recheckedTx).toBe(tx);
     });
+    f.state.events = '2';
     for (const version of [null, '1']) {
       f.state.version = version;
       await expect(
@@ -189,6 +196,27 @@ describe('Population correction Source-use', () => {
         }),
       ).rejects.toThrow(AuthorizationDeniedError);
     }
+    expect(f.provider.evaluate).toHaveBeenCalledTimes(1);
+    expect(f.evaluate).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects a decision returned with a substituted evidence watermark', async () => {
+    const f = await fixture();
+    Object.assign(f.state, { version: '2', events: '2' });
+    f.provider.evaluate.mockImplementationOnce(async (binding) => ({
+      binding: Object.freeze({ ...binding, expectedEvidenceVersion: 3 }),
+      decision: f.decision,
+      expiresAt: 200,
+    }));
+    await expect(
+      f.work.run(async (tx) => {
+        await expect(f.prepare.prepare(f.request, tx)).resolves.toBeUndefined();
+      }),
+    ).rejects.toThrow(AuthorizationDeniedError);
+    expect(f.provider.evaluate.mock.calls[0][0].expectedEvidenceVersion).toBe(
+      2,
+    );
+    expect(f.provider.recheck).not.toHaveBeenCalled();
   });
 
   it.each(['expiry', 'revocation'] as const)(

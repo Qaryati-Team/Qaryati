@@ -95,10 +95,17 @@ export class PreparePopulationCorrectionSourceUse implements PopulationCorrectio
       )
         throw new Error('Correction Source Attribution denied.');
 
-      const allowed = await authority.evaluate(request, tx);
+      const { version } = await readHead(manager, id.value);
+      if (version === Number.MAX_SAFE_INTEGER)
+        throw new Error('Correction Citation evidence version unavailable.');
+      const sourceUseBinding = Object.freeze({
+        request,
+        expectedEvidenceVersion: version,
+      });
+      const allowed = await authority.evaluate(sourceUseBinding, tx);
       if (
         !allowed ||
-        allowed.request !== request ||
+        allowed.binding !== sourceUseBinding ||
         !allowed.decision ||
         typeof allowed.decision !== 'object' ||
         Array.isArray(allowed.decision) ||
@@ -119,15 +126,12 @@ export class PreparePopulationCorrectionSourceUse implements PopulationCorrectio
       );
       if (sources[0]?.id !== request.sourceId.value)
         throw new Error('Correction Source-use denied.');
-      const { version } = await readHead(manager, id.value);
-      if (version === Number.MAX_SAFE_INTEGER || !(await unexpired()))
-        throw new Error(
-          'Correction Source-use or evidence version unavailable.',
-        );
+      if (!(await unexpired()))
+        throw new Error('Correction Source-use expired.');
 
       return Object.freeze({
         request,
-        expectedEvidenceVersion: version,
+        expectedEvidenceVersion: sourceUseBinding.expectedEvidenceVersion,
         recheck: async () => {
           try {
             const current = this.work.manager(tx);
@@ -138,7 +142,8 @@ export class PreparePopulationCorrectionSourceUse implements PopulationCorrectio
               !runner.isReleased &&
               this.authentication.actor(request.principal)?.id ===
                 request.actorId &&
-              (await authority.recheck(decision, request, tx)) === true &&
+              (await authority.recheck(decision, sourceUseBinding, tx)) ===
+                true &&
               (await unexpired())
             )
               return true;
@@ -214,13 +219,20 @@ export class PostgresPopulationCorrectionCitation implements PopulationCorrectio
         throw new Error('Correction Citation head did not advance.');
 
       const [event]: PersistedEvent[] = await manager.query(
-        `INSERT INTO population_citation_event
-         (event_id, observation_id, revision_number, source_id, actor_id, evidence_version, reason)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING event_id AS "eventId", observation_id AS "observationId",
-           revision_number AS "revisionNumber", source_id AS "sourceId",
-           actor_id AS "actorId", evidence_version::text AS "evidenceVersion",
-           reason, to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "recordedAt"`,
+        `WITH inserted AS (
+           INSERT INTO population_citation_event
+           (event_id, observation_id, revision_number, source_id, actor_id, evidence_version, reason)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING event_id, observation_id, revision_number, source_id, actor_id,
+             evidence_version, reason, recorded_at
+         )
+         SELECT e.event_id AS "eventId", e.observation_id AS "observationId",
+           o.village_id AS "villageId", e.revision_number AS "revisionNumber",
+           e.source_id AS "sourceId", e.actor_id AS "actorId",
+           e.evidence_version::text AS "evidenceVersion", e.reason,
+           to_char(e.recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "recordedAt"
+         FROM inserted e
+         JOIN population_observation o ON o.id = e.observation_id`,
         [
           binding.eventId,
           observationId,
@@ -234,6 +246,7 @@ export class PostgresPopulationCorrectionCitation implements PopulationCorrectio
       if (
         event?.eventId !== binding.eventId ||
         event.observationId !== observationId ||
+        event.villageId !== binding.candidate.villageId.value ||
         event.revisionNumber !== binding.plannedSuccessor ||
         event.sourceId !== binding.sourceId.value ||
         event.actorId !== binding.actorId ||
@@ -246,6 +259,7 @@ export class PostgresPopulationCorrectionCitation implements PopulationCorrectio
       return Object.freeze({
         eventId: event.eventId,
         observationId: event.observationId,
+        villageId: event.villageId,
         revisionNumber: event.revisionNumber,
         sourceId: event.sourceId,
         actorId: event.actorId,

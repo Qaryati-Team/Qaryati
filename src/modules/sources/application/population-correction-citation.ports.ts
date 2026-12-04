@@ -5,17 +5,26 @@ import type {
   PopulationCorrectionPreparation,
 } from '../../population/application/population-correction.ports';
 
+/** The original immutable request carries the principal, actor, Source, target,
+ * purpose and revision pair. The watermark is the pre-write evidence version. */
+export interface PopulationCorrectionSourceUseBinding {
+  readonly request: PopulationCorrectionPreparation;
+  readonly expectedEvidenceVersion: number;
+}
+
 /** The rights authority uses the owning transaction and takes the appropriate
  * authorization lock before observation locks. Revocation must use a conflicting
  * lock on the same state. The final check reads the original decision in that
- * transaction, without network calls, policy reevaluation or new locks. */
+ * transaction, without network calls, policy reevaluation or new locks. It
+ * verifies the original binding and watermark even after Citation advances the
+ * persisted head. */
 export interface PopulationCorrectionSourceUseAuthority {
   evaluate(
-    request: PopulationCorrectionPreparation,
+    binding: PopulationCorrectionSourceUseBinding,
     tx: TransactionContext,
   ): Promise<
     | {
-        readonly request: PopulationCorrectionPreparation;
+        readonly binding: PopulationCorrectionSourceUseBinding;
         readonly decision: object;
         readonly expiresAt: number;
       }
@@ -23,7 +32,7 @@ export interface PopulationCorrectionSourceUseAuthority {
   >;
   recheck(
     decision: object,
-    request: PopulationCorrectionPreparation,
+    binding: PopulationCorrectionSourceUseBinding,
     tx: TransactionContext,
   ): Promise<boolean>;
 }
@@ -33,6 +42,7 @@ export interface PopulationCorrectionSourceUseAuthority {
 export interface StagedPopulationCorrectionCitation {
   readonly eventId: string;
   readonly observationId: string;
+  readonly villageId: string;
   readonly revisionNumber: number;
   readonly sourceId: string;
   readonly actorId: string;

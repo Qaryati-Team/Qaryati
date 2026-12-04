@@ -20,7 +20,10 @@ import { PopulationSuccessorRevision1800010000000 } from '../src/modules/populat
 import { TypeOrmPopulationSuccessorRepository } from '../src/modules/population/infrastructure/persistence/typeorm-population-successor.repository';
 import { PopulationCorrectionHost } from '../src/modules/population/infrastructure/population-correction-host';
 import { PolicyPopulationAuthorization } from '../src/modules/population/infrastructure/population-policy.adapter';
-import type { PopulationCorrectionSourceUseAuthority } from '../src/modules/sources/application/population-correction-citation.ports';
+import type {
+  PopulationCorrectionSourceUseAuthority,
+  PopulationCorrectionSourceUseBinding,
+} from '../src/modules/sources/application/population-correction-citation.ports';
 import { SourceId } from '../src/modules/sources/domain';
 import { citationPolicyRequest } from '../src/modules/sources/infrastructure/citation-identity-policy';
 import { PopulationCitationRevision1800020000000 } from '../src/modules/sources/infrastructure/persistence/population-citation-revision.migration';
@@ -183,11 +186,14 @@ const candidate = (populationCount = '14') =>
       // The decision is unique to the original request and its physical unit.
       const decisions = new WeakMap<
         object,
-        { request: unknown; tx: TransactionContext }
+        {
+          binding: PopulationCorrectionSourceUseBinding;
+          tx: TransactionContext;
+        }
       >();
       const state = { lifetime: 60000 };
       const rights: jest.Mocked<PopulationCorrectionSourceUseAuthority> = {
-        evaluate: jest.fn(async (request, tx) => {
+        evaluate: jest.fn(async (binding, tx) => {
           const [row] = await work
             .manager(tx)
             .query(
@@ -195,20 +201,20 @@ const candidate = (populationCount = '14') =>
             );
           if (row.revoked) return undefined;
           const decision = Object.freeze({});
-          decisions.set(decision, { request, tx });
+          decisions.set(decision, { binding, tx });
           return {
-            request,
+            binding,
             decision,
             expiresAt: row.now.getTime() + state.lifetime,
           };
         }),
-        recheck: jest.fn(async (decision, request, tx) => {
+        recheck: jest.fn(async (decision, binding, tx) => {
           const [row] = await work
             .manager(tx)
             .query('SELECT revoked FROM synthetic_correction_right');
           const original = decisions.get(decision);
           return (
-            !row.revoked && original?.request === request && original.tx === tx
+            !row.revoked && original?.binding === binding && original.tx === tx
           );
         }),
       };
@@ -320,10 +326,15 @@ const candidate = (populationCount = '14') =>
           const receipt = await f.writer.append(handle, binding, tx);
           const [row] = await f.work
             .manager(tx)
-            .query('SELECT * FROM population_citation_event');
+            .query(
+              'SELECT e.*, o.village_id FROM population_citation_event e JOIN population_observation o ON o.id = e.observation_id WHERE e.event_id = $1',
+              [binding.eventId],
+            );
+          expect(row.village_id).toBe(target.villageId.value);
           expect(receipt).toEqual({
             eventId: binding.eventId,
             observationId: id,
+            villageId: row.village_id,
             revisionNumber: 2,
             sourceId: sourceId.value,
             actorId: SYNTHETIC_AUTHOR,
@@ -353,6 +364,71 @@ const candidate = (populationCount = '14') =>
       );
       expect(f.rights.evaluate).toHaveBeenCalledTimes(1);
       expect(f.rights.recheck).toHaveBeenCalledTimes(1);
+    });
+
+    it('binds the original persisted watermark through recheck and preserves previous Citation history', async () => {
+      await db.source.transaction((manager) => nativeEvidence(manager));
+      await migrate();
+      const before = await snapshot();
+      const f = await fixture();
+      const evaluate = jest.spyOn(f.policy, 'evaluate');
+      await expect(
+        f.run(async (handle, binding, tx) => {
+          expect(binding.expectedEvidenceVersion).toBe(1);
+          const receipt = await f.writer.append(handle, binding, tx);
+          expect(receipt.evidenceVersion).toBe(2);
+        }),
+      ).resolves.toBe(2);
+      expect(f.rights.evaluate).toHaveBeenCalledTimes(1);
+      const [binding, tx] = f.rights.evaluate.mock.calls[0];
+      expect(binding.expectedEvidenceVersion).toBe(1);
+      expect(binding.request.candidate.id.value).toBe(id);
+      expect(f.rights.recheck).toHaveBeenCalledTimes(1);
+      const [decision, checked, checkedTx] = f.rights.recheck.mock.calls[0];
+      expect(decision).toBe(
+        (await f.rights.evaluate.mock.results[0].value)?.decision,
+      );
+      expect(checked).toBe(binding);
+      expect(checkedTx).toBe(tx);
+      expect(evaluate.mock.calls.map(([request]) => request.operation)).toEqual(
+        ['Add / Correct Population', 'Maintain Source Attribution'],
+      );
+      const after = await snapshot();
+      expect(after.events).toEqual([
+        ...before.events,
+        expect.objectContaining({ revision_number: 2, evidence_version: '2' }),
+      ]);
+      expect(after.heads).toEqual([{ evidence_version: '2' }]);
+    });
+
+    it('poisons the owning transaction when the persisted observation is in the wrong Village', async () => {
+      await migrate();
+      const f = await fixture();
+      const before = await snapshot();
+      await expect(
+        f.run(async (handle, binding, tx) => {
+          const manager = f.work.manager(tx);
+          // Model corrupt correlation after trusted stage recognition. Both the
+          // test-only trigger override and the row change roll back in this unit.
+          await manager.query(
+            'ALTER TABLE population_observation DISABLE TRIGGER trg_population_observation_immutable',
+          );
+          await manager.query(
+            'UPDATE population_observation SET village_id = $2 WHERE id = $1',
+            [id, 'synthetic:v2'],
+          );
+          await expect(f.writer.append(handle, binding, tx)).rejects.toThrow(
+            'Correction Citation persisted event mismatch.',
+          );
+        }),
+      ).rejects.toThrow(AuthorizationDeniedError);
+      expect(await snapshot()).toEqual(before);
+      expect(
+        await db.source.query(
+          'SELECT village_id FROM population_observation WHERE id = $1',
+          [id],
+        ),
+      ).toEqual([{ village_id: target.villageId.value }]);
     });
 
     it('rejects a missing head with historical events before stage', async () => {
