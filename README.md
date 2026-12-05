@@ -1,6 +1,6 @@
 # Qaryati
 
-Qaryati is a backend-only, versioned REST platform for structured knowledge about Palestinian villages. The application-code baseline verified for this documentation update is `main` at `12da2e57c18583d1695eae9570a0dd794363e951` (2026-12-04, PR #174 merge); this follow-up is documentation-only. This README describes the code actually composed in the application, not every proposed module or API.
+Qaryati is a backend-only, versioned REST platform for structured knowledge about Palestinian villages. The integrated coursework runtime verified by the December 4, 2026 merged-main acceptance run is based on application commit `92e78b83ca76e832d1623cf578b97dbbae46d5a3` (PR #183 merge). The documentation baseline for this update is `2acb402abb648d418ae82e378b80754fb0b50f1c` (PR #184 merge); this follow-up is documentation-only. This README describes the code actually composed in the application, not every proposed module or API.
 
 **Current implementation truth:** [Runtime implementation status](docs/architecture/RUNTIME_IMPLEMENTATION_STATUS.md). UI development is outside the mandatory assignment scope; see the [scope baseline](docs/requirements/SCOPE_BASELINE.md).
 
