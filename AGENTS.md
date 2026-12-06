@@ -85,6 +85,10 @@ The Project Owner `@Ahmad501-ai` explicitly authorized the narrowly bounded [E15
 
 **Before the E17-A2 amendment's verified human merge**, follow the previous effective E12–E16 limited scopes. **After**, do not demand another peer-review receipt or owner coding permission to begin Issue #26 or subsequent assigned features.
 
+## REAL-DATA-02 — Isolated coursework dataset amendment
+
+The [coursework demonstration amendment](docs/planning/REAL_DATA_02_COURSEWORK_AUTHORIZATION.md) takes effect only after the Project Owner explicitly approves the exact text and an authorized human merges it into verified `main`. Once effective, that decision supplies the U01/U02/U04/F04 authorization described there for the five pinned CC0 Wikidata records, their exact admission scope, and the existing Village reads on a disposable loopback-only coursework runtime. Verify the decision and merge before implementing the loader on a separate branch. Use the existing authentication, scope, validation, persistence and Audit mechanisms. All other operational data, access, disclosure and production decisions remain governed by the standing policies above.
+
 ## Current Phase 2 Step 2.3 boundary
 
 PR #5 was human-merged at `2026-10-27T09:42:46Z`, producing verified main `153caee8f3b6fdc24f9e4f1b050995c8f6ac5e1a`. Step 2.3 records the owner's adopted [D01–D16 and QP/S23 refinements](docs/analysis/domain/STEP_2_3_DOMAIN_POLICY_DECISIONS.md), [acceptance specifications](docs/analysis/domain/STEP_2_3_POLICY_ACCEPTANCE_CASES.md) and [review/evidence](docs/analysis/domain/STEP_2_3_POLICY_REVIEW.md). Preserve original assignment catalogs/priorities and stable actor/role/use-case/domain IDs. Historical reviews and unselected policy alternatives remain evidence of earlier stages.
