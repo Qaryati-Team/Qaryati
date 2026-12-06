@@ -34,22 +34,46 @@ label and do not treat transliteration alone as identity proof. The source
 specifies mid-year, not an independently established exact calendar day.
 
 The [PCBS census catalog](https://microdata.pcbs.gov.ps/PCBS-Metadata-en-v5.2/index.php/catalog/663/related-materials)
-identifies `book2383.pdf` as **Census Final Results Summary, 2017**, attributed
-to PCBS. The [requested PDF](https://www.pcbs.gov.ps/Downloads/book2383.pdf)
-could not be opened through the available source tool. Thus the cited Table 29,
-PDF page 116, printed page, exact table title, reference date, publication
-notice and the following candidate census figures remain **UNVERIFIED**:
-Tayasir 2,878; Bardala 1,607; Ein al-Beida 1,138. The catalog confirms the
-report's identity, not those rows. Do not import these candidates until a
-reviewer inspects the actual publication and records both printed and PDF page
-numbers, exact labels and any methodological qualifications.
+identifies `book2383.pdf` as **Census Final Results Summary, 2017**. On
+6 December 2026, Table 29, *Population in Palestine by Locality and Sex, 2017*,
+was checked in [the official PDF at page 118](https://www.pcbs.gov.ps/Downloads/book2383.pdf#page=118).
+The Tubas & Northern Valleys rows report census counts for both sexes:
+Tayasir (50550) 2,878, Bardala (50420) 1,607, and 'Ein el Beida (50450) 1,138.
+Preserve the published 2017 year precision. Chapter 2 describes a field
+enumeration period from 1 to 24 December 2017. The exact reference day for
+these rows remains unverified.
+The report carries a July 2018 all-rights-reserved notice. Publication-specific
+rights for import and coursework API disclosure remain pending.
 
-The [historical Tubas estimates page](https://www.pcbs.gov.ps/Portals/_Rainbow/Documents/tubs.htm)
-also could not be opened. Its title, dates, locality values, methodology and
-rights notice are **UNVERIFIED**. No historical observations are inferred from
-its URL. Record estimates, projections and census results as distinct
-source-backed observations, including missing information; do not overwrite,
-average or silently reconcile differing values for the same locality/year.
+The searchable copy of the [PCBS historical Tubas table](https://www.pcbs.gov.ps/Portals/_Rainbow/Documents/tubs.htm)
+identifies it as *Localities in Tubas Governorate by Type of Locality and
+Population Estimates, 2007–2016* and shows all three zero-prefixed PCBS
+locality codes. The underlying page, methodology, and rights notice still
+need direct verification before using those rows. Retain estimates,
+projections, and census counts as distinct source-backed observations even
+when two records refer to the same locality and year.
+
+## Locality and Knowledge sources for review
+
+The joint 2023 local-authority guide corroborates the three bilingual names
+and zero-prefixed locality codes in Tubas & Northern Valleys. Their codes
+identify statistical localities and still require a reviewed link to Qaryati
+Village IDs. [Central Elections Commission, PCBS and Ministry of Local Government](https://www.elections.ps/Portals/0/dalel2023.pdf#page=14).
+
+GeoNames publishes WGS84 populated-place points and alternate names for
+Tayasir (281623) and Bardala (284415) under CC BY 4.0. A similarly named
+GeoNames record for Ein el Beida (284368) describes a spring. Its coordinates
+cannot establish the settlement's location. Treat gazetteer values as
+geographic evidence and use the PCBS publications for population history.
+[GeoNames Tubas records](https://www.geonames.org/search.html?q=Tubas+Governorate)
+· [GeoNames license](https://www.geonames.org/).
+
+ARIJ's Tayasir profile, MA'AN's Bardala and Ein el Beida profiles, and the
+Palestine Economic Policy Research Institute's East Tubas study are leads
+for historical and economic claims. Publication-specific reuse and claim
+review remain pending. [ARIJ profile](https://www.palestineremembered.com/images/V2/Books/Arij/Nablus/Tayasir/en/Tayasir-vp-en.pdf)
+· [MA'AN report](https://www.maan-ctr.org/old/pdfs/FSReport/Village/vf.pdf)
+· [East Tubas study](https://mas.ps/cached_uploads/download/migrated_files/summary-20-20en-20east-20tubasundprev-1640017239.pdf).
 
 ## Rights evidence and limits
 
@@ -120,7 +144,7 @@ independent and are not inferred from source rights.
 
 ## Remaining ownership and gates
 
-- **Member 3:** obtain and record the inaccessible census/estimate evidence,
+- **Member 3:** confirm the remaining census reference-date and historical-estimate evidence,
   exact publication notices and selected-observation attribution; propose the
   purpose-specific provider and tests for review.
 - **Accountable human rights reviewer / Project Lead:** identify the reviewer,
