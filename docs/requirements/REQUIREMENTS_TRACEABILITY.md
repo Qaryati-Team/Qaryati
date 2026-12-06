@@ -44,6 +44,20 @@ The ledger uses **Implemented and tested**, **Implemented with limited evidence*
 | Performance & Operational Quality | 20% | [Read and authenticated write performance](../../perf/k6/BASELINE.md) · [Compose startup, migrations and smoke](../development/IDENTITY_ACCESS.md#final-01-local-coursework-demo). |
 | Documentation & Engineering Decisions | 10% | [Documentation inventory](../README.md) · [API-Dog import instructions](../architecture/api/REST_API_CONTRACT.md#import-the-implemented-api-into-api-dog) · [Three retained ADRs](../architecture/adr). |
 
+## REAL-DATA-01 evidence and staging
+
+This enhancement documents sourced evidence for five localities and validates
+offline staging manifests. The preceding coursework classifications stay
+grounded in the synthetic runtime evidence.
+
+| Requirements | REAL-DATA-01 coverage |
+|---|---|
+| FR-001–FR-005, FR-007–FR-011 | Research evidence for locality names and codes, affiliations, representative geography, and dated population aggregates. Case-specific unknowns remain visible. |
+| FR-013–FR-019, FR-024–FR-025 | Attributed contextual research and offline checks for source metadata, evidence linkage, exact counts, method and reference period, duplicate assertions, and conflicting values. |
+| FR-006, FR-012, FR-021–FR-023, FR-026, NFR-009, CON-008 | Existing synthetic HTTP, authorization, audit, rollback and Apidog evidence applies to the coursework runtime. Real-data admission and disclosure await U01, U02, U04 and F04. |
+
+[Evidence, local validation, and admission dependencies](../development/REAL_VILLAGES_DATASET.md).
+
 ## Original requirements matrix
 
 This historical table preserves Phase 1 verification criteria and planning status. The final evidence is recorded above.

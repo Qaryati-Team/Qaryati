@@ -42,6 +42,13 @@ The isolated coursework Compose project adds synthetic bearer sessions, Village 
 
 Protected operations use an opaque bearer session and the exact authority required by the operation and resource. The standard runtime leaves Population and Knowledge HTTP and the assessment and retirement routes unregistered. It serves the Village read routes fail-closed while operational publication decisions are unavailable.
 
+### Palestinian locality evidence
+
+The [REAL-DATA-01 research packet](docs/development/REAL_VILLAGES_DATASET.md)
+documents five Nablus Governorate localities and an opt-in offline validator.
+Real-data admission and HTTP disclosure require the project approvals recorded
+in the packet.
+
 ## External API lookup
 
 The optional candidate-lookup route uses OpenStreetMap Nominatim. Enable it only in an environment approved for this bounded user-triggered use:
