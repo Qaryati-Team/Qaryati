@@ -41,6 +41,15 @@ All routes use the `/api/v1` prefix.
 
 ## Local coursework demonstration
 
+From the checkout in Windows PowerShell, start the isolated coursework profile on port 3000. This profile uses its own database and fictional records.
+
+~~~powershell
+.\demo\start.ps1
+curl.exe --fail http://127.0.0.1:3000/api/v1/health
+~~~
+
+If Qaryati's standard API already owns port 3000, stop its API service or use `-Port 3300` for the coursework profile. The script checks the port and preserves existing volumes. It stores the demo database credentials and renewable bearer sessions under `$env:LOCALAPPDATA\Qaryati\qaryati-coursework`. [PowerShell requests and smoke instructions](docs/development/IDENTITY_ACCESS.md#final-01-on-windows-powershell).
+
 The isolated coursework Compose project adds synthetic bearer sessions, Village search/filter/sort/pagination, authenticated Population History, attributed Knowledge reads and writes, exact-revision Citations, independent verification, and controlled retirement. It reuses the standard Village write operations. Its eligibility, Source-use decisions, and credentials apply to the fictional fixtures only. [Start the demo and run the end-to-end smoke test](docs/development/IDENTITY_ACCESS.md#final-01-local-coursework-demo).
 
 Protected operations use an opaque bearer session and the exact authority required by the operation and resource. The standard runtime leaves Population and Knowledge HTTP and the assessment and retirement routes unregistered. It serves the Village read routes fail-closed while operational publication decisions are unavailable. Real coursework data admission requires verified Village mappings, approved source use, and trusted operational authority. Release also requires field classification and the applicable read authorization.

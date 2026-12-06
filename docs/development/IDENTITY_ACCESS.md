@@ -204,6 +204,37 @@ and the isolated coursework composition provide explicit fixture classifications
 U02 field decisions are still pending. Verification and admission confer no
 publication rights.
 
+## FINAL-01 on Windows PowerShell
+
+From the repository root, use Node.js 24 and a running Docker Engine with Compose v2.24.4 or later.
+
+```powershell
+.\demo\start.ps1
+$api = 'http://127.0.0.1:3000/api/v1'
+$sessionFile = Join-Path $env:LOCALAPPDATA 'Qaryati\qaryati-coursework\sessions.json'
+$sessions = Get-Content -Raw -LiteralPath $sessionFile | ConvertFrom-Json
+$headers = @{ Authorization = "Bearer $($sessions.contributor)" }
+Invoke-RestMethod "$api/health"
+Invoke-RestMethod "$api/villages"
+Invoke-RestMethod "$api/villages/final01-demo-orchard"
+Invoke-RestMethod "$api/villages/final01-demo-orchard/population-observations" -Headers $headers
+Invoke-RestMethod "$api/villages/final01-demo-orchard/knowledge-claims" -Headers $headers
+```
+
+The command builds the coursework images, waits for PostgreSQL, applies its explicit migrations, seeds fictional records, and waits for API readiness. Repeating it keeps the named volume and fixture counts and refreshes the one-hour demo sessions. The session file also contains the separate verifier, retirement, and ungranted credentials. Citations appear in the authorized Knowledge responses. Verification and retirement are protected POST operations. Audit persists in PostgreSQL and has no public read endpoint.
+
+The default project is `qaryati-coursework`. The script rejects an occupied loopback port. If the standard Qaryati API already uses port 3000, verify its Compose project and stop its API service only before starting the coursework profile. `-Port 3300` runs beside a standard API when 3300 is free. The coursework database has no host port. To run the write-inclusive smoke once on a fresh project, use a separate project and free port.
+
+```powershell
+.\demo\start.ps1 -Project qaryati-coursework-smoke -Port 3300
+$smokeSessions = Join-Path $env:LOCALAPPDATA 'Qaryati\qaryati-coursework-smoke\sessions.json'
+node demo/smoke.mjs $smokeSessions 3300
+```
+
+`-EnableNominatim` enables deliberate one-at-a-time lookups on this profile. Use `POST /api/v1/villages/candidate-lookup` with the contributor bearer and `{"query":"Ramallah","publicPlaceOnly":true}`. Results are unverified, attributed suggestions. The lookup does not create or change any Village. Keep the provider disabled for smoke and load tests and never submit personal or confidential queries. [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/).
+
+On 6 December 2026, Windows Compose served the 43 existing HTTP smoke cases on port 3000. On the fresh seed, 18 migrations applied and a subsequent run applied zero. Counts stayed at 3 Villages, 2 Population observations, 10 Knowledge claims, and 4 Sources across initialization runs. The smoke added one fictional Village and one fictional Knowledge claim. The authenticated Ramallah lookup returned two attributed, unverified results, with no persisted changes. The separate k6 coursework stack passed 76 list/detail requests (15.61 ms average, 38.08 ms p95, 7.51 requests/s) and 38 writes (55.51 ms average, 100.38 ms p95, 3.59 requests/s). Both runs recorded zero errors. All 38 benchmark writes had matching VillageCreated audits. These measurements use two VUs for ten seconds each and establish this run's performance only.
+
 ## FINAL-01 local coursework demo
 
 Use Node 24, OpenSSL, Docker Engine and Compose v2.24.4 or newer. From the
@@ -287,7 +318,7 @@ The contributor can edit `final01-demo-editable`. Editing `final01-demo-orchard`
 
 ### Configuration, renewal and cleanup
 
-The coursework image requires `NODE_ENV=test`, `QARYATI_COURSEWORK_DEMO=true`, `db:5432`, and the dedicated database and restricted owning role `qaryati_final01_demo`. The API maps to loopback port 3300 via `PORT`. Generate separate database and admin passwords. The coursework configuration disables Nominatim, TypeORM synchronization and startup migration. The normal image contains no demo provisioner.
+The coursework image requires `NODE_ENV=test`, `QARYATI_COURSEWORK_DEMO=true`, `db:5432`, and the dedicated database and restricted owning role `qaryati_final01_demo`. The API maps to loopback port 3300 via `PORT`. Generate separate database and admin passwords. The coursework configuration disables Nominatim by default and keeps TypeORM synchronization and startup migration disabled. The normal image contains no demo provisioner.
 
 Local sessions expire after one hour and persist as digests. API container logging is disabled and the seed command writes credentials to the private redirected file. Repeat the seed command to renew sessions and keep the existing history and Audit. CORS stays disabled, so use a local client. The API exposes structured `application/problem+json` errors and its protected DTOs reject unsupported inputs.
 

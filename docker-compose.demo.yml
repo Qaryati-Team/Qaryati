@@ -30,6 +30,6 @@ services:
       DB_NAME: qaryati_final01_demo
       DB_USER: qaryati_final01_demo
       QARYATI_COURSEWORK_DEMO: 'true'
-      VILLAGE_NOMINATIM_ENABLED: 'false'
+      VILLAGE_NOMINATIM_ENABLED: ${QARYATI_COURSEWORK_NOMINATIM_ENABLED:-false}
 volumes:
   coursework_data:

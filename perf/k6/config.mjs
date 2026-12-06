@@ -56,7 +56,12 @@ export function validatePerformanceEnv(env) {
       ? LOCAL_TARGET.exec(env.PERF_BASE_URL)
       : null;
   if (!match || Number(match[2]) > 65535) reject();
-  if (!TEST_DATABASE.test(env.PERF_DB_NAME ?? '')) reject();
+  const courseworkDatabase =
+    env.PERF_COURSEWORK_COMPOSE === 'yes' &&
+    env.PERF_DB_NAME === 'qaryati_final01_demo';
+  if (!courseworkDatabase && !TEST_DATABASE.test(env.PERF_DB_NAME ?? '')) {
+    reject();
+  }
   if (!RUN_ID.test(env.PERF_RUN_ID ?? '')) reject();
 
   const mode = env.PERF_MODE;

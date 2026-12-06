@@ -50,8 +50,7 @@ async function run(): Promise<void> {
     config.get('DB_HOST') !== 'db' ||
     config.get('DB_PORT') !== 5432 ||
     config.get('DB_NAME') !== demoDatabase ||
-    config.get('DB_USER') !== demoDatabase ||
-    config.get('VILLAGE_NOMINATIM_ENABLED') !== false
+    config.get('DB_USER') !== demoDatabase
   ) {
     throw new Error('Coursework Compose configuration required.');
   }

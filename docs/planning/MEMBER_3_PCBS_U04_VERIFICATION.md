@@ -75,6 +75,19 @@ review remain pending. [ARIJ profile](https://www.palestineremembered.com/images
 · [MA'AN report](https://www.maan-ctr.org/old/pdfs/FSReport/Village/vf.pdf)
 · [East Tubas study](https://mas.ps/cached_uploads/download/migrated_files/summary-20-20en-20east-20tubasundprev-1640017239.pdf).
 
+## Bounded coursework geography decision for review
+
+These proposed opaque Village IDs link to populated-place records. They are reserved in this review proposal only. Both geographic points and the alternate names are attributed to GeoNames under CC BY 4.0. The joint 2023 local-authority guide corroborates the names and administrative context. The external keys are retained as source identifiers. [GeoNames Tubas records](https://www.geonames.org/advanced-search.html?q=Tubas+Governorate) · [GeoNames data and license](https://www.geonames.org/).
+
+| Proposed Qaryati Village ID | Village names | Governorate | WGS84 latitude, longitude | GeoNames | PCBS corroboration key |
+| --- | --- | --- | --- | --- | --- |
+| `93846af7-c4e6-40b1-89ce-add563da5733` | Tayasir, Tayāsīr, Tayaseer, تياسير | Tubas | 32.340420, 35.396044 | [281623](https://www.geonames.org/281623/tayasir.html) | `050550` |
+| `d9bee760-9f18-425d-b1d7-d830f6ba1344` | Bardala, Bardalah, بردلة | Tubas | 32.386324, 35.480839 | [284415](https://www.geonames.org/284415/bardalah.html) | `050420` |
+
+Record the accountable U02 decision for these exact records, release fields, and coursework audience. Record the separate U01/F04 authority for an audited import via a real operator, with scope and expiry. Carry attributed names, coordinates, and GeoNames references into that approval. Ein el Beida remains outside this geography proposal until a verified settlement point is available.
+
+For independently sourced historical records, *Village Statistics 1945* is available as a public-domain Government of Palestine scan. The Nablus table (printed page 19, PDF page 20, row 80) gives a total of **260** for Tayasir. The explanatory note places population estimates at the end of 1944, while the table heading dates the publication snapshot to April 1945. Preserve the observation as an end-of-1944 estimate. Row 82 groups Tubas, Kashda, and Bardala, with a footnote for Aqrabaniya, so it cannot support a separate Bardala observation. The *Survey of Western Palestine* 1882 sketch of el-Kusr is an independent Tayasir Knowledge candidate. Preserve the source's uncertainty about the structure's purpose. These sources require their own record and release decisions. [1945 scan and Crown copyright status](https://commons.wikimedia.org/wiki/File:Village_Statistics_1945_full.pdf) · [Population estimate methodology](https://palquest.org/en/places/Methodology) · [1882 sketch and provenance](https://commons.wikimedia.org/wiki/File:TayasirSWP1882.jpg).
+
 ## Rights evidence and limits
 
 The accessible [PCBS website terms, version 01, 12 July 2018](https://microdata.pcbs.gov.ps/site/lang__en/1150/default.aspx?lang=en)

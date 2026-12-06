@@ -28,6 +28,23 @@ test('fail-closed without any explicit opt-in or local database marker', () => {
   rejects({ ...base(), PERF_RUN_OPT_IN: undefined });
   rejects({ ...base(), PERF_SYNTHETIC_ONLY: undefined });
   rejects({ ...base(), PERF_DB_NAME: 'qaryati_production' });
+  const coursework = { ...base(), PERF_DB_NAME: 'qaryati_final01_demo' };
+  rejects(coursework);
+  assert.equal(
+    validatePerformanceEnv({ ...coursework, PERF_COURSEWORK_COMPOSE: 'yes' })
+      .dbNameAssertion,
+    coursework.PERF_DB_NAME,
+  );
+  rejects({
+    ...base(),
+    PERF_COURSEWORK_COMPOSE: 'yes',
+    PERF_DB_NAME: 'qaryati_dev',
+  });
+  rejects({
+    ...coursework,
+    PERF_MODE: 'write',
+    PERF_COURSEWORK_COMPOSE: 'yes',
+  });
   for (const key of [
     'HTTP_PROXY',
     'HTTPS_PROXY',
