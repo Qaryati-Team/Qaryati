@@ -20,6 +20,8 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3000
+      VILLAGE_NOMINATIM_ENABLED: ${VILLAGE_NOMINATIM_ENABLED:-false}
+      VILLAGE_NOMINATIM_BASE_URL: ${VILLAGE_NOMINATIM_BASE_URL:-https://nominatim.openstreetmap.org}
       DB_HOST: db
       DB_PORT: 5432
       DB_NAME: ${DB_NAME:?Set DB_NAME in .env}

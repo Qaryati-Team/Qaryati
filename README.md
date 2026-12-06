@@ -11,13 +11,16 @@ Use Node.js 24, npm 11, Docker Engine and Docker Compose v2 or newer. Copy the s
 ~~~bash
 cp .env.example .env
 # Edit DB_PASSWORD in .env before starting.
-docker compose up --build --wait
+docker compose build api
+docker compose up -d --wait db
+docker compose run --rm -T --no-deps api npm run migration:run:compiled
+docker compose up -d --wait api
 curl --fail http://127.0.0.1:3000/api/v1/health
 ~~~
 
-The health response confirms that the API can query PostgreSQL. Both host ports bind to loopback. The API container connects to the Compose database using `db:5432`. PostgreSQL data persists in the named Compose volume; changing initialization credentials after the first start does not rewrite credentials in an existing volume.
+The health response is `{"status":"ok","database":"up"}` when PostgreSQL is reachable. Both host ports bind to loopback. If port 5432 is occupied, set `DB_PORT=5434` in `.env` when that port is available. The API and migration containers still connect to `db:5432`. PostgreSQL data persists in the named Compose volume. Keep existing database credentials when reusing it.
 
-TypeORM does not synchronize the schema or run migrations automatically. Review the target database before running `npm run migration:run`; use only an authorized local development database. Never point migration or integration commands at a production or personal-data database.
+TypeORM applies migrations explicitly and records them in PostgreSQL. A repeat run reports no pending migrations. Run one migration command at a time against an authorized local development database. For a host-based setup with Node dependencies installed, use the same database settings and run:
 
 ~~~bash
 npm run migration:run
@@ -40,11 +43,11 @@ All routes use the `/api/v1` prefix.
 
 The isolated coursework Compose project adds synthetic bearer sessions, Village search/filter/sort/pagination, authenticated Population History, attributed Knowledge reads and writes, exact-revision Citations, independent verification, and controlled retirement. It reuses the standard Village write operations. Its eligibility, Source-use decisions, and credentials apply to the fictional fixtures only. [Start the demo and run the end-to-end smoke test](docs/development/IDENTITY_ACCESS.md#final-01-local-coursework-demo).
 
-Protected operations use an opaque bearer session and the exact authority required by the operation and resource. The standard runtime leaves Population and Knowledge HTTP and the assessment and retirement routes unregistered. It serves the Village read routes fail-closed while operational publication decisions are unavailable.
+Protected operations use an opaque bearer session and the exact authority required by the operation and resource. The standard runtime leaves Population and Knowledge HTTP and the assessment and retirement routes unregistered. It serves the Village read routes fail-closed while operational publication decisions are unavailable. Real coursework data admission requires verified Village mappings, approved source use, and trusted operational authority. Release also requires field classification and the applicable read authorization.
 
 ## External API lookup
 
-The optional candidate-lookup route uses OpenStreetMap Nominatim. Enable it only in an environment approved for this bounded user-triggered use:
+The optional candidate-lookup route uses OpenStreetMap Nominatim. Standard Compose reads these settings from `.env`. Enable it for approved, user-triggered lookups of public places. Keep combined application traffic within one request per second, show OpenStreetMap attribution, and exclude personal data, autocomplete, and systematic queries. Follow the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/).
 
 ~~~dotenv
 VILLAGE_NOMINATIM_ENABLED=true
