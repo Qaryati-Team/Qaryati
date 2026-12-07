@@ -1,8 +1,19 @@
 # Runtime implementation status and evidence
 
-**Verified:** 2026-12-04
+**Verified:** 2026-12-07
 **Repository:** Qaryati-Team/Qaryati
-**FINAL-01 merged runtime acceptance commit:** `92e78b83ca76e832d1623cf578b97dbbae46d5a3` (PR #183 merge, incorporating the implementation delivered in PRs [#179](https://github.com/Qaryati-Team/Qaryati/pull/179), [#180](https://github.com/Qaryati-Team/Qaryati/pull/180), [#181](https://github.com/Qaryati-Team/Qaryati/pull/181), and [#182](https://github.com/Qaryati-Team/Qaryati/pull/182)). The December 4 merged-main acceptance run verified this exact application commit. **Documentation baseline:** `2acb402abb648d418ae82e378b80754fb0b50f1c` (PR #184 merge); this follow-up is documentation-only. See the [local verification record](../development/IDENTITY_ACCESS.md#final-01-verification) for tested code and environment.
+**Verified `main` HEAD:** `d2ddf52c7def562901b8b44d01cee4161dd69099` (PR #188 merge).
+**Application runtime baseline:** `92e78b83ca76e832d1623cf578b97dbbae46d5a3` (PR #183 merge). PRs #187 and #188 add offline staging validation and bounded data authorization only; they do not change the runtime composition.
+**PR #186:** closed without merge. Its `demo/start.ps1` launcher and Compose changes are not present on `main`.
+See the [local verification record](../development/IDENTITY_ACCESS.md#final-01-verification) for the December 4 runtime acceptance evidence.
+
+## 0. Current repository and real-data status — 2026-12-07
+
+- **PR #187** (merge commit `31c1fb88ea1ea407682fada531c31e47af277fc3`) adds five-locality research/staging evidence and an offline validator. The only supported action is `npm run real-villages -- validate <local-manifest.json>`; its result is `staging-only`, it performs zero database writes, and it is not an importer.
+- **PR #188** (merge commit `d2ddf52c7def562901b8b44d01cee4161dd69099`) records the Project Owner's bounded REAL-DATA-02 approval for five localities, six eligible population observations, 29 pinned OpenStreetMap contextual features and selected UNESCO heritage facts, for an isolated loopback coursework runtime. The approval does not cover excluded research facts or production/public deployment.
+- The PR #188 approval authorizes a separate opt-in loader and read composition, but those implementation changes have not yet been delivered. **The current main application has admitted zero real Village, Population, Knowledge, Source, Citation or Audit records from this inventory.**
+- **PR #186 is closed and not merged.** Its Windows launcher and Compose modifications are branch-only. A successful local run from `fix/standard-runtime-compose` does not establish that the same launcher is present on `main`.
+- Accordingly, the runtime tables below describe the actual PR #183 application baseline on `main`: the standard Village reads remain fail-closed and Population/Knowledge routes remain available only in the separate synthetic coursework composition.
 
 ## 1. Runtime composition
 
@@ -39,7 +50,7 @@ The Population correction chain merged in PRs #171–#174 has isolated applicati
 
 The global guard authenticates opaque server-side sessions. Protected writers use exact operation, information type and resource scope inside the transaction. Distinct synthetic actors demonstrate contributor rights, independent verification and controlled retirement. The demo uses a private local seed command, short-lived digested sessions and restricted transactions. Its UI-independent API exposes neither credential issuance nor Audit inspection. Verification requires a different actor from the original author and material editors. Missing eligibility or Source-use evidence prevents disclosure or admission.
 
-Operational appointments (U01), public field classification (U02), real Source rights (U04), and formal review (U05) remain separate. [IAM and demo guide](../development/IDENTITY_ACCESS.md#final-01-local-coursework-demo).
+The bounded REAL-DATA-02 decision authorizes only its fixed local coursework inventory and loopback audience; it does not resolve general operational appointments (U01), classifications (U02), source rights outside that inventory (U04), formal review (U05), or production access. [IAM and demo guide](../development/IDENTITY_ACCESS.md#final-01-local-coursework-demo) · [REAL-DATA-02 decision](../planning/REAL_DATA_02_COURSEWORK_AUTHORIZATION.md).
 
 ## 4. Persistence and migrations
 
