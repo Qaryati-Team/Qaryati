@@ -46,17 +46,28 @@ The ledger uses **Implemented and tested**, **Implemented with limited evidence*
 
 ## REAL-DATA-01 evidence and staging
 
-This enhancement documents sourced evidence for five localities and validates
-offline staging manifests. The preceding coursework classifications stay
-grounded in the synthetic runtime evidence.
+This enhancement documents sourced evidence for five Nablus Governorate
+localities and validates offline staging manifests. It does not import data
+into PostgreSQL or change the existing synthetic coursework runtime.
 
 | Requirements | REAL-DATA-01 coverage |
 |---|---|
 | FR-001–FR-005, FR-007–FR-011 | Research evidence for locality names and codes, affiliations, representative geography, and dated population aggregates. Case-specific unknowns remain visible. |
 | FR-013–FR-019, FR-024–FR-025 | Attributed contextual research and offline checks for source metadata, evidence linkage, exact counts, method and reference period, duplicate assertions, and conflicting values. |
-| FR-006, FR-012, FR-021–FR-023, FR-026, NFR-009, CON-008 | Existing synthetic HTTP, authorization, audit, rollback and Apidog evidence applies to the coursework runtime. Real-data admission and disclosure await U01, U02, U04 and F04. |
+| FR-006, FR-012, FR-021–FR-023, FR-026, NFR-009, CON-008 | Existing synthetic HTTP, authorization, audit, rollback and Apidog evidence applies to the accepted coursework demonstration. The bounded real-data extension has a separate approval under REAL-DATA-02; its loader, database admission and real-record HTTP verification remain pending. |
 
 [Evidence, local validation, and admission dependencies](../development/REAL_VILLAGES_DATASET.md).
+
+## REAL-DATA-02 bounded coursework authorization
+
+Project Owner `@Ahmad501-ai` approved the fixed REAL-DATA-02 inventory by merging PR #188 into `main` on 2026-12-06 (merge commit `d2ddf52c7def562901b8b44d01cee4161dd69099`). This is a bounded local coursework decision, not a general or production authorization.
+
+- **Eligible inventory:** five Nablus Governorate localities (Burin, Beita, Sebastia, Awarta and Tell); six population observations (five 2021 PCBS mid-year projections and Awarta's 2017 adjusted census total from a pinned CC0 Wikidata statement); 29 pinned OpenStreetMap contextual features; and the specified UNESCO DataHub heritage facts.
+- **Explicit exclusions:** nine researched adjusted population totals remain held for lack of a compatible verified release; the differently measured raw-count series, restricted PCBS publications and other source claims not listed as eligible remain excluded.
+- **Implementation status:** PR #187 provides offline-only manifest validation. PR #188 provides the authorization and fixed source inventory. Neither imports data. The main application currently contains zero real records from this inventory, and the opt-in loader plus real-data REST composition still require a separate implementation PR and live verification.
+- **Security boundary:** the approval is limited to the listed fields, source revisions, attribution, loopback audience and existing scoped/authenticated read paths. It does not authorize unrestricted source reuse, internet-wide disclosure, or production deployment.
+
+[Approved inventory and exact conditions](../planning/REAL_DATA_02_COURSEWORK_AUTHORIZATION.md).
 
 ## Original requirements matrix
 
