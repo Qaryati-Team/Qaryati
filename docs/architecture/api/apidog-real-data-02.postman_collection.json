@@ -1,0 +1,110 @@
+{
+  "info": {
+    "name": "Qaryati REAL-DATA-02 (local)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Import this collection in Apidog Desktop Offline Space. Keep the bearer only in the local readerToken variable."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3188/api/v1"
+    },
+    {
+      "key": "readerToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "List five villages",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{baseUrl}}/villages"
+      }
+    },
+    {
+      "name": "Arabic search",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{baseUrl}}/villages?q=%D8%A8%D9%88%D8%B1%D9%8A%D9%86"
+      }
+    },
+    {
+      "name": "English search",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{baseUrl}}/villages?name=Burin"
+      }
+    },
+    {
+      "name": "Burin details",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "noauth"
+        },
+        "url": "{{baseUrl}}/villages/8e614a50-1d4f-4590-bd3e-071a0ba5950f"
+      }
+    },
+    {
+      "name": "Awarta census and projection",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{readerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/villages/d43b460f-a69b-4110-a4c1-d5a8b8b649d3/population-observations"
+      }
+    },
+    {
+      "name": "Sebastia context",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{readerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/villages/15401c8e-cb91-43dd-ada1-cf846de47357/knowledge-claims"
+      }
+    },
+    {
+      "name": "Sebastia World Heritage",
+      "request": {
+        "method": "GET",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{readerToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "url": "{{baseUrl}}/villages/15401c8e-cb91-43dd-ada1-cf846de47357/knowledge-claims/78be3eae-7796-4fba-bc87-14701b399408"
+      }
+    }
+  ]
+}

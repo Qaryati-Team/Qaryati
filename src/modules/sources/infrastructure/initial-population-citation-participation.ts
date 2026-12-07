@@ -76,6 +76,8 @@ export interface InitialPopulationCitationOptions {
   readonly audit?: AuthenticatedCitationPersistenceAudit;
   readonly eventIds: { next(): string };
   readonly evidence?: InitialCitationEvidencePreparation;
+  /** Isolated initial admission only. PA-08 and normal hosts retain the human requirement. */
+  readonly initialCourseworkClientId?: string;
 }
 interface State {
   binding: InitialPopulationBinding;
@@ -131,6 +133,9 @@ export function createInitialPopulationCitationParticipation(
       'principal',
       'villageId',
     ]);
+    const actor = authentication.actor(
+      f.principal as InitialPopulationBinding['principal'],
+    );
     if (
       !Object.isFrozen(binding) ||
       typeof f.reservationId !== 'string' ||
@@ -139,8 +144,12 @@ export function createInitialPopulationCitationParticipation(
       !PopulationObservationId.isFactoryCreated(f.observationId) ||
       !VillageId.isFactoryCreated(f.villageId) ||
       !SourceId.isFactoryCreated(f.sourceId) ||
-      authentication.actor(f.principal as InitialPopulationBinding['principal'])
-        ?.kind !== 'human'
+      (actor?.kind !== 'human' &&
+        !(
+          actor?.kind === 'client' &&
+          !evidence &&
+          actor.id === options.initialCourseworkClientId
+        ))
     )
       throw new Error('Unavailable');
   };

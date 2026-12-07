@@ -1,0 +1,536 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Qaryati REAL-DATA-02 local coursework demonstration",
+    "version": "1.0.0",
+    "description": "Opt-in loopback API for the fixed Project Owner-approved inventory from PR #188. Run with Apidog Desktop Offline Space."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:3188/api/v1"
+    }
+  ],
+  "paths": {
+    "/villages": {
+      "get": {
+        "operationId": "listRealCourseworkVillages",
+        "summary": "List or search the five localities",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "بورين"
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "Burin"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["id", "name", "-name"]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Approved coursework projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/VillageSummary"
+                      }
+                    },
+                    "page": {
+                      "$ref": "#/components/schemas/Page"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported query or invalid request"
+          },
+          "503": {
+            "description": "Eligibility or required persistence unavailable"
+          }
+        }
+      }
+    },
+    "/villages/{villageId}": {
+      "get": {
+        "operationId": "getRealCourseworkVillage",
+        "summary": "Get an approved Village profile",
+        "parameters": [
+          {
+            "name": "villageId",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Approved coursework projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VillageDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported query or invalid request"
+          },
+          "404": {
+            "description": "No eligible record at this path"
+          },
+          "503": {
+            "description": "Eligibility or required persistence unavailable"
+          }
+        }
+      }
+    },
+    "/villages/{villageId}/population-observations": {
+      "get": {
+        "operationId": "listRealCourseworkPopulation",
+        "summary": "Get population history with measurement basis",
+        "parameters": [
+          {
+            "name": "villageId",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "localReader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Approved coursework projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PopulationObservation"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported query or invalid request"
+          },
+          "401": {
+            "description": "Missing or inactive local session"
+          },
+          "403": {
+            "description": "Session is outside reader scope"
+          },
+          "404": {
+            "description": "No eligible record at this path"
+          },
+          "503": {
+            "description": "Eligibility or required persistence unavailable"
+          }
+        }
+      }
+    },
+    "/villages/{villageId}/knowledge-claims": {
+      "get": {
+        "operationId": "listRealCourseworkKnowledge",
+        "summary": "Get eligible contextual and historical claims",
+        "parameters": [
+          {
+            "name": "villageId",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "claimId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "security": [
+          {
+            "localReader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Approved coursework projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/KnowledgeClaim"
+                      }
+                    },
+                    "page": {
+                      "$ref": "#/components/schemas/Page"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported query or invalid request"
+          },
+          "401": {
+            "description": "Missing or inactive local session"
+          },
+          "403": {
+            "description": "Session is outside reader scope"
+          },
+          "503": {
+            "description": "Eligibility or required persistence unavailable"
+          }
+        }
+      }
+    },
+    "/villages/{villageId}/knowledge-claims/{claimId}": {
+      "get": {
+        "operationId": "getRealCourseworkKnowledge",
+        "summary": "Get one eligible contextual or heritage claim",
+        "parameters": [
+          {
+            "name": "villageId",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "name": "claimId",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "localReader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Approved coursework projection",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeClaim"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported query or invalid request"
+          },
+          "401": {
+            "description": "Missing or inactive local session"
+          },
+          "403": {
+            "description": "Session is outside reader scope"
+          },
+          "404": {
+            "description": "No eligible record at this path"
+          },
+          "503": {
+            "description": "Eligibility or required persistence unavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "localReader": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Revocable local reader client. Maximum lifetime 30 minutes."
+      }
+    },
+    "schemas": {
+      "Page": {
+        "type": "object",
+        "properties": {
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Citation": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "revisionUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "locator": {
+            "type": "string"
+          },
+          "referenceDate": {
+            "type": "string"
+          },
+          "accessedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "license": {
+            "type": "string"
+          },
+          "licenseUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "attribution": {
+            "type": "string"
+          },
+          "modification": {
+            "type": "string"
+          }
+        }
+      },
+      "VillageSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "displayName"]
+      },
+      "VillageDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "englishName": {
+            "type": "string"
+          },
+          "alternateNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "governorate": {
+            "type": "string"
+          },
+          "administrativeAuthority": {
+            "type": "string"
+          },
+          "point": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "sourceDecimalPlaces": {
+                "type": "integer"
+              },
+              "crs": {
+                "type": "string",
+                "enum": ["WGS84"]
+              }
+            }
+          },
+          "directionFromNablus": {
+            "type": "string"
+          },
+          "nearbyPlaces": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "elevation": {
+            "type": "object",
+            "properties": {
+              "meters": {
+                "type": "integer"
+              },
+              "approximate": {
+                "type": "boolean"
+              }
+            }
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            }
+          }
+        }
+      },
+      "PopulationObservation": {
+        "type": "object",
+        "properties": {
+          "populationCount": {
+            "type": "string",
+            "pattern": "^\\d+$"
+          },
+          "populationValueKind": {
+            "type": "string",
+            "enum": ["observed", "projected"]
+          },
+          "basis": {
+            "type": "string"
+          },
+          "referencePeriod": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": ["known"]
+              },
+              "value": {
+                "type": "string"
+              },
+              "precision": {
+                "type": "string",
+                "enum": ["year"]
+              },
+              "qualifier": {
+                "type": "string",
+                "enum": ["mid-year", "final census total"]
+              }
+            }
+          },
+          "sourceAttribution": {
+            "$ref": "#/components/schemas/Citation"
+          }
+        }
+      },
+      "KnowledgeClaim": {
+        "type": "object",
+        "properties": {
+          "claimId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "qualifier": {
+            "type": "string"
+          },
+          "citations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            }
+          }
+        }
+      }
+    }
+  }
+}

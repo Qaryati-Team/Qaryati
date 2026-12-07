@@ -6,7 +6,7 @@ The verified `main` head is `d2ddf52c7def562901b8b44d01cee4161dd69099` (PR #188 
 
 The current standard runtime still composes Health, Identity, Village and Audit. Village create and revision-safe update are protected and integrated. Standard Village list/detail remain fail-closed because no production `VILLAGE_READ_VISIBILITY` provider is composed; Population History and Knowledge HTTP remain unregistered in `AppModule`. The separate FINAL-01 coursework composition demonstrates those workflows with fictional fixtures and synthetic eligibility/source-use decisions.
 
-**Real-data status:** PR #187 adds an offline-only manifest validator. `npm run real-villages -- validate <local-manifest.json>` checks provenance and measurement consistency and returns a `staging-only` summary; it performs zero database writes and has no import action. PR #188 was merged by Project Owner `@Ahmad501-ai` and approves the fixed REAL-DATA-02 loopback coursework inventory: five Nablus Governorate localities, six eligible population observations, 29 pinned OpenStreetMap contextual features, and selected UNESCO heritage facts. The importer and real-data REST composition are not implemented yet; the main application has admitted **zero real records**.
+**Real-data coursework:** PR #187 provides the offline staging validator. The Project Owner approved the fixed five-locality inventory in PR #188. Run the [separate loopback coursework stack](development/REAL_DATA_02_LOCAL_DEMO.md) to load and retrieve the approved Village profiles, six population observations, 29 mapped contextual features and Sebastia heritage claim.
 
 **PR #186 is closed without merge.** Its `demo/start.ps1` launcher and related Compose changes are not present on `main`; do not treat a local run from `fix/standard-runtime-compose` as evidence that those changes are in the main branch. The standard runtime status below remains authoritative for the code currently on `main`.
 
@@ -44,7 +44,8 @@ Phase 4A foundation onboarding is in the [developer guide](development/ONBOARDIN
 |---|---|
 | [Runtime implementation status](architecture/RUNTIME_IMPLEMENTATION_STATUS.md) | Current verified Main runtime, registered routes, fail-closed gates, migrations, Nominatim, PERF-01 results and deployment boundary. |
 | [REAL-DATA-01 research packet](development/REAL_VILLAGES_DATASET.md) | Five researched Nablus Governorate localities, source-rights inventory and offline staging-validator evidence. |
-| [REAL-DATA-02 coursework authorization](planning/REAL_DATA_02_COURSEWORK_AUTHORIZATION.md) | Project Owner-approved fixed five-locality inventory and bounded loopback coursework data/read scope; importer remains pending. |
+| [REAL-DATA-02 coursework authorization](planning/REAL_DATA_02_COURSEWORK_AUTHORIZATION.md) | Project Owner-approved five-locality inventory, reuse terms and loopback read scope. |
+| [REAL-DATA-02 local demonstration](development/REAL_DATA_02_LOCAL_DEMO.md) | Start the isolated database and API, load the fixed inventory, run Apidog requests, and tear down the demo. |
 | [Issue #27 coursework closeout](development/ISSUE_27_COURSEWORK_CLOSEOUT.md) | Team delivery, rubric evidence, merged correction integration, hosted PostgreSQL results and retained operational limits. |
 | [Identity and Access development implementation](development/IDENTITY_ACCESS.md) | Executable Issue #26 session/authentication, scoped policy, transaction participation, pre-query eligibility, explicit migration and tests under E17-A2; no operational issuance or publication authority. |
 | [Scope baseline](requirements/SCOPE_BASELINE.md) | Objectives, boundaries, mandatory outcomes, deliverables and assumptions. |
