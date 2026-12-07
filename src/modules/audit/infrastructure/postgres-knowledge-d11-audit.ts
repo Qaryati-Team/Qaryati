@@ -32,13 +32,14 @@ export class PostgresKnowledgeD11Audit
   constructor(
     private readonly auth: AuthenticationService,
     private readonly work: IdentityUnitOfWork,
+    private readonly initialCourseworkClientId?: string,
   ) {}
 
   /** Explicit identity handshake required by actorId-only Citation port. */
   bindCitationActor(tx: TransactionContext, principal: TrustedPrincipal): void {
     try {
       this.manager(tx);
-      this.bind(tx, this.human(principal));
+      this.bind(tx, this.initialActor(principal));
     } catch {
       this.poison(tx);
       throw new Error('Required Knowledge D11 actor binding failed.');
@@ -54,7 +55,10 @@ export class PostgresKnowledgeD11Audit
   ): Promise<void> {
     try {
       const manager = this.manager(tx);
-      const trustedActor = this.human(actor.principal);
+      const trustedActor =
+        target.action === 'create'
+          ? this.initialActor(actor.principal)
+          : this.human(actor.principal);
       if (
         actor.actorId !== trustedActor ||
         !KnowledgeClaimId.isFactoryCreated(target?.claimId) ||
@@ -220,6 +224,14 @@ export class PostgresKnowledgeD11Audit
     )
       throw new Error('Inactive Knowledge D11 transaction');
     return manager;
+  }
+
+  private initialActor(principal: TrustedPrincipal): string {
+    const actor = this.auth.actor(principal);
+    return actor?.kind === 'client' &&
+      actor.id === this.initialCourseworkClientId
+      ? actor.id
+      : this.human(principal);
   }
 
   private human(principal: TrustedPrincipal): string {

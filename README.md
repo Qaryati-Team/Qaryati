@@ -50,11 +50,10 @@ The fixed [REAL-DATA-02 coursework inventory](docs/planning/REAL_DATA_02_COURSEW
 was approved by Project Owner `@Ahmad501-ai` through merged PR #188. Its
 bounded scope covers five localities, six eligible population observations,
 29 pinned OpenStreetMap contextual features and selected UNESCO heritage facts.
-PR #187's `npm run real-villages -- validate <local-manifest.json>` command
-validates a local manifest offline and performs no database writes. No real
-records have yet been imported; the opt-in loader and real-data REST composition
-remain pending. PCBS material outside the explicitly eligible inventory remains
-excluded.
+[Start the isolated real-data API, load the approved inventory and run
+Apidog](docs/development/REAL_DATA_02_LOCAL_DEMO.md). The offline manifest
+validator from PR #187 remains available. The real loader uses a separate
+disposable PostgreSQL database.
 
 ## External API lookup
 

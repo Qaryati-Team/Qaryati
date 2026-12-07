@@ -46,12 +46,13 @@ export class PostgresPopulationD11Audit
   constructor(
     private readonly auth: AuthenticationService,
     private readonly work: IdentityUnitOfWork,
+    private readonly initialCourseworkClientId?: string,
   ) {}
 
   /** Called by an authenticated, explicitly authorized composition BEFORE Citation append. */
   bindCitationActor(tx: TransactionContext, principal: TrustedPrincipal): void {
     try {
-      const actor = this.human(principal);
+      const actor = this.initialActor(principal);
       this.activeManager(tx);
       const prior = this.actors.get(tx);
       if (prior && prior !== actor) throw new Error('Actor binding mismatch');
@@ -74,7 +75,7 @@ export class PostgresPopulationD11Audit
         !VillageId.isFactoryCreated(input.target.villageId)
       )
         throw new Error('Invalid observation target');
-      const actor = this.human(input.actor);
+      const actor = this.initialActor(input.actor);
       const reason = this.reason(input.reason);
       // Admission and Citation must retain one authenticated principal even
       // when the host calls their binding/append ports in either order.
@@ -273,6 +274,14 @@ export class PostgresPopulationD11Audit
     )
       throw new Error('Audit transaction inactive');
     return manager;
+  }
+
+  private initialActor(principal: TrustedPrincipal): string {
+    const actor = this.auth.actor(principal);
+    return actor?.kind === 'client' &&
+      actor.id === this.initialCourseworkClientId
+      ? actor.id
+      : this.human(principal);
   }
 
   private human(principal: TrustedPrincipal): string {
