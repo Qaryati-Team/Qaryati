@@ -1,6 +1,6 @@
 # Qaryati
 
-Qaryati is a backend-only, versioned REST platform for structured knowledge about Palestinian villages. The integrated coursework runtime verified by the December 4, 2026 merged-main acceptance run is based on application commit `92e78b83ca76e832d1623cf578b97dbbae46d5a3` (PR #183 merge). The documentation baseline for this update is `2acb402abb648d418ae82e378b80754fb0b50f1c` (PR #184 merge); this follow-up is documentation-only. This README describes the code actually composed in the application, not every proposed module or API.
+Qaryati is a backend-only, versioned REST platform for structured knowledge about Palestinian villages. Current `main` is `d2ddf52c7def562901b8b44d01cee4161dd69099` (PR #188 merge, 2026-12-06). The application runtime baseline remains `92e78b83ca76e832d1623cf578b97dbbae46d5a3` (PR #183 merge). PR #187 adds an offline-only real-village staging-manifest validator; PR #188 approves a bounded five-locality coursework data inventory. Neither PR imports real records or changes the standard runtime composition. This README describes the code actually composed in the application, not every proposed module or API.
 
 **Current implementation truth:** [Runtime implementation status](docs/architecture/RUNTIME_IMPLEMENTATION_STATUS.md). UI development is outside the mandatory assignment scope; see the [scope baseline](docs/requirements/SCOPE_BASELINE.md).
 
@@ -45,9 +45,16 @@ Protected operations use an opaque bearer session and the exact authority requir
 ### Palestinian locality evidence
 
 The [REAL-DATA-01 research packet](docs/development/REAL_VILLAGES_DATASET.md)
-documents five Nablus Governorate localities and an opt-in offline validator.
-Real-data admission and HTTP disclosure require the project approvals recorded
-in the packet.
+documents five Nablus Governorate localities and an offline manifest validator.
+The fixed [REAL-DATA-02 coursework inventory](docs/planning/REAL_DATA_02_COURSEWORK_AUTHORIZATION.md)
+was approved by Project Owner `@Ahmad501-ai` through merged PR #188. Its
+bounded scope covers five localities, six eligible population observations,
+29 pinned OpenStreetMap contextual features and selected UNESCO heritage facts.
+PR #187's `npm run real-villages -- validate <local-manifest.json>` command
+validates a local manifest offline and performs no database writes. No real
+records have yet been imported; the opt-in loader and real-data REST composition
+remain pending. PCBS material outside the explicitly eligible inventory remains
+excluded.
 
 ## External API lookup
 
@@ -102,6 +109,6 @@ The FINAL-01 [dependency audit](docs/development/IDENTITY_ACCESS.md#final-01-dep
 
 ## Delivery boundary
 
-The demo targets local Docker Compose. The Qaryati team manually verified all 14 endpoints and 34 schemas in Apidog's **Qaryati Coursework API** module. Live endpoint evidence comes from the local Docker smoke and integration tests. Operational grant appointments (U01), field disclosure approval (U02), real Source rights (U04), formal review (U05), and instructor acceptance remain separate. [Apidog evidence](docs/architecture/api/REST_API_CONTRACT.md#import-the-implemented-api-into-api-dog) · [Merged-main acceptance run](docs/development/IDENTITY_ACCESS.md#merged-main-acceptance) · [Issue #178](https://github.com/Qaryati-Team/Qaryati/issues/178).
+The demo targets local Docker Compose. The Qaryati team manually verified all 14 endpoints and 34 schemas in Apidog's **Qaryati Coursework API** module. Live endpoint evidence comes from the local Docker smoke and integration tests. PR #188 authorizes only the fixed REAL-DATA-02 loopback coursework inventory; general U01/U02/U04 operational permissions, data outside that inventory, production use, formal review (U05), and instructor acceptance remain separate. PR #186 was closed without merge, so its `demo/start.ps1` launcher and Compose changes are not part of `main`. [Apidog evidence](docs/architecture/api/REST_API_CONTRACT.md#import-the-implemented-api-into-api-dog) · [Merged-main acceptance run](docs/development/IDENTITY_ACCESS.md#merged-main-acceptance) · [Issue #178](https://github.com/Qaryati-Team/Qaryati/issues/178).
 
 Follow [AGENTS.md](AGENTS.md) and [CONTRIBUTING.md](CONTRIBUTING.md). Use a dedicated branch and PR for every change; an authorized human admin performs merges.
