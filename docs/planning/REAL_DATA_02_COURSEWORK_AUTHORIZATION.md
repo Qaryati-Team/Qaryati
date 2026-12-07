@@ -1,6 +1,6 @@
 # REAL-DATA-02 real-localities coursework amendment
 
-**Proposed in PR #188. Awaiting explicit Project Owner approval and human merge.**
+**APPROVED — Project Owner `@Ahmad501-ai` merged PR #188 into `main` on 2026-12-06. Merge commit: `d2ddf52c7def562901b8b44d01cee4161dd69099`.**
 
 This amendment fixes the data and runtime scope for a university demonstration
 of Burin, Beita, Sebastia, Awarta and Tell. It consolidates U01, U02, U04 and
@@ -10,11 +10,14 @@ the [standing feature policy](PHASE_4_STANDING_FEATURE_IMPLEMENTATION_POLICY_E17
 
 ## One approval and its effect
 
-The Project Owner, `@Ahmad501-ai`, explicitly approves the exact revision of
-PR #188, and an authorized human merges it into `main`. The approval can be
-recorded in the Owner's review or merge record. Verify the approval and
-merged commit before starting the separate implementation branch. Use those
-references as the authorization for every deliberate run of the fixed demo.
+The Project Owner's approval is recorded by the merge of the exact expanded
+PR #188 revision into `main` on 2026-12-06. GitHub records
+`@Ahmad501-ai` as the merger and
+`d2ddf52c7def562901b8b44d01cee4161dd69099` as the merge commit. This merge
+record satisfies the approval-recording method specified for this amendment.
+Use PR #188 and its merge commit as the decision reference for every deliberate
+run of the fixed demo. The approval is limited to the inventory and boundaries
+below; it does not imply that the loader or real-data runtime has been built.
 
 - **U01/D14.** Approve one fixed local loader principal and, for protected
   reads, a separate read-only demo principal. The bootstrap executes the
@@ -241,7 +244,11 @@ Principal and session details, grants, internal rights decisions, protected
 Audit and revision evidence, unpublished fields and data outside the fixed
 inventory remain outside ordinary disclosure.
 
-## Implementation and verification authorized after the merge
+## Implementation and verification authorized by PR #188; delivery pending
+
+The authorization is effective. PR #188 changed only this governance document
+and `AGENTS.md`; it did not import records, activate routes, or implement the
+loader. The following work is authorized but remains to be delivered.
 
 - Implement a separately opt-in loader and a dedicated disposable
   PostgreSQL/API instance. Bind host access to loopback and keep PostgreSQL
